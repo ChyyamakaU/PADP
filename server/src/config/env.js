@@ -30,9 +30,13 @@ if (!parsed.success) {
 }
 
 const data = parsed.data;
+const corsOrigins = data.CORS_ORIGIN.split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 export const env = Object.freeze({
   ...data,
+  corsOrigins,
   isProduction: data.NODE_ENV === 'production',
   useSsl: data.DATABASE_SSL.toLowerCase() !== 'false',
   allowPublicUssdCallback: data.ALLOW_PUBLIC_USSD_CALLBACK.toLowerCase() === 'true',
