@@ -1,0 +1,41 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(5000),
+  DATABASE_URL: z.string().trim().min(1, 'DATABASE_URL is required'),
+  DATABASE_SSL: z.string().trim().default('true'),
+  JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters long'),
+  JWT_EXPIRES_IN: z.string().trim().min(1).default('8h'),
+  CORS_ORIGIN: z.string().trim().min(1).default('http://localhost:5173'),
+  USSD_WEBHOOK_SECRET: z.string().optional(),
+  ALLOW_PUBLIC_USSD_CALLBACK: z.string().trim().default('true'),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  const formattedErrors = parsed.error.issues
+    .map((issue) => `  - ${issue.path.join('.') || 'env'}: ${issue.message}`)
+    .join('\n');
+  throw new Error(`Invalid environment configuration:\n${formattedErrors}`);
+}
+
+const data = parsed.data;
+
+export const env = Object.freeze({
+  ...data,
+  isProduction: data.NODE_ENV === 'production',
+  useSsl: data.DATABASE_SSL.toLowerCase() !== 'false',
+  allowPublicUssdCallback: data.ALLOW_PUBLIC_USSD_CALLBACK.toLowerCase() === 'true',
+});
+
+export default env;
