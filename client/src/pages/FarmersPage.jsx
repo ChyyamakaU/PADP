@@ -249,7 +249,7 @@ export default function FarmersPage() {
       </div>
 
       {/* Filters Toolbar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-[#E7E5DF] bg-white p-4 shadow-sm">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
           <div className="relative md:col-span-5">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -290,7 +290,7 @@ export default function FarmersPage() {
           </div>
 
           <div className="flex items-center md:col-span-2">
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E7E5DF] bg-[#FAF9F5] px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
               <input
                 type="checkbox"
                 checked={wiaOnly}
@@ -314,8 +314,8 @@ export default function FarmersPage() {
       )}
 
       {/* Registry Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-[#E7E5DF] px-5 py-3.5">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
             <Users className="h-4 w-4 text-padp-700" />
             <span>
@@ -325,8 +325,8 @@ export default function FarmersPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
+            <thead className="bg-[#FAF9F5] text-sm font-semibold uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-5 py-3">Farmer</th>
                 <th className="px-4 py-3">Geographic Hierarchy</th>
@@ -336,7 +336,7 @@ export default function FarmersPage() {
                 {canVerify && <th className="px-5 py-3 text-right">Action</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-[#E7E5DF] bg-white">
               {loading ? (
                 <tr>
                   <td colSpan={canVerify ? 6 : 5} className="px-5 py-10 text-center text-sm text-slate-500">
@@ -360,25 +360,25 @@ export default function FarmersPage() {
                   ].filter(Boolean);
 
                   return (
-                    <tr key={farmer.id} className="align-top hover:bg-slate-50/80">
+                    <tr key={farmer.id} className="align-top hover:bg-[#FAF9F5]/80">
                       <td className="px-5 py-3.5">
                         <p className="font-semibold text-slate-900">{farmer.full_name}</p>
-                        <p className="mt-0.5 font-mono text-xs text-padp-700">
+                        <p className="mt-0.5 font-mono text-sm text-padp-700">
                           {farmer.farmer_code}
                         </p>
-                        <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                        <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
                           <Phone className="h-3 w-3" />
                           {farmer.phone}
                         </p>
                         {(farmer.is_wia_member || farmer.is_contact_farmer) && (
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
                             {farmer.is_wia_member && (
-                              <span className="inline-flex items-center rounded-full bg-fuchsia-50 px-2 py-0.5 text-[11px] font-semibold text-fuchsia-800 ring-1 ring-inset ring-fuchsia-600/20">
+                              <span className="inline-flex items-center rounded-full bg-fuchsia-50 px-2 py-0.5 text-[13px] font-semibold text-fuchsia-800 ring-1 ring-inset ring-fuchsia-600/20">
                                 WIA Member
                               </span>
                             )}
                             {farmer.is_contact_farmer && (
-                              <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                              <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[13px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
                                 Contact Farmer
                               </span>
                             )}
@@ -387,26 +387,26 @@ export default function FarmersPage() {
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <div className="flex items-start gap-1.5 text-xs text-slate-700">
+                        <div className="flex items-start gap-1.5 text-sm text-slate-700">
                           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
                           <span>{geoParts.join(' › ')}</span>
                         </div>
                         {!farmer.block_id && (
-                          <p className="mt-1 text-[11px] font-medium text-amber-700">
+                          <p className="mt-1 text-[13px] font-medium text-amber-700">
                             Block/Cell assignment pending
                           </p>
                         )}
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <div className="flex items-start gap-1.5 text-xs font-medium text-slate-800">
+                        <div className="flex items-start gap-1.5 text-sm font-medium text-slate-800">
                           <Sprout className="mt-0.5 h-3.5 w-3.5 shrink-0 text-padp-600" />
                           <span>{farmer.primary_crops}</span>
                         </div>
                         {farmer.farmer_group && (
-                          <p className="mt-1 text-xs text-slate-500">{farmer.farmer_group}</p>
+                          <p className="mt-1 text-sm text-slate-500">{farmer.farmer_group}</p>
                         )}
-                        <p className="mt-0.5 text-xs text-slate-400">
+                        <p className="mt-0.5 text-sm text-slate-400">
                           {farmer.gender}
                           {farmer.farm_size_hectares !== null && farmer.farm_size_hectares !== undefined
                             ? ` • ${farmer.farm_size_hectares} ha`
@@ -421,7 +421,7 @@ export default function FarmersPage() {
                       <td className="px-4 py-3.5">
                         <StatusBadge value={farmer.verification_status} />
                         {farmer.verified_by_name && (
-                          <p className="mt-1 text-[11px] text-slate-400">
+                          <p className="mt-1 text-[13px] text-slate-400">
                             by {farmer.verified_by_name}
                           </p>
                         )}
@@ -434,8 +434,8 @@ export default function FarmersPage() {
                             onClick={() => openVerifyModal(farmer)}
                             className={
                               farmer.verification_status === 'PENDING'
-                                ? 'btn-primary px-3 py-1.5 text-xs'
-                                : 'btn-secondary px-3 py-1.5 text-xs'
+                                ? 'btn-primary px-3 py-1.5 text-sm'
+                                : 'btn-secondary px-3 py-1.5 text-sm'
                             }
                           >
                             <UserCheck className="h-3.5 w-3.5" />
@@ -473,7 +473,7 @@ export default function FarmersPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Full Name *</label>
+              <label className="block text-sm font-semibold text-slate-700">Full Name *</label>
               <input
                 type="text"
                 required
@@ -485,7 +485,7 @@ export default function FarmersPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Phone Number * (Nigerian format)
               </label>
               <input
@@ -499,7 +499,7 @@ export default function FarmersPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Gender</label>
+              <label className="block text-sm font-semibold text-slate-700">Gender</label>
               <select
                 value={registerForm.gender}
                 onChange={(e) => setRegisterForm((f) => ({ ...f, gender: e.target.value }))}
@@ -512,7 +512,7 @@ export default function FarmersPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Farm Size (Hectares)
               </label>
               <input
@@ -529,7 +529,7 @@ export default function FarmersPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">Primary Crops *</label>
+              <label className="block text-sm font-semibold text-slate-700">Primary Crops *</label>
               <input
                 type="text"
                 required
@@ -541,7 +541,7 @@ export default function FarmersPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Farmer Group / Cooperative
               </label>
               <input
@@ -554,7 +554,7 @@ export default function FarmersPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <div className="flex flex-wrap gap-5 rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] px-4 py-3">
             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
               <input
                 type="checkbox"
@@ -580,13 +580,13 @@ export default function FarmersPage() {
           </div>
 
           {/* Cascading Geography */}
-          <div className="rounded-xl border border-slate-200 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <div className="rounded-xl border border-[#E7E5DF] p-4">
+            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
               PADP Geographic Assignment
             </p>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Zone *</label>
+                <label className="block text-sm font-semibold text-slate-700">Zone *</label>
                 <select
                   required
                   disabled={zoneLocked}
@@ -612,7 +612,7 @@ export default function FarmersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Block</label>
+                <label className="block text-sm font-semibold text-slate-700">Block</label>
                 <select
                   disabled={blockLocked || !registerForm.zone_id}
                   value={registerForm.block_id}
@@ -636,7 +636,7 @@ export default function FarmersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Cell</label>
+                <label className="block text-sm font-semibold text-slate-700">Cell</label>
                 <select
                   disabled={cellLocked || !registerForm.block_id}
                   value={registerForm.cell_id}
@@ -659,7 +659,7 @@ export default function FarmersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Village</label>
+                <label className="block text-sm font-semibold text-slate-700">Village</label>
                 <select
                   disabled={!registerForm.cell_id}
                   value={registerForm.village_id}
@@ -683,7 +683,7 @@ export default function FarmersPage() {
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-sm font-semibold text-slate-700">
                   Community / Village Name (Optional Free-Text)
                 </label>
                 <input
@@ -699,7 +699,7 @@ export default function FarmersPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
             <button
               type="button"
               onClick={() => setRegisterOpen(false)}
@@ -734,7 +734,7 @@ export default function FarmersPage() {
               </div>
             )}
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+            <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-4 text-sm text-slate-600">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-slate-900">{verifyTarget.phone}</span>
                 <div className="flex items-center gap-2">
@@ -754,7 +754,7 @@ export default function FarmersPage() {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Block</label>
+                <label className="block text-sm font-semibold text-slate-700">Block</label>
                 <select
                   value={verifyForm.block_id}
                   onChange={(e) =>
@@ -777,7 +777,7 @@ export default function FarmersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Cell</label>
+                <label className="block text-sm font-semibold text-slate-700">Cell</label>
                 <select
                   disabled={!verifyForm.block_id}
                   value={verifyForm.cell_id}
@@ -800,7 +800,7 @@ export default function FarmersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Village</label>
+                <label className="block text-sm font-semibold text-slate-700">Village</label>
                 <select
                   disabled={!verifyForm.cell_id}
                   value={verifyForm.village_id}
@@ -825,7 +825,7 @@ export default function FarmersPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Verification Decision *
               </label>
               <div className="mt-2 grid grid-cols-2 gap-3">
@@ -837,7 +837,7 @@ export default function FarmersPage() {
                   className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
                     verifyForm.verification_status === 'VERIFIED'
                       ? 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-600/20'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      : 'border-[#E7E5DF] bg-white text-slate-600 hover:bg-[#FAF9F5]'
                   }`}
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -851,7 +851,7 @@ export default function FarmersPage() {
                   className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
                     verifyForm.verification_status === 'REJECTED'
                       ? 'border-rose-600 bg-rose-50 text-rose-800 ring-2 ring-rose-600/20'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      : 'border-[#E7E5DF] bg-white text-slate-600 hover:bg-[#FAF9F5]'
                   }`}
                 >
                   <ShieldCheck className="h-4 w-4" />
@@ -861,7 +861,7 @@ export default function FarmersPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Verification Notes
               </label>
               <textarea
@@ -875,7 +875,7 @@ export default function FarmersPage() {
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
               <button
                 type="button"
                 onClick={() => setVerifyTarget(null)}

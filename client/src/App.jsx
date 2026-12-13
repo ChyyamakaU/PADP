@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Sprout } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import Layout from './components/Layout.jsx';
@@ -11,24 +11,46 @@ import ProgrammesPage from './pages/ProgrammesPage.jsx';
 import UssdSimulatorPage from './pages/UssdSimulatorPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 
+function isStaffRoute(loc = window.location) {
+  const path = (loc.pathname || '').toLowerCase();
+  const hash = (loc.hash || '').toLowerCase();
+  return path === '/staff' || path.startsWith('/staff/') || hash === '#staff';
+}
+
 function AppShell() {
   const { user, loading, hasRole } = useAuth();
-  const [viewMode, setViewMode] = useState('public'); // 'public' | 'portal'
+  const [viewMode, setViewMode] = useState(() => (isStaffRoute() ? 'portal' : 'public'));
   const [activeTab, setActiveTab] = useState('dashboard');
-  const initializedRef = useRef(false);
 
   const canAccessAdmin = hasRole('PM', 'ZONAL_SUPERVISOR');
 
-  // On initial session hydration, if an authenticated staff user refreshes the browser,
-  // resume directly in the Staff Portal; unauthenticated visitors always start on 'public'.
-  useEffect(() => {
-    if (!loading && !initializedRef.current) {
-      initializedRef.current = true;
-      if (user) {
-        setViewMode('portal');
-      }
+  const openPortal = useCallback(() => {
+    setViewMode('portal');
+    if (!isStaffRoute()) {
+      window.history.pushState({}, '', '/staff');
     }
-  }, [loading, user]);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const openPublic = useCallback(() => {
+    setViewMode('public');
+    if (window.location.pathname !== '/' || window.location.hash === '#staff') {
+      window.history.pushState({}, '', '/');
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      setViewMode(isStaffRoute() ? 'portal' : 'public');
+    };
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
 
   useEffect(() => {
     if (user && activeTab === 'admin' && !canAccessAdmin) {
@@ -44,29 +66,25 @@ function AppShell() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-padp-800 text-white shadow-md">
-          <Sprout className="h-6 w-6 animate-pulse" />
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF9F5] px-4">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-padp-600 text-white shadow-md">
+          <Sprout className="h-7 w-7 animate-pulse" />
         </div>
-        <p className="mt-4 text-sm font-medium text-slate-600">Loading PADP Digital...</p>
+        <p className="mt-4 text-base font-semibold text-slate-700">Loading PADP...</p>
       </div>
     );
   }
 
   if (viewMode === 'public') {
-    return <PublicWebsitePage onOpenPortal={() => setViewMode('portal')} />;
+    return <PublicWebsitePage onOpenPortal={openPortal} />;
   }
 
   if (!user) {
-    return <LoginPage onBackToPublic={() => setViewMode('public')} />;
+    return <LoginPage onBackToPublic={openPublic} />;
   }
 
   return (
-    <Layout
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
-      onViewPublic={() => setViewMode('public')}
-    >
+    <Layout activeTab={activeTab} onTabChange={setActiveTab} onViewPublic={openPublic}>
       {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
       {activeTab === 'farmers' && <FarmersPage />}
       {activeTab === 'extension' && <ExtensionPage />}

@@ -5,7 +5,7 @@ const router = Router();
 
 /**
  * GET /api/public/overview
- * Strictly non-personal public data for the PADP Digital institutional website.
+ * Strictly non-personal public data for the PADP institutional website.
  * NDPA 2023 compliant: returns only aggregate metrics, HQ departments,
  * public Zone/Block/LGA/Cell summaries, PUBLISHED advisories (author job title only),
  * and ACTIVE/PLANNED programmes (no participant personal information).

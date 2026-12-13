@@ -867,7 +867,7 @@ async function seedDemoData() {
         'PM',
         'SYSTEM_SEED_INITIALIZED',
         'SYSTEM',
-        'padp-digital-demo-v1',
+        'padp-demo-v1',
         null,
         JSON.stringify({
           departments: departmentsData.length,

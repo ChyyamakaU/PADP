@@ -54,13 +54,13 @@ export async function processUssdSession({
   const rawInput = String(text ?? '').trim();
   const parts = rawInput === '' ? [] : rawInput.split('*').map((segment) => segment.trim());
 
-  let responseText = 'END Invalid selection. Please dial again to use PADP Digital.';
+  let responseText = 'END Invalid selection. Please dial again to use PADP.';
 
   if (!normalizedPhone || normalizedPhone.length < 10) {
     responseText = 'END Invalid phone number detected. Please try again.';
   } else if (parts.length === 0) {
     responseText = [
-      'CON Welcome to PADP Digital (Plateau State)',
+      'CON Welcome to PADP (Plateau State)',
       '1. Register as a Farmer',
       '2. Request Extension Visit / Help',
       '3. Check My Registration Status',

@@ -65,48 +65,50 @@ export default function LoginPage({ onBackToPublic }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-padp-950 via-padp-900 to-padp-800 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-4xl">
+    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-[#FAF9F5] via-harvest-50/40 to-padp-50/70 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-5xl">
         {onBackToPublic && (
-          <div className="mb-4">
+          <div className="mb-5">
             <button
               type="button"
               onClick={onBackToPublic}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+              className="btn-secondary min-h-[42px] px-4 py-2 text-sm"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-4 w-4 text-padp-600" />
               Back to PADP Public Website
             </button>
           </div>
         )}
-        <div className="overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10 lg:grid lg:grid-cols-12">
+
+        <div className="overflow-hidden rounded-3xl border border-[#E7E5DF] bg-white shadow-xl lg:grid lg:grid-cols-12">
           {/* Left Institutional Panel + Demo Switcher */}
-          <div className="flex flex-col justify-between bg-padp-900 p-7 text-white sm:p-8 lg:col-span-5">
+          <div className="flex flex-col justify-between bg-padp-700 p-7 text-white sm:p-8 lg:col-span-5">
             <div>
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-padp-600 text-white ring-1 ring-white/20">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25">
                   <Sprout className="h-6 w-6" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold tracking-tight">PADP Digital</h1>
-                  <p className="text-xs text-padp-200">Plateau State, Nigeria</p>
+                  <h1 className="text-2xl font-extrabold tracking-tight">PADP</h1>
+                  <p className="text-[13px] font-medium text-padp-100">
+                    Plateau Agricultural Development Programme
+                  </p>
                 </div>
               </div>
 
-              <p className="mt-5 text-sm leading-relaxed text-padp-100">
-                Secure digital extension, farmer registry, Women in Agriculture (WIA) programmes,
-                USSD outreach, and live M&amp;E reporting for the Plateau Agricultural Development
-                Programme.
+              <p className="mt-5 text-[15px] leading-relaxed text-padp-50">
+                Staff workspace for managing farmer registries, field extension visits, Women in
+                Agriculture (WIA) programmes, crop advisories, and live M&amp;E reporting.
               </p>
 
-              <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-4">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-emerald-300">
+              <div className="mt-6 rounded-2xl border border-white/15 bg-padp-800/70 p-4">
+                <div className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-harvest-200">
                   <UserCheck className="h-4 w-4" />
                   Quick Demo Switcher
                 </div>
-                <p className="mt-1 text-xs text-padp-200">
-                  Click any role below to autofill demo credentials (password:{' '}
-                  <span className="font-mono font-semibold text-white">PadpDemo2026!</span>).
+                <p className="mt-1.5 text-[13px] text-padp-100">
+                  Tap any role to autofill demo login (password:{' '}
+                  <span className="font-mono font-bold text-white">PadpDemo2026!</span>).
                 </p>
 
                 <div className="mt-3 space-y-2">
@@ -115,13 +117,13 @@ export default function LoginPage({ onBackToPublic }) {
                       key={acct.email}
                       type="button"
                       onClick={() => handleFillDemo(acct.email)}
-                      className="group flex w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-padp-950/50 px-3 py-2.5 text-left transition hover:border-emerald-400/50 hover:bg-padp-800"
+                      className="group flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-left transition hover:border-harvest-300/60 hover:bg-white/20"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-white">{acct.label}</p>
-                        <p className="truncate text-[11px] text-padp-200">{acct.scope}</p>
+                        <p className="truncate text-sm font-semibold text-white">{acct.label}</p>
+                        <p className="truncate text-[13px] text-padp-100">{acct.scope}</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 group-hover:bg-emerald-500/20">
+                      <span className="shrink-0 rounded-full bg-harvest-400/20 px-2.5 py-0.5 text-[12px] font-bold text-harvest-200">
                         {acct.roleBadge}
                       </span>
                     </button>
@@ -130,44 +132,46 @@ export default function LoginPage({ onBackToPublic }) {
               </div>
             </div>
 
-            <div className="mt-6 flex items-center gap-2 text-[11px] text-padp-200">
+            <div className="mt-6 flex items-center gap-2 text-[13px] text-padp-100">
               <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
-              <span>Role-based &amp; zonal geographic access isolation enforced server-side.</span>
+              <span>Role-based &amp; zonal access isolation enforced server-side.</span>
             </div>
           </div>
 
           {/* Right Sign-In Form */}
           <div className="flex flex-col justify-center p-7 sm:p-10 lg:col-span-7">
             <div>
-              <span className="inline-flex items-center rounded-full bg-padp-50 px-3 py-1 text-xs font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
-                Staff Portal Authentication
+              <span className="inline-flex items-center rounded-full bg-padp-50 px-3.5 py-1 text-[13px] font-bold text-padp-800 ring-1 ring-inset ring-padp-600/20">
+                Authorized Staff Sign-In
               </span>
-              <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-                Sign in to your PADP account
+              <h2 className="mt-3.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                Sign in to the PADP Staff Portal
               </h2>
-              <p className="mt-1.5 text-sm text-slate-500">
-                Enter your official PADP email address and password to access your operational
-                workspace.
+              <p className="mt-2 text-[15px] text-slate-600">
+                Enter your official PADP email address and password to open your dashboard.
               </p>
             </div>
 
             {error && (
               <div
-                className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+                className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[15px] text-rose-800"
                 role="alert"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
                 <span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-5">
               <div>
-                <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
+                <label
+                  htmlFor="login-email"
+                  className="block text-[15px] font-semibold text-slate-800"
+                >
                   Email Address
                 </label>
                 <div className="relative mt-1.5">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                   <input
                     id="login-email"
                     type="email"
@@ -176,17 +180,20 @@ export default function LoginPage({ onBackToPublic }) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@padp.demo"
-                    className="input-field pl-9"
+                    className="input-field pl-11"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
+                <label
+                  htmlFor="login-password"
+                  className="block text-[15px] font-semibold text-slate-800"
+                >
                   Password
                 </label>
                 <div className="relative mt-1.5">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
                   <input
                     id="login-password"
                     type="password"
@@ -195,23 +202,19 @@ export default function LoginPage({ onBackToPublic }) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="input-field pl-9"
+                    className="input-field pl-11"
                   />
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn-primary w-full py-2.5 text-sm"
-              >
-                {submitting ? 'Signing in...' : 'Sign In to PADP Digital'}
-                {!submitting && <ArrowRight className="h-4 w-4" />}
+              <button type="submit" disabled={submitting} className="btn-primary w-full text-base">
+                {submitting ? 'Signing in...' : 'Sign In to PADP Staff Portal'}
+                {!submitting && <ArrowRight className="h-5 w-5" />}
               </button>
             </form>
 
-            <p className="mt-8 border-t border-slate-100 pt-5 text-xs text-slate-400">
-              Plateau Agricultural Development Programme (PADP) • MVP Digital Extension Platform
+            <p className="mt-8 border-t border-[#E7E5DF] pt-5 text-sm text-slate-500">
+              PADP — Plateau Agricultural Development Programme • Plateau State, Nigeria
             </p>
           </div>
         </div>

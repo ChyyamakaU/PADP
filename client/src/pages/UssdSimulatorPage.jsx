@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  BatteryCharging,
   Delete,
   Info,
+  Phone,
   PhoneCall,
   PhoneOff,
   Radio,
@@ -34,7 +36,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
   const [sessionTrail, setSessionTrail] = useState('');
   const [replyText, setReplyText] = useState('');
   const [screenMessage, setScreenMessage] = useState(
-    `Press "Dial ${SERVICE_CODE}" above to begin a live PADP USSD session without internet data.`,
+    `Tap "Dial ${SERVICE_CODE}" above to open the live PADP USSD menu.`,
   );
   const [screenType, setScreenType] = useState('IDLE'); // IDLE | CON | END
   const [sending, setSending] = useState(false);
@@ -92,7 +94,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
       setSessionTrail('');
       setReplyText('');
       setScreenType('IDLE');
-      setScreenMessage(`Session closed. Dial ${SERVICE_CODE} to start a new USSD session.`);
+      setScreenMessage(`Session closed. Tap "Dial ${SERVICE_CODE}" to start a new USSD session.`);
       return;
     }
 
@@ -124,29 +126,39 @@ export default function UssdSimulatorPage({ onNavigate }) {
     setReplyText((prev) => prev.slice(0, -1));
   };
 
+  const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
   return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">USSD Rural Access Simulator</h2>
-        <p className="text-sm text-slate-500">
-          Test offline 2G feature-phone farmer registration, extension help requests, status
-          checks, and active programme discovery on{' '}
-          <span className="font-mono font-semibold text-padp-800">{SERVICE_CODE}</span>.
-        </p>
+    <div className="space-y-6">
+      {/* Header + Honest Demo Shortcode Transparency */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900">USSD Mobile Simulator</h2>
+            <p className="mt-1 text-[15px] text-slate-600">
+              This interactive simulator runs the live PADP USSD backend engine today, and will
+              work offline on any GSM phone as soon as PADP activates its live telecom shortcode.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-harvest-50 px-3.5 py-1.5 text-[13px] font-bold text-harvest-700 ring-1 ring-inset ring-harvest-600/25">
+            <Phone className="h-4 w-4 text-harvest-600" />
+            Demo Shortcode • Ready for MTN/Airtel Activation via Africa&apos;s Talking
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* LEFT COLUMN: Interactive Rural Keypad Phone Simulator */}
+        {/* LEFT COLUMN: Modern Smartphone / Feature-Phone USSD Preview */}
         <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-3xl border border-[#E7E5DF] bg-white p-5 shadow-sm">
             {/* Phone Number + Dial / End Control */}
-            <div className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <div className="flex-1">
                 <label
                   htmlFor="ussd-phone-input"
-                  className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                  className="block text-[13px] font-bold text-slate-700"
                 >
-                  Simulated Farmer Phone
+                  Simulated Farmer Phone Number
                 </label>
                 <input
                   id="ussd-phone-input"
@@ -155,7 +167,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   placeholder="08095550192"
-                  className="input-field mt-1 font-mono"
+                  className="input-field mt-1.5 font-mono"
                 />
               </div>
 
@@ -166,7 +178,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
                   onClick={handleDialOrEnd}
                   className={
                     sessionActive
-                      ? 'inline-flex w-full items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 sm:w-auto'
+                      ? 'inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-rose-700 sm:w-auto'
                       : 'btn-primary w-full sm:w-auto'
                   }
                 >
@@ -186,143 +198,188 @@ export default function UssdSimulatorPage({ onNavigate }) {
             </div>
 
             {simError && (
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              <div className="mt-3.5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <span>{simError}</span>
               </div>
             )}
 
-            {/* Feature Phone Bezel */}
-            <div className="mx-auto mt-5 max-w-sm rounded-[2rem] border-4 border-slate-800 bg-slate-900 p-4 text-white shadow-2xl">
-              {/* Speaker notch */}
-              <div className="mx-auto mb-3 h-1.5 w-14 rounded-full bg-slate-700" />
+            {/* Sleek Matte Slate Phone Frame */}
+            <div className="mx-auto mt-6 max-w-[360px] rounded-[2.5rem] border-[6px] border-slate-800 bg-slate-900 p-3.5 shadow-2xl">
+              {/* Ear speaker */}
+              <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-slate-700" />
 
-              {/* Status Bar */}
-              <div className="flex items-center justify-between rounded-t-lg bg-slate-950 px-3 py-1.5 font-mono text-[10px] tracking-tight text-emerald-300">
-                <span className="inline-flex items-center gap-1">
-                  <Signal className="h-3 w-3" />
-                  MTN / AIRTEL NG • 2G • NO DATA NEEDED
-                </span>
-              </div>
-
-              {/* Green LCD Screen */}
-              <div className="min-h-[210px] rounded-b-lg border border-emerald-700/50 bg-[#0e2d1f] p-3.5 font-mono text-xs leading-relaxed text-emerald-100 shadow-inner">
-                <div className="mb-2 flex items-center justify-between border-b border-emerald-500/20 pb-1.5 text-[10px] text-emerald-300/90">
-                  <span>{SERVICE_CODE}</span>
-                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-semibold uppercase">
-                    {sending ? 'SENDING...' : screenType}
+              {/* Modern Phone Screen — Soft Dimmed Wallpaper behind White USSD Dialog */}
+              <div className="overflow-hidden rounded-[1.6rem] bg-gradient-to-b from-slate-800 via-slate-700/95 to-slate-800">
+                {/* Modern Status Bar */}
+                <div className="flex items-center justify-between border-b border-white/10 bg-slate-900/60 px-4 py-2 text-[12px] font-semibold text-slate-200">
+                  <span>{currentTime}</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Signal className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>2G / GSM • No Data Needed</span>
+                    <BatteryCharging className="h-4 w-4 text-emerald-400" />
                   </span>
                 </div>
 
-                <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-emerald-50">
-                  {screenMessage}
-                </pre>
+                {/* Dimmed Wallpaper Area with Centered Modern White USSD System Dialog */}
+                <div className="flex min-h-[290px] flex-col justify-center p-4">
+                  <div className="rounded-2xl bg-white p-5 text-slate-900 shadow-xl ring-1 ring-black/10">
+                    {/* Dialog Header */}
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                      <p className="text-[13px] font-bold text-padp-700">
+                        PADP USSD Service • {SERVICE_CODE}
+                      </p>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${
+                          screenType === 'CON'
+                            ? 'bg-padp-50 text-padp-700'
+                            : screenType === 'END'
+                              ? 'bg-slate-100 text-slate-700'
+                              : 'bg-harvest-50 text-harvest-700'
+                        }`}
+                      >
+                        {sending ? 'Sending...' : screenType}
+                      </span>
+                    </div>
 
-                {sessionTrail && (
-                  <p className="mt-3 border-t border-emerald-500/15 pt-1.5 text-[10px] text-emerald-300/70">
-                    Trail: {sessionTrail}
-                  </p>
-                )}
+                    {/* Crisp Dark Readable Menu Text */}
+                    <div className="mt-3.5 whitespace-pre-line text-[15px] leading-relaxed text-slate-800">
+                      {screenMessage}
+                    </div>
+
+                    {sessionTrail && (
+                      <p className="mt-3 rounded-lg bg-[#FAF9F5] px-2.5 py-1.5 font-mono text-[13px] text-slate-500">
+                        Session trail: {sessionTrail}
+                      </p>
+                    )}
+
+                    {/* Inline Input & Cancel/Send Actions */}
+                    <form onSubmit={handleSendReply} className="mt-4 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          disabled={!sessionActive || sending}
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder={
+                            sessionActive
+                              ? 'Type option number or text...'
+                              : 'Dial *384*7237# to start'
+                          }
+                          className="block min-h-[44px] w-full border-b-2 border-slate-300 bg-transparent px-1 py-2 text-[15px] text-slate-900 placeholder-slate-400 transition focus:border-padp-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                        />
+                        {sessionActive && replyText && (
+                          <button
+                            type="button"
+                            onClick={handleBackspace}
+                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                            aria-label="Delete last character"
+                            title="Backspace"
+                          >
+                            <Delete className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          disabled={!sessionActive && !replyText}
+                          onClick={() => {
+                            if (sessionActive) {
+                              handleDialOrEnd();
+                            } else {
+                              setReplyText('');
+                            }
+                          }}
+                          className="min-h-[42px] rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-40"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={!sessionActive || sending || !replyText.trim()}
+                          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-padp-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-padp-700 disabled:opacity-40"
+                        >
+                          <Send className="h-4 w-4" />
+                          Send
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
               </div>
 
-              {/* Reply Input + Send */}
-              <form onSubmit={handleSendReply} className="mt-3.5 flex gap-2">
-                <input
-                  type="text"
-                  disabled={!sessionActive || sending}
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  placeholder={
-                    sessionActive
-                      ? 'Type menu # or text reply...'
-                      : 'Dial *384*7237# to start'
-                  }
-                  className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 font-mono text-xs text-white placeholder-slate-400 focus:border-emerald-400 focus:outline-none disabled:opacity-50"
-                />
-                <button
-                  type="button"
-                  disabled={!sessionActive || !replyText}
-                  onClick={handleBackspace}
-                  className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 text-slate-300 hover:bg-slate-700 disabled:opacity-40"
-                  title="Backspace"
-                  aria-label="Backspace"
-                >
-                  <Delete className="h-4 w-4" />
-                </button>
-                <button
-                  type="submit"
-                  disabled={!sessionActive || sending || !replyText.trim()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  Send
-                </button>
-              </form>
-
-              {/* Clickable Rural Keypad (1-9, *, 0, #) */}
-              <div className="mt-4 grid grid-cols-3 gap-2">
-                {KEYPAD_KEYS.flat().map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={!sessionActive || sending}
-                    onClick={() => handleKeypadPress(key)}
-                    className="rounded-xl border border-slate-700 bg-slate-800 py-2.5 font-mono text-sm font-bold text-slate-100 shadow-sm transition hover:bg-slate-700 active:scale-95 disabled:opacity-40"
-                  >
-                    {key}
-                  </button>
-                ))}
+              {/* Sleek Soft-Gray Numeric Quick-Tap Keypad */}
+              <div className="mt-4 rounded-2xl bg-slate-800/80 p-3">
+                <p className="mb-2 text-center text-[12px] font-medium text-slate-400">
+                  Quick-Tap Keypad (or type directly above)
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {KEYPAD_KEYS.flat().map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={!sessionActive || sending}
+                      onClick={() => handleKeypadPress(key)}
+                      className="min-h-[46px] rounded-xl bg-slate-100 font-mono text-lg font-bold text-slate-900 shadow-sm transition hover:bg-white active:scale-95 disabled:opacity-35"
+                    >
+                      {key}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Live Gateway Guide + Recent Session Logs */}
+        {/* RIGHT COLUMN: Quick Test Guide & Live Gateway Logs */}
         <div className="space-y-5 lg:col-span-7">
-          {/* Gateway Guide Card */}
-          <div className="rounded-2xl border border-padp-200 bg-padp-50/70 p-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-padp-700 text-white">
+          {/* Quick Test Guide Card */}
+          <div className="rounded-3xl border border-padp-200 bg-padp-50/70 p-6">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-padp-600 text-white shadow-sm">
                 <Info className="h-5 w-5" />
               </div>
-              <div className="space-y-2 text-sm text-padp-950">
-                <h3 className="font-bold">Live Africa&apos;s Talking USSD Engine</h3>
-                <p className="text-xs leading-relaxed text-padp-900">
-                  This simulator runs against the exact same server-side state machine as the live
-                  telecom webhook (<code className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px]">POST /api/ussd/callback</code>).
-                  Every simulated farmer registration (Option <strong>1</strong>) and extension
-                  help request (Option <strong>2</strong>) writes directly into Neon PostgreSQL and
-                  logs an audit entry.
+              <div className="space-y-2.5">
+                <h3 className="text-base font-bold text-slate-900">
+                  How to Test the Live PADP USSD Engine
+                </h3>
+                <p className="text-[15px] leading-relaxed text-slate-700">
+                  Every step in this simulator invokes the exact same state machine used by the
+                  Africa&apos;s Talking webhook (
+                  <code className="rounded-md bg-white px-2 py-0.5 font-mono text-[13px] font-semibold text-padp-800 ring-1 ring-padp-200">
+                    POST /api/ussd/callback
+                  </code>
+                  ). Completing Option <strong>1</strong> registers a new farmer in PostgreSQL as{' '}
+                  <strong>PENDING</strong>; completing Option <strong>2</strong> logs an{' '}
+                  <strong>OPEN</strong> support query.
                 </p>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <span className="text-xs font-medium text-padp-800">
-                    Tip: After completing Option 1, open <strong>Farmer Registry</strong> to
-                    verify the newly registered USSD farmer and assign their Block/Cell.
-                  </span>
-                  {onNavigate && (
+                {onNavigate && (
+                  <div className="pt-1">
                     <button
                       type="button"
                       onClick={() => onNavigate('farmers')}
-                      className="inline-flex items-center gap-1 rounded-lg bg-padp-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-padp-800"
+                      className="btn-primary min-h-[42px] px-4 py-2 text-sm"
                     >
-                      Open Farmer Registry
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      Open Farmer Registry to Verify Signups
+                      <ArrowRight className="h-4 w-4" />
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Recent USSD Gateway Logs */}
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-              <div className="flex items-center gap-2">
-                <Radio className="h-4 w-4 text-padp-700" />
+          {/* Live Recent USSD Gateway Logs */}
+          <div className="overflow-hidden rounded-3xl border border-[#E7E5DF] bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5DF] px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <Radio className="h-5 w-5 text-padp-600" />
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Recent USSD Gateway Logs</h3>
-                  <p className="text-xs text-slate-500">
-                    Latest 40 USSD session interactions recorded in PostgreSQL.
+                  <h3 className="text-base font-bold text-slate-900">Recent USSD Gateway Logs</h3>
+                  <p className="text-sm text-slate-500">
+                    Latest 40 USSD session interactions saved in PostgreSQL.
                   </p>
                 </div>
               </div>
@@ -330,59 +387,60 @@ export default function UssdSimulatorPage({ onNavigate }) {
                 type="button"
                 onClick={loadLogs}
                 disabled={logsLoading}
-                className="btn-secondary px-3 py-1.5 text-xs"
+                className="btn-secondary min-h-[40px] px-3.5 py-1.5 text-sm"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 ${logsLoading ? 'animate-spin' : ''}`} />
                 Refresh
               </button>
             </div>
 
             {logsError && (
-              <div className="m-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+              <div className="m-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <span>{logsError}</span>
               </div>
             )}
 
-            <div className="max-h-[480px] divide-y divide-slate-100 overflow-y-auto">
+            <div className="max-h-[540px] divide-y divide-[#E7E5DF] overflow-y-auto">
               {logsLoading && logs.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">
+                <div className="p-8 text-center text-sm text-slate-500">
                   Loading USSD gateway logs...
                 </div>
               ) : logs.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">
-                  No USSD gateway logs recorded yet. Dial {SERVICE_CODE} on the simulator to begin.
+                <div className="p-8 text-center text-sm text-slate-500">
+                  No USSD gateway logs recorded yet. Tap Dial {SERVICE_CODE} on the simulator to
+                  begin.
                 </div>
               ) : (
                 logs.map((entry) => (
-                  <div key={entry.id} className="p-4 text-xs hover:bg-slate-50/70">
+                  <div key={entry.id} className="p-4 text-sm hover:bg-[#FAF9F5]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Smartphone className="h-3.5 w-3.5 text-slate-400" />
-                        <span className="font-mono font-semibold text-slate-900">
+                        <Smartphone className="h-4 w-4 text-slate-400" />
+                        <span className="font-mono text-[15px] font-semibold text-slate-900">
                           {entry.phone_number}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${
                             entry.is_terminal
                               ? 'bg-slate-200 text-slate-800'
-                              : 'bg-emerald-100 text-emerald-800'
+                              : 'bg-padp-100 text-padp-800'
                           }`}
                         >
                           {entry.is_terminal ? 'END' : 'CON'}
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[13px] text-slate-500">
                         {new Date(entry.created_at).toLocaleString('en-NG')}
                       </span>
                     </div>
 
-                    <p className="mt-1.5 font-mono text-[11px] text-slate-600">
+                    <p className="mt-2 font-mono text-[13px] text-slate-600">
                       <span className="font-semibold text-slate-500">Input: </span>
                       {entry.input_text ? entry.input_text : '(initial dial)'}
                     </p>
 
-                    <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] leading-relaxed text-slate-800">
+                    <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-3 font-mono text-[13px] leading-relaxed text-slate-800">
                       {entry.response_text}
                     </pre>
                   </div>

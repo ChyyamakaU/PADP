@@ -254,7 +254,7 @@ export default function ProgrammesPage() {
           {Array.from({ length: 3 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+              className="h-64 animate-pulse rounded-2xl border border-[#E7E5DF] bg-white p-5"
             />
           ))}
         </div>
@@ -278,30 +278,30 @@ export default function ProgrammesPage() {
             return (
               <div
                 key={prog.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300"
+                className="flex flex-col justify-between rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm transition hover:border-slate-300"
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${catMeta.badgeClass}`}
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${catMeta.badgeClass}`}
                     >
                       {catMeta.label}
                     </span>
                     <StatusBadge value={prog.status} />
                   </div>
 
-                  <p className="mt-3 font-mono text-xs font-semibold text-padp-700">{prog.code}</p>
+                  <p className="mt-3 font-mono text-sm font-semibold text-padp-700">{prog.code}</p>
                   <h3 className="mt-1 text-base font-bold leading-snug text-slate-900">
                     {prog.title}
                   </h3>
 
                   {prog.description && (
-                    <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">
                       {prog.description}
                     </p>
                   )}
 
-                  <div className="mt-4 space-y-1.5 text-xs text-slate-600">
+                  <div className="mt-4 space-y-1.5 text-sm text-slate-600">
                     <p className="flex items-center gap-1.5">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                       <span>{prog.zone_name || 'State-wide'}</span>
@@ -320,8 +320,8 @@ export default function ProgrammesPage() {
                 </div>
 
                 {/* Progress & Action */}
-                <div className="mt-5 border-t border-slate-100 pt-4">
-                  <div className="flex items-center justify-between text-xs">
+                <div className="mt-5 border-t border-[#E7E5DF] pt-4">
+                  <div className="flex items-center justify-between text-sm">
                     <span className="font-semibold text-slate-700">
                       {enrolled} enrolled • {attended} attended
                     </span>
@@ -344,7 +344,7 @@ export default function ProgrammesPage() {
                   <button
                     type="button"
                     onClick={() => openParticipantsModal(prog)}
-                    className="btn-secondary mt-4 w-full text-xs"
+                    className="btn-secondary mt-4 w-full text-sm"
                   >
                     <Users className="h-3.5 w-3.5 text-padp-700" />
                     Manage Participants ({enrolled})
@@ -373,7 +373,7 @@ export default function ProgrammesPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Programme Title *
               </label>
               <input
@@ -387,7 +387,7 @@ export default function ProgrammesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Category *</label>
+              <label className="block text-sm font-semibold text-slate-700">Category *</label>
               <select
                 value={createForm.category}
                 onChange={(e) => setCreateForm((f) => ({ ...f, category: e.target.value }))}
@@ -402,7 +402,7 @@ export default function ProgrammesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Target Zone</label>
+              <label className="block text-sm font-semibold text-slate-700">Target Zone</label>
               <select
                 disabled={!isPm}
                 value={createForm.zone_id}
@@ -419,7 +419,7 @@ export default function ProgrammesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Lead HQ Department
               </label>
               <select
@@ -437,7 +437,7 @@ export default function ProgrammesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Target Participants
               </label>
               <input
@@ -452,7 +452,7 @@ export default function ProgrammesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Start Date</label>
+              <label className="block text-sm font-semibold text-slate-700">Start Date</label>
               <input
                 type="date"
                 value={createForm.start_date}
@@ -462,7 +462,7 @@ export default function ProgrammesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Status</label>
+              <label className="block text-sm font-semibold text-slate-700">Status</label>
               <select
                 value={createForm.status}
                 onChange={(e) => setCreateForm((f) => ({ ...f, status: e.target.value }))}
@@ -476,7 +476,7 @@ export default function ProgrammesPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">Description</label>
+              <label className="block text-sm font-semibold text-slate-700">Description</label>
               <textarea
                 rows={3}
                 value={createForm.description}
@@ -487,7 +487,7 @@ export default function ProgrammesPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}
@@ -526,9 +526,9 @@ export default function ProgrammesPage() {
             {/* Enroll Farmer Form */}
             <form
               onSubmit={handleEnrollFarmer}
-              className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+              className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-4"
             >
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-600">
                 <UserPlus className="h-4 w-4 text-padp-700" />
                 Enroll Farmer into Programme
               </div>
@@ -590,8 +590,8 @@ export default function ProgrammesPage() {
             </form>
 
             {/* Enrolled Farmers List */}
-            <div className="overflow-hidden rounded-xl border border-slate-200">
-              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700">
+            <div className="overflow-hidden rounded-xl border border-[#E7E5DF]">
+              <div className="flex items-center justify-between border-b border-[#E7E5DF] bg-[#FAF9F5] px-4 py-2.5 text-sm font-semibold text-slate-700">
                 <span className="inline-flex items-center gap-1.5">
                   <BookOpen className="h-3.5 w-3.5 text-padp-700" />
                   Enrolled Participants ({enrollments.length})
@@ -600,8 +600,8 @@ export default function ProgrammesPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-white text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
+                  <thead className="bg-white text-sm font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-4 py-2.5">Farmer</th>
                       <th className="px-4 py-2.5">Zone / Location</th>
@@ -609,34 +609,34 @@ export default function ProgrammesPage() {
                       <th className="px-4 py-2.5 text-right">Attendance Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-[#E7E5DF] bg-white">
                     {enrollLoading ? (
                       <tr>
-                        <td colSpan={4} className="px-4 py-8 text-center text-xs text-slate-500">
+                        <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">
                           Loading participants...
                         </td>
                       </tr>
                     ) : enrollments.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="px-4 py-8 text-center text-xs text-slate-500">
+                        <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">
                           No farmers enrolled in this programme within your scope yet.
                         </td>
                       </tr>
                     ) : (
                       enrollments.map((item) => (
-                        <tr key={item.id} className="hover:bg-slate-50/70">
+                        <tr key={item.id} className="hover:bg-[#FAF9F5]/70">
                           <td className="px-4 py-3">
                             <p className="font-semibold text-slate-900">{item.farmer_name}</p>
-                            <p className="font-mono text-xs text-padp-700">
+                            <p className="font-mono text-sm text-padp-700">
                               {item.farmer_code} • {item.farmer_phone}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600">
+                          <td className="px-4 py-3 text-sm text-slate-600">
                             {[item.zone_name, item.block_name, item.cell_name]
                               .filter(Boolean)
                               .join(' › ')}
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-500">
+                          <td className="px-4 py-3 text-sm text-slate-500">
                             {item.notes || '—'}
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -647,7 +647,7 @@ export default function ProgrammesPage() {
                                 disabled={updatingEnrollmentId === item.id}
                                 value={item.attendance_status}
                                 onChange={(e) => handleAttendanceChange(item, e.target.value)}
-                                className="input-field w-auto py-1 text-xs"
+                                className="input-field w-auto py-1 text-sm"
                               >
                                 <option value="ENROLLED">ENROLLED</option>
                                 <option value="ATTENDED">ATTENDED</option>

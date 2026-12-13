@@ -63,7 +63,7 @@ app.get('/api/health', async (_req, res) => {
     await query('SELECT 1');
     return res.status(200).json({
       status: 'ok',
-      service: 'padp-digital-api',
+      service: 'padp-api',
       database: 'connected',
       timestamp: new Date().toISOString(),
     });
@@ -71,7 +71,7 @@ app.get('/api/health', async (_req, res) => {
     console.error('Health check failed:', error.message);
     return res.status(503).json({
       status: 'degraded',
-      service: 'padp-digital-api',
+      service: 'padp-api',
       database: 'disconnected',
     });
   }
@@ -126,7 +126,7 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(env.PORT, () => {
-  console.log(`PADP Digital API listening on port ${env.PORT} (${env.NODE_ENV})`);
+  console.log(`PADP API listening on port ${env.PORT} (${env.NODE_ENV})`);
 });
 
 export default app;

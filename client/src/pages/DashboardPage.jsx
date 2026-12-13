@@ -90,15 +90,15 @@ export default function DashboardPage({ onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Operational Scope Header & Controls */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-padp-50 px-3 py-1 text-xs font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-padp-50 px-3 py-1 text-sm font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
               <MapPin className="h-3.5 w-3.5" />
               Operational Scope: {activeScopeLabel}
             </span>
             {lastRefreshed && (
-              <span className="text-xs text-slate-500">
+              <span className="text-sm text-slate-500">
                 Last refreshed: {lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </span>
             )}
@@ -169,7 +169,7 @@ export default function DashboardPage({ onNavigate }) {
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-32 animate-pulse rounded-xl border border-slate-200 bg-white p-5"
+              className="h-32 animate-pulse rounded-xl border border-[#E7E5DF] bg-white p-5"
             >
               <div className="h-3 w-28 rounded bg-slate-200" />
               <div className="mt-4 h-7 w-20 rounded bg-slate-200" />
@@ -226,13 +226,13 @@ export default function DashboardPage({ onNavigate }) {
             </div>
 
             {/* Zonal Performance Breakdown Table */}
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-sm">
+              <div className="flex flex-col gap-3 border-b border-[#E7E5DF] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="text-base font-semibold text-slate-900">
                     Zonal Performance Breakdown
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-sm text-slate-500">
                     Reconciliation of farmer registry, verifications, USSD signups, field visits,
                     and open support queries per zone.
                   </p>
@@ -249,8 +249,8 @@ export default function DashboardPage({ onNavigate }) {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
+                  <thead className="bg-[#FAF9F5] text-sm font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-5 py-3">Agricultural Zone</th>
                       <th className="px-4 py-3 text-right">Farmers</th>
@@ -260,7 +260,7 @@ export default function DashboardPage({ onNavigate }) {
                       <th className="px-5 py-3 text-right">Open Queries</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-[#E7E5DF] bg-white">
                     {metrics.zone_breakdown?.length > 0 ? (
                       metrics.zone_breakdown.map((row) => {
                         const pct =
@@ -268,10 +268,10 @@ export default function DashboardPage({ onNavigate }) {
                             ? Math.round((row.verified_farmers / row.total_farmers) * 100)
                             : 0;
                         return (
-                          <tr key={row.zone_id} className="hover:bg-slate-50/80">
+                          <tr key={row.zone_id} className="hover:bg-[#FAF9F5]/80">
                             <td className="px-5 py-3.5">
                               <p className="font-semibold text-slate-900">{row.zone_name}</p>
-                              <p className="text-xs text-slate-500">
+                              <p className="text-sm text-slate-500">
                                 {row.zone_code} • {row.wia_farmers} WIA members
                               </p>
                             </td>
@@ -282,7 +282,7 @@ export default function DashboardPage({ onNavigate }) {
                               <span className="font-semibold text-emerald-700">
                                 {row.verified_farmers}
                               </span>
-                              <span className="ml-1.5 text-xs text-slate-400">({pct}%)</span>
+                              <span className="ml-1.5 text-sm text-slate-400">({pct}%)</span>
                             </td>
                             <td className="px-4 py-3.5 text-right font-medium text-violet-700">
                               {row.ussd_farmers ?? 0}
@@ -292,7 +292,7 @@ export default function DashboardPage({ onNavigate }) {
                             </td>
                             <td className="px-5 py-3.5 text-right">
                               <span
-                                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-sm font-semibold ${
                                   row.open_queries > 0
                                     ? 'bg-rose-50 text-rose-700'
                                     : 'bg-slate-100 text-slate-600'

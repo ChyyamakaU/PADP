@@ -355,20 +355,20 @@ export default function ExtensionPage() {
       </div>
 
       {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-[#E7E5DF] pb-3">
         <button
           type="button"
           onClick={() => setSubTab('visits')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
             subTab === 'visits'
-              ? 'bg-padp-700 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
+              ? 'bg-padp-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
           }`}
         >
           <ClipboardCheck className="h-4 w-4" />
           Field Visits
           <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
+            className={`rounded-full px-2 py-0.5 text-sm ${
               subTab === 'visits' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
             }`}
           >
@@ -381,14 +381,14 @@ export default function ExtensionPage() {
           onClick={() => setSubTab('queries')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
             subTab === 'queries'
-              ? 'bg-padp-700 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
+              ? 'bg-padp-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
           }`}
         >
           <HelpCircle className="h-4 w-4" />
           Support Queries
           <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
+            className={`rounded-full px-2 py-0.5 text-sm ${
               subTab === 'queries'
                 ? 'bg-white/20 text-white'
                 : openQueriesCount > 0
@@ -405,14 +405,14 @@ export default function ExtensionPage() {
           onClick={() => setSubTab('advisories')}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
             subTab === 'advisories'
-              ? 'bg-padp-700 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
+              ? 'bg-padp-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
           }`}
         >
           <Megaphone className="h-4 w-4" />
           Advisories / Info Centre
           <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
+            className={`rounded-full px-2 py-0.5 text-sm ${
               subTab === 'advisories' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
             }`}
           >
@@ -429,7 +429,7 @@ export default function ExtensionPage() {
       )}
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-[#E7E5DF] bg-white p-10 text-center text-sm text-slate-500">
           Loading extension hub records...
         </div>
       ) : (
@@ -445,12 +445,12 @@ export default function ExtensionPage() {
                 visits.map((visit) => (
                   <div
                     key={visit.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className="rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm"
                   >
-                    <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex flex-col gap-3 border-b border-[#E7E5DF] pb-4 sm:flex-row sm:items-start sm:justify-between">
                       <div>
                         <h3 className="text-base font-bold text-slate-900">{visit.topic}</h3>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
                           <span className="font-semibold text-padp-800">
                             {visit.farmer_name}{' '}
                             <span className="font-mono text-slate-500">({visit.farmer_code})</span>
@@ -475,13 +475,13 @@ export default function ExtensionPage() {
                       <div className="flex shrink-0 flex-wrap items-center gap-2">
                         {visit.follow_up_required ? (
                           visit.follow_up_completed ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               Follow-up Completed
                             </span>
                           ) : (
                             <>
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
                                 <Clock className="h-3.5 w-3.5" />
                                 Follow-up Due
                                 {visit.follow_up_date ? `: ${formatDate(visit.follow_up_date)}` : ''}
@@ -489,14 +489,14 @@ export default function ExtensionPage() {
                               <button
                                 type="button"
                                 onClick={() => openFollowUpModal(visit)}
-                                className="btn-primary px-3 py-1.5 text-xs"
+                                className="btn-primary px-3 py-1.5 text-sm"
                               >
                                 Mark Follow-up Done
                               </button>
                             </>
                           )
                         ) : (
-                          <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                          <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600">
                             Routine Visit
                           </span>
                         )}
@@ -504,8 +504,8 @@ export default function ExtensionPage() {
                     </div>
 
                     <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5]/70 p-3.5">
+                        <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">
                           Field Observations
                         </p>
                         <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
@@ -513,7 +513,7 @@ export default function ExtensionPage() {
                         </p>
                       </div>
                       <div className="rounded-xl border border-padp-100 bg-padp-50/50 p-3.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-padp-800">
+                        <p className="text-[13px] font-semibold uppercase tracking-wide text-padp-800">
                           Extension Recommendations
                         </p>
                         <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
@@ -523,7 +523,7 @@ export default function ExtensionPage() {
                     </div>
 
                     {visit.follow_up_completed && visit.follow_up_notes && (
-                      <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-xs text-emerald-900">
+                      <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-sm text-emerald-900">
                         <span className="font-semibold">Follow-up Outcome: </span>
                         {visit.follow_up_notes}
                       </div>
@@ -536,10 +536,10 @@ export default function ExtensionPage() {
 
           {/* SUB-TAB 2: SUPPORT QUERIES */}
           {subTab === 'queries' && (
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-sm">
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
+                  <thead className="bg-[#FAF9F5] text-sm font-semibold uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-5 py-3">Query Ref</th>
                       <th className="px-4 py-3">Farmer &amp; Zone</th>
@@ -549,7 +549,7 @@ export default function ExtensionPage() {
                       <th className="px-5 py-3 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-[#E7E5DF] bg-white">
                     {queries.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500">
@@ -558,12 +558,12 @@ export default function ExtensionPage() {
                       </tr>
                     ) : (
                       queries.map((q) => (
-                        <tr key={q.id} className="align-top hover:bg-slate-50/80">
+                        <tr key={q.id} className="align-top hover:bg-[#FAF9F5]/80">
                           <td className="px-5 py-3.5">
-                            <p className="font-mono text-xs font-bold text-padp-800">
+                            <p className="font-mono text-sm font-bold text-padp-800">
                               {q.query_ref}
                             </p>
-                            <p className="mt-1 text-[11px] text-slate-400">
+                            <p className="mt-1 text-[13px] text-slate-400">
                               {formatDate(q.created_at)}
                             </p>
                           </td>
@@ -571,18 +571,18 @@ export default function ExtensionPage() {
                             <p className="font-semibold text-slate-900">
                               {q.farmer_name || 'Unregistered Caller'}
                             </p>
-                            <p className="text-xs text-slate-500">{q.farmer_phone}</p>
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="text-sm text-slate-500">{q.farmer_phone}</p>
+                            <p className="mt-1 text-sm text-slate-500">
                               {q.zone_name || 'Zone Unspecified'}
                             </p>
                           </td>
                           <td className="max-w-md px-4 py-3.5">
-                            <p className="text-xs font-semibold text-slate-800">{q.category}</p>
-                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                            <p className="text-sm font-semibold text-slate-800">{q.category}</p>
+                            <p className="mt-1 text-sm leading-relaxed text-slate-600">
                               {q.description}
                             </p>
                             {q.response_notes && (
-                              <div className="mt-2 rounded-lg border border-padp-100 bg-padp-50/60 px-2.5 py-2 text-xs text-padp-900">
+                              <div className="mt-2 rounded-lg border border-padp-100 bg-padp-50/60 px-2.5 py-2 text-sm text-padp-900">
                                 <span className="font-semibold">Extension Advice: </span>
                                 {q.response_notes}
                               </div>
@@ -600,8 +600,8 @@ export default function ExtensionPage() {
                               onClick={() => openRespondModal(q)}
                               className={
                                 q.status === 'OPEN'
-                                  ? 'btn-primary px-3 py-1.5 text-xs'
-                                  : 'btn-secondary px-3 py-1.5 text-xs'
+                                  ? 'btn-primary px-3 py-1.5 text-sm'
+                                  : 'btn-secondary px-3 py-1.5 text-sm'
                               }
                             >
                               Respond
@@ -627,15 +627,15 @@ export default function ExtensionPage() {
                 advisories.map((adv) => (
                   <article
                     key={adv.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className="flex flex-col justify-between rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm"
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center rounded-full bg-padp-50 px-2.5 py-0.5 text-xs font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
+                        <span className="inline-flex items-center rounded-full bg-padp-50 px-2.5 py-0.5 text-sm font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
                           {adv.topic}
                         </span>
                         <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-medium text-slate-700">
                             <MapPin className="h-3 w-3 text-slate-500" />
                             {adv.zone_name || 'State-wide'}
                           </span>
@@ -648,7 +648,7 @@ export default function ExtensionPage() {
                       </h3>
 
                       {adv.crop_focus && (
-                        <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-padp-700">
+                        <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-padp-700">
                           <Sprout className="h-3.5 w-3.5" />
                           Crop Focus: {adv.crop_focus}
                         </p>
@@ -659,7 +659,7 @@ export default function ExtensionPage() {
                       </p>
                     </div>
 
-                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5DF] pt-3 text-sm text-slate-500">
                       <div>
                         <span className="font-semibold text-slate-700">
                           {adv.published_by_name || 'PADP Technical Desk'}
@@ -695,7 +695,7 @@ export default function ExtensionPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Farmer *</label>
+              <label className="block text-sm font-semibold text-slate-700">Farmer *</label>
               <select
                 required
                 value={visitForm.farmer_id}
@@ -712,7 +712,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Visit Date *</label>
+              <label className="block text-sm font-semibold text-slate-700">Visit Date *</label>
               <input
                 type="date"
                 required
@@ -723,7 +723,7 @@ export default function ExtensionPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">Visit Topic *</label>
+              <label className="block text-sm font-semibold text-slate-700">Visit Topic *</label>
               <input
                 type="text"
                 required
@@ -735,7 +735,7 @@ export default function ExtensionPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Field Observations *
               </label>
               <textarea
@@ -749,7 +749,7 @@ export default function ExtensionPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Extension Recommendations
               </label>
               <textarea
@@ -762,7 +762,7 @@ export default function ExtensionPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
               <input
                 type="checkbox"
@@ -777,7 +777,7 @@ export default function ExtensionPage() {
 
             {visitForm.follow_up_required && (
               <div className="mt-3">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-sm font-semibold text-slate-700">
                   Target Follow-up Date
                 </label>
                 <input
@@ -792,7 +792,7 @@ export default function ExtensionPage() {
             )}
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
             <button
               type="button"
               onClick={() => setVisitModalOpen(false)}
@@ -826,7 +826,7 @@ export default function ExtensionPage() {
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-sm font-semibold text-slate-700">
               Follow-up Outcome Notes
             </label>
             <textarea
@@ -838,7 +838,7 @@ export default function ExtensionPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
             <button
               type="button"
               onClick={() => setFollowUpTarget(null)}
@@ -869,7 +869,7 @@ export default function ExtensionPage() {
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-sm font-semibold text-slate-700">
               Link to Registered Farmer (Optional)
             </label>
             <select
@@ -888,7 +888,7 @@ export default function ExtensionPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Farmer Name</label>
+              <label className="block text-sm font-semibold text-slate-700">Farmer Name</label>
               <input
                 type="text"
                 value={queryForm.farmer_name}
@@ -899,7 +899,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Phone Number {!queryForm.farmer_id ? '*' : ''}
               </label>
               <input
@@ -913,7 +913,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Zone *</label>
+              <label className="block text-sm font-semibold text-slate-700">Zone *</label>
               <select
                 required
                 disabled={!isPm || Boolean(queryForm.farmer_id)}
@@ -931,7 +931,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Category *</label>
+              <label className="block text-sm font-semibold text-slate-700">Category *</label>
               <select
                 required
                 value={queryForm.category}
@@ -948,7 +948,7 @@ export default function ExtensionPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-sm font-semibold text-slate-700">
               Issue Description *
             </label>
             <textarea
@@ -961,7 +961,7 @@ export default function ExtensionPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
             <button
               type="button"
               onClick={() => setQueryModalOpen(false)}
@@ -997,13 +997,13 @@ export default function ExtensionPage() {
               </div>
             )}
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+            <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-3.5 text-sm text-slate-700">
               <p className="font-semibold text-slate-900">{respondTarget.category}</p>
               <p className="mt-1 leading-relaxed">{respondTarget.description}</p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Query Status *</label>
+              <label className="block text-sm font-semibold text-slate-700">Query Status *</label>
               <select
                 value={respondForm.status}
                 onChange={(e) => setRespondForm((f) => ({ ...f, status: e.target.value }))}
@@ -1016,7 +1016,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-sm font-semibold text-slate-700">
                 Extension Advice / Resolution Notes
               </label>
               <textarea
@@ -1028,7 +1028,7 @@ export default function ExtensionPage() {
               />
             </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+            <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
               <button
                 type="button"
                 onClick={() => setRespondTarget(null)}
@@ -1061,7 +1061,7 @@ export default function ExtensionPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">Headline *</label>
+              <label className="block text-sm font-semibold text-slate-700">Headline *</label>
               <input
                 type="text"
                 required
@@ -1073,7 +1073,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Topic *</label>
+              <label className="block text-sm font-semibold text-slate-700">Topic *</label>
               <input
                 type="text"
                 required
@@ -1085,7 +1085,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Crop Focus</label>
+              <label className="block text-sm font-semibold text-slate-700">Crop Focus</label>
               <input
                 type="text"
                 value={advisoryForm.crop_focus}
@@ -1096,7 +1096,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Target Zone</label>
+              <label className="block text-sm font-semibold text-slate-700">Target Zone</label>
               <select
                 disabled={!isPm}
                 value={advisoryForm.zone_id}
@@ -1113,7 +1113,7 @@ export default function ExtensionPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Status</label>
+              <label className="block text-sm font-semibold text-slate-700">Status</label>
               <select
                 value={advisoryForm.status}
                 onChange={(e) => setAdvisoryForm((f) => ({ ...f, status: e.target.value }))}
@@ -1125,7 +1125,7 @@ export default function ExtensionPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">Advisory Body *</label>
+              <label className="block text-sm font-semibold text-slate-700">Advisory Body *</label>
               <textarea
                 rows={5}
                 required
@@ -1137,7 +1137,7 @@ export default function ExtensionPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
             <button
               type="button"
               onClick={() => setAdvisoryModalOpen(false)}

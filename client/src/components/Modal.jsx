@@ -41,9 +41,9 @@ export default function Modal({ isOpen, onClose, title, subtitle, size = 'lg', c
       }}
     >
       <div
-        className={`relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ${sizeClass}`}
+        className={`relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-2xl ${sizeClass}`}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#E7E5DF] bg-white px-6 py-4">
           <div>
             <h2 id="padp-modal-title" className="text-lg font-semibold text-slate-900">
               {title}
