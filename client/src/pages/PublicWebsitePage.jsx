@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
-  ExternalLink,
   LayoutDashboard,
   MapPin,
   Menu,
@@ -1232,9 +1231,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
       {/* CLEAN INSTITUTIONAL FOOTER */}
       <footer className="bg-slate-950 text-slate-300">
-        <div className="mx-auto max-w-7xl px-5 py-14 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
-            <div className="md:col-span-4">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12 lg:gap-10">
+            {/* Column 1 — Brand */}
+            <div className="lg:col-span-4">
               <div className="flex items-center gap-3">
                 <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 rounded-xl" />
                 <div>
@@ -1244,41 +1244,17 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   </p>
                 </div>
               </div>
-              <p className="mt-4 text-[15px] leading-relaxed text-slate-400">
-                Teaching and shifting Plateau State farmers from old practices to modern agriculture
-                across Crops, Livestock, Agroforestry, Home &amp; Rural Economics, Horticulture,
-                Engineering, and Extension Services Delivery.
+              <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-400">
+                Agricultural extension and farmer advisory services across Plateau State.
               </p>
             </div>
 
-            <div className="md:col-span-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                Office &amp; Contact
-              </h3>
-              <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-slate-400">
-                <p className="font-semibold text-white">PADP Headquarters</p>
-                <p>PMB 2119, Dogon Dutse, Jos, Plateau State, Nigeria</p>
-                <p className="text-slate-400">
-                  Farmers can also connect through their nearest Zonal Office or Cell Village
-                  Extension Agent (VEA).
-                </p>
-                <a
-                  href="https://www.facebook.com/adpjos/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 pt-1 text-sm font-medium text-emerald-400 hover:text-emerald-300"
-                >
-                  Official Facebook: @adpjos
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
-            </div>
-
-            <div className="md:col-span-2">
+            {/* Column 2 — Explore PADP */}
+            <div className="lg:col-span-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
                 Explore PADP
               </h3>
-              <ul className="mt-4 space-y-2.5 text-[15px]">
+              <ul className="mt-4 space-y-2.5 text-sm">
                 {NAV_LINKS.map((link) => (
                   <li key={link.href}>
                     <a href={link.href} className="text-slate-400 transition hover:text-white">
@@ -1289,7 +1265,36 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               </ul>
             </div>
 
-            <div className="md:col-span-3">
+            {/* Column 3 — Office & Contact */}
+            <div className="lg:col-span-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                Office &amp; Contact
+              </h3>
+              <div className="mt-4 space-y-2 text-sm leading-relaxed text-slate-400">
+                <p className="font-semibold text-white">PADP Headquarters</p>
+                <p>PMB 2119, Dogon Dutse, Jos, Plateau State, Nigeria</p>
+                <p>Zonal Offices &amp; Cell Village Extension Agents (VEAs)</p>
+              </div>
+              <a
+                href="https://www.facebook.com/adpjos/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-emerald-400 transition hover:text-emerald-300"
+              >
+                <svg
+                  className="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.78-1.63 1.57v1.88h2.77l-.44 2.91h-2.33V22c4.78-.76 8.43-4.92 8.43-9.94z" />
+                </svg>
+                Official Facebook: @adpjos
+              </a>
+            </div>
+
+            {/* Column 4 — Administration */}
+            <div className="lg:col-span-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
                 Administration
               </h3>
@@ -1307,7 +1312,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </div>
           </div>
 
-          <div className="mt-10 pt-6 text-sm leading-relaxed text-slate-400">
+          <div className="mt-12 text-sm leading-relaxed text-slate-400">
             <p className="max-w-4xl">
               <strong className="text-slate-300">Prototype / MVP Notice:</strong> This portal is an
               MVP prototype for PADP extension management and public agricultural information. Demo
