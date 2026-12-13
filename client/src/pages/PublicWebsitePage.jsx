@@ -290,6 +290,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const [readingAdvisory, setReadingAdvisory] = useState(null);
   const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
   const [heroImgError, setHeroImgError] = useState(false);
+  const [programmeScrollPct, setProgrammeScrollPct] = useState(0);
 
   // Public Web Farmer Registration Modal
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -381,6 +382,16 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
   const handleUssdJump = (key) => {
     setUssdJumpRequest({ key, seq: Date.now() });
+  };
+
+  const handleProgrammesScroll = (event) => {
+    const el = event.currentTarget;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 0) {
+      setProgrammeScrollPct(0);
+      return;
+    }
+    setProgrammeScrollPct(Math.min(1, Math.max(0, el.scrollLeft / maxScroll)));
   };
 
   const handlePortalLinkClick = (event) => {
@@ -1069,70 +1080,87 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-            {loading && programmes.length === 0 ? (
-              Array.from({ length: 2 }).map((_, idx) => (
+          {loading && programmes.length === 0 ? (
+            <div className="flex gap-5 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-56 animate-pulse rounded-2xl border border-stone-200 bg-white p-6 sm:p-7"
+                  className="h-56 w-[340px] shrink-0 animate-pulse rounded-2xl border border-stone-200 bg-white p-6 sm:w-[400px] lg:w-[420px]"
                 />
-              ))
-            ) : programmes.length === 0 ? (
-              <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
-                No active or upcoming programmes listed at this time.
-              </div>
-            ) : (
-              programmes.map((prog) => (
-                <article
-                  key={prog.id}
-                  className="flex h-full flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 sm:p-7"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                        {CATEGORY_LABELS[prog.category] || prog.category}
-                      </span>
-                      <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                        {formatStatusLabel(prog.status)}
-                      </span>
+              ))}
+            </div>
+          ) : programmes.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
+              No active or upcoming programmes listed at this time.
+            </div>
+          ) : (
+            <>
+              <div
+                onScroll={handleProgrammesScroll}
+                className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {programmes.map((prog) => (
+                  <article
+                    key={prog.id}
+                    className="flex w-[340px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 sm:w-[400px] lg:w-[420px]"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                          {CATEGORY_LABELS[prog.category] || prog.category}
+                        </span>
+                        <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                          {formatStatusLabel(prog.status)}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-4 text-xl font-bold leading-snug text-slate-900">
+                        {prog.title}
+                      </h3>
+
+                      {prog.description && (
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                          {prog.description}
+                        </p>
+                      )}
                     </div>
 
-                    <h3 className="mt-4 text-xl font-bold leading-snug text-slate-900">
-                      {prog.title}
-                    </h3>
+                    <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+                      <span>
+                        Scope:{' '}
+                        <strong className="font-semibold text-slate-900">
+                          {cleanZoneName(prog.zone_name)}
+                        </strong>
+                      </span>
+                      {prog.department_name && (
+                        <>
+                          <span aria-hidden="true" className="text-stone-300">
+                            •
+                          </span>
+                          <span>
+                            Lead Unit:{' '}
+                            <strong className="font-semibold text-slate-900">
+                              {prog.department_name}
+                            </strong>
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  </article>
+                ))}
+              </div>
 
-                    {prog.description && (
-                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-                        {prog.description}
-                      </p>
-                    )}
-                  </div>
-
-                  <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
-                    <span>
-                      Scope:{' '}
-                      <strong className="font-semibold text-slate-900">
-                        {cleanZoneName(prog.zone_name)}
-                      </strong>
-                    </span>
-                    {prog.department_name && (
-                      <>
-                        <span aria-hidden="true" className="text-stone-300">
-                          •
-                        </span>
-                        <span>
-                          Lead Unit:{' '}
-                          <strong className="font-semibold text-slate-900">
-                            {prog.department_name}
-                          </strong>
-                        </span>
-                      </>
-                    )}
-                  </p>
-                </article>
-              ))
-            )}
-          </div>
+              <div
+                className="mx-auto mt-4 h-1.5 w-28 overflow-hidden rounded-full bg-stone-200"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full w-1/3 rounded-full bg-emerald-800 transition-all duration-150"
+                  style={{ transform: `translateX(${programmeScrollPct * 200}%)` }}
+                />
+              </div>
+            </>
+          )}
         </div>
       </section>
 
