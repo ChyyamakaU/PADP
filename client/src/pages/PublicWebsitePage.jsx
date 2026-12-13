@@ -10,10 +10,7 @@ import {
   ChevronRight,
   ChevronUp,
   ExternalLink,
-  Globe,
-  Handshake,
   Info,
-  Landmark,
   LayoutDashboard,
   MapPin,
   Megaphone,
@@ -41,29 +38,38 @@ const NAV_LINKS = [
 
 const INSTITUTIONAL_PARTNERS = [
   {
-    name: 'Plateau State Government',
-    subtitle: 'Ministry of Agriculture & Rural Development',
-    icon: Landmark,
+    name: 'Plateau State',
+    alt: 'Plateau State Government logo',
+    logo: '/partnerLogo/plateau%20state%20government.webp',
   },
   {
-    name: 'Federal Government of Nigeria',
-    subtitle: 'Federal Ministry of Agriculture & Food Security',
-    icon: Building2,
+    name: 'Federal Government',
+    alt: 'Federal Government of Nigeria logo',
+    logo: '/partnerLogo/Nigerian-Government.webp',
   },
   {
-    name: 'African Development Bank (AfDB)',
-    subtitle: 'Agricultural Transformation & Rural Infrastructure',
-    icon: Globe,
+    name: 'African Development Bank',
+    alt: 'African Development Bank logo',
+    logo: '/partnerLogo/afdb-logo-en_1.webp',
+  },
+  {
+    name: 'Afar Data Farm',
+    alt: 'Afar Data Farm logo',
+    logo: '/partnerLogo/Afar.webp',
+    darkSurface: true,
+  },
+  {
+    name: 'IITA',
+    alt: 'International Institute of Tropical Agriculture (IITA) logo',
+    logo: '/partnerLogo/IITA-Logo-finalll-1.png',
   },
   {
     name: 'Guch Agro',
-    subtitle: 'Value Chain & Agribusiness Collaboration',
-    icon: Handshake,
+    logo: null,
   },
   {
     name: 'Riyom & Local Government Councils',
-    subtitle: 'Grassroots LGA & Village Extension Delivery',
-    icon: Users,
+    logo: null,
   },
 ];
 
@@ -412,7 +418,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </header>
 
       {/* FLAT INSTITUTIONAL HERO SECTION */}
-      <section className="flex min-h-[calc(100vh-4.5rem)] items-center border-b border-stone-200 bg-stone-50">
+      <section className="flex min-h-[calc(100vh-4.5rem)] items-center bg-stone-50">
         <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-5 py-12 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
           {/* Left Editorial Copy */}
           <div className="lg:col-span-6">
@@ -509,35 +515,59 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
-      {/* UNDERSTATED INSTITUTIONAL & DEVELOPMENT PARTNERS STRIP */}
+      {/* INSTITUTIONAL & DEVELOPMENT PARTNERS MARQUEE STRIP */}
       <section
-        className="border-b border-stone-200 bg-white py-8"
+        className="bg-stone-50 py-8 sm:py-10"
         aria-label="Institutional and Development Partners"
       >
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+          <p className="mb-5 text-center text-xs font-extrabold uppercase tracking-[0.14em] text-slate-900 sm:text-sm">
             Institutional &amp; Development Partners
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            {INSTITUTIONAL_PARTNERS.map((partner) => {
-              const Icon = partner.icon;
-              return (
+
+          <div className="partner-marquee-container overflow-hidden">
+            <div className="partner-marquee-track items-center">
+              {[0, 1].map((copyIndex) => (
                 <div
-                  key={partner.name}
-                  className="flex min-w-[224px] flex-1 items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3"
+                  key={copyIndex}
+                  aria-hidden={copyIndex === 1 ? 'true' : undefined}
+                  className={`flex shrink-0 items-center gap-10 pr-10 sm:gap-12 sm:pr-12 lg:gap-14 lg:pr-14 ${
+                    copyIndex === 1 ? 'partner-marquee-duplicate' : ''
+                  }`}
                 >
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                  <div className="min-w-0 break-words">
-                    <p className="text-sm font-semibold leading-snug text-slate-800 sm:text-[15px]">
-                      {partner.name}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-snug text-slate-500">
-                      {partner.subtitle}
-                    </p>
-                  </div>
+                  {INSTITUTIONAL_PARTNERS.map((partner) =>
+                    partner.logo ? (
+                      partner.darkSurface ? (
+                        <span
+                          key={`${copyIndex}-${partner.name}`}
+                          className="inline-flex shrink-0 items-center rounded-lg bg-slate-900 px-3.5 py-2"
+                        >
+                          <img
+                            src={partner.logo}
+                            alt={partner.alt || partner.name}
+                            className="h-8 w-auto max-w-[150px] shrink-0 object-contain sm:h-9"
+                          />
+                        </span>
+                      ) : (
+                        <img
+                          key={`${copyIndex}-${partner.name}`}
+                          src={partner.logo}
+                          alt={partner.alt || partner.name}
+                          className="h-10 w-auto max-w-[160px] shrink-0 object-contain sm:h-12"
+                        />
+                      )
+                    ) : (
+                      <span
+                        key={`${copyIndex}-${partner.name}`}
+                        className="shrink-0 whitespace-nowrap text-sm font-semibold tracking-wide text-slate-700 sm:text-base"
+                      >
+                        {partner.name}
+                      </span>
+                    ),
+                  )}
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
         </div>
       </section>
