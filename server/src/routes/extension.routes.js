@@ -579,6 +579,7 @@ router.get('/advisories', authenticate, async (req, res, next) => {
          a.status,
          a.published_by,
          u.full_name AS published_by_name,
+         u.job_title AS published_by_title,
          a.published_at,
          a.created_at,
          a.updated_at

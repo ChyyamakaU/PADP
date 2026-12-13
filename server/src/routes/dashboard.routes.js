@@ -14,10 +14,21 @@ function calcPct(numerator, denominator) {
 
 router.get('/metrics', authenticate, async (req, res, next) => {
   try {
+    const pmZoneFilter =
+      req.user.role === 'PM' && req.query.zone_id !== undefined && req.query.zone_id !== ''
+        ? Number(req.query.zone_id)
+        : null;
+    const activePmZoneId =
+      Number.isInteger(pmZoneFilter) && pmZoneFilter > 0 ? pmZoneFilter : null;
+
     // 1. Farmers aggregate
     const fParams = [];
     const fConds = [];
     applyGeoScope(req.user, 'f', fParams, fConds);
+    if (activePmZoneId) {
+      fParams.push(activePmZoneId);
+      fConds.push(`f.zone_id = $${fParams.length}`);
+    }
     const fWhere = fConds.length ? `WHERE ${fConds.join(' AND ')}` : '';
 
     const farmerAggRes = await query(
@@ -36,6 +47,10 @@ router.get('/metrics', authenticate, async (req, res, next) => {
     const vParams = [];
     const vConds = [];
     applyGeoScope(req.user, 'ev', vParams, vConds);
+    if (activePmZoneId) {
+      vParams.push(activePmZoneId);
+      vConds.push(`ev.zone_id = $${vParams.length}`);
+    }
     const vWhere = vConds.length ? `WHERE ${vConds.join(' AND ')}` : '';
 
     const visitAggRes = await query(
@@ -53,6 +68,10 @@ router.get('/metrics', authenticate, async (req, res, next) => {
     const qParams = [];
     const qConds = [];
     applyGeoScope(req.user, 'fq', qParams, qConds);
+    if (activePmZoneId) {
+      qParams.push(activePmZoneId);
+      qConds.push(`fq.zone_id = $${qParams.length}`);
+    }
     const qWhere = qConds.length ? `WHERE ${qConds.join(' AND ')}` : '';
 
     const queryAggRes = await query(
@@ -66,7 +85,7 @@ router.get('/metrics', authenticate, async (req, res, next) => {
       qParams,
     );
 
-    // 4. Programmes aggregate (state-wide + user's zone for non-PM)
+    // 4. Programmes aggregate (state-wide + user's zone for non-PM, or filtered zone for PM)
     const pParams = [];
     const pConds = [];
     if (req.user.role !== 'PM') {
@@ -76,6 +95,9 @@ router.get('/metrics', authenticate, async (req, res, next) => {
       } else {
         pConds.push('p.zone_id IS NULL');
       }
+    } else if (activePmZoneId) {
+      pParams.push(activePmZoneId);
+      pConds.push(`(p.zone_id IS NULL OR p.zone_id = $${pParams.length})`);
     }
     const pWhere = pConds.length ? `WHERE ${pConds.join(' AND ')}` : '';
 
@@ -119,6 +141,9 @@ router.get('/metrics', authenticate, async (req, res, next) => {
           zbQueryJoinConds.push(`(fq.cell_id = ${p} OR fq.cell_id IS NULL)`);
         }
       }
+    } else if (activePmZoneId) {
+      zbParams.push(activePmZoneId);
+      zbZoneConds.push(`z.id = $${zbParams.length}`);
     }
 
     const zbWhere = zbZoneConds.length ? `WHERE ${zbZoneConds.join(' AND ')}` : '';
@@ -134,6 +159,7 @@ router.get('/metrics', authenticate, async (req, res, next) => {
          COALESCE(fa.total_farmers, 0)::int AS total_farmers,
          COALESCE(fa.verified_farmers, 0)::int AS verified_farmers,
          COALESCE(fa.pending_farmers, 0)::int AS pending_farmers,
+         COALESCE(fa.ussd_farmers, 0)::int AS ussd_farmers,
          COALESCE(fa.wia_farmers, 0)::int AS wia_farmers,
          COALESCE(va.total_visits, 0)::int AS total_visits,
          COALESCE(qa.open_queries, 0)::int AS open_queries
@@ -144,6 +170,7 @@ router.get('/metrics', authenticate, async (req, res, next) => {
            COUNT(*)::int AS total_farmers,
            COUNT(*) FILTER (WHERE f.verification_status = 'VERIFIED')::int AS verified_farmers,
            COUNT(*) FILTER (WHERE f.verification_status = 'PENDING')::int AS pending_farmers,
+           COUNT(*) FILTER (WHERE f.registration_source = 'USSD')::int AS ussd_farmers,
            COUNT(*) FILTER (WHERE f.is_wia_member = TRUE)::int AS wia_farmers
          FROM farmers f
          WHERE 1 = 1 ${fExtra}
@@ -212,6 +239,13 @@ router.get(
       const params = [];
       const conditions = [];
       applyGeoScope(req.user, 'f', params, conditions);
+      if (req.user.role === 'PM' && req.query.zone_id !== undefined && req.query.zone_id !== '') {
+        const parsedZone = Number(req.query.zone_id);
+        if (Number.isInteger(parsedZone) && parsedZone > 0) {
+          params.push(parsedZone);
+          conditions.push(`f.zone_id = $${params.length}`);
+        }
+      }
       const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
       const result = await query(
