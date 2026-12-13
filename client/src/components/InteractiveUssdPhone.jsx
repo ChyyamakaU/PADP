@@ -224,6 +224,8 @@ export default function InteractiveUssdPhone({
   onError,
   onDialogStateChange,
   darkBackdrop = false,
+  hideFeatureJumps = false,
+  jumpRequest = null,
 }) {
   const [clock, setClock] = useState(getFormattedClock);
 
@@ -397,13 +399,25 @@ export default function InteractiveUssdPhone({
     await executeInteractiveStep({ nextSessionId: activeSession, nextText });
   };
 
-  const handleQuickJump = async (rootOptionKey) => {
-    setIsAutoPlaying(false);
-    setAutoHighlightOption(null);
-    const freshSession = createSessionId();
-    setSessionId(freshSession);
-    await executeInteractiveStep({ nextSessionId: freshSession, nextText: rootOptionKey });
-  };
+  const handleQuickJump = useCallback(
+    async (rootOptionKey) => {
+      setIsAutoPlaying(false);
+      setAutoHighlightOption(null);
+      const freshSession = createSessionId();
+      setSessionId(freshSession);
+      await executeInteractiveStep({ nextSessionId: freshSession, nextText: rootOptionKey });
+    },
+    [executeInteractiveStep],
+  );
+
+  // Trigger feature jump from external buttons (e.g., left-column pills on PublicWebsitePage)
+  const lastJumpSeqRef = useRef(null);
+  useEffect(() => {
+    if (jumpRequest && jumpRequest.key && jumpRequest.seq !== lastJumpSeqRef.current) {
+      lastJumpSeqRef.current = jumpRequest.seq;
+      handleQuickJump(jumpRequest.key);
+    }
+  }, [jumpRequest, handleQuickJump]);
 
   const handleSendReply = async (e) => {
     if (e) e.preventDefault();
@@ -451,59 +465,59 @@ export default function InteractiveUssdPhone({
 
   return (
     <div className="flex w-full flex-col items-center">
-      {/* REAL PHYSICAL SMARTPHONE HARDWARE SHELL */}
-      <div className="relative w-full max-w-[352px]">
+      {/* REAL PHYSICAL SMARTPHONE HARDWARE SHELL — COMPACT PROPORTIONS */}
+      <div className="relative w-[295px] sm:w-[310px]">
         {/* Physical Side Buttons */}
         <span
           aria-hidden="true"
-          className="absolute -left-[3px] top-[98px] h-6 w-[3px] rounded-l-sm bg-slate-600"
+          className="absolute -left-[3px] top-[84px] h-5 w-[3px] rounded-l-sm bg-slate-600"
         />
         <span
           aria-hidden="true"
-          className="absolute -left-[3px] top-[142px] h-11 w-[3px] rounded-l-sm bg-slate-600"
+          className="absolute -left-[3px] top-[120px] h-9 w-[3px] rounded-l-sm bg-slate-600"
         />
         <span
           aria-hidden="true"
-          className="absolute -left-[3px] top-[198px] h-11 w-[3px] rounded-l-sm bg-slate-600"
+          className="absolute -left-[3px] top-[168px] h-9 w-[3px] rounded-l-sm bg-slate-600"
         />
         <span
           aria-hidden="true"
-          className="absolute -right-[3px] top-[156px] h-16 w-[3px] rounded-r-sm bg-slate-600"
+          className="absolute -right-[3px] top-[134px] h-14 w-[3px] rounded-r-sm bg-slate-600"
         />
 
         {/* Metallic Outer Frame */}
-        <div className="rounded-[46px] bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 p-[10px] shadow-[0_28px_70px_-15px_rgba(15,23,42,0.42)] ring-1 ring-white/15">
+        <div className="rounded-[40px] bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 p-[8px] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.45)] ring-1 ring-white/15">
           {/* Inner Black Bezel */}
-          <div className="rounded-[38px] bg-black p-[4px]">
+          <div className="rounded-[33px] bg-black p-[3px]">
             {/* Phone Screen Canvas */}
-            <div className="relative flex h-[624px] flex-col overflow-hidden rounded-[34px] bg-gradient-to-b from-stone-50 via-white to-emerald-50/40 text-slate-900">
+            <div className="relative flex h-[520px] flex-col overflow-hidden rounded-[30px] bg-gradient-to-b from-stone-50 via-white to-emerald-50/40 text-slate-900">
               {/* Dynamic Island */}
-              <div className="pointer-events-none absolute left-1/2 top-2.5 z-20 flex h-[22px] w-[92px] -translate-x-1/2 items-center justify-between rounded-full bg-black px-3">
-                <span className="h-1 w-8 rounded-full bg-slate-800" />
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-900 ring-1 ring-slate-700" />
+              <div className="pointer-events-none absolute left-1/2 top-2 z-20 flex h-[19px] w-[82px] -translate-x-1/2 items-center justify-between rounded-full bg-black px-2.5">
+                <span className="h-1 w-7 rounded-full bg-slate-800" />
+                <span className="h-2 w-2 rounded-full bg-slate-900 ring-1 ring-slate-700" />
               </div>
 
               {/* Status Bar */}
-              <div className="flex items-center justify-between px-5 pb-2 pt-3 text-[12px] font-semibold text-slate-900">
+              <div className="flex items-center justify-between px-4 pb-1.5 pt-2.5 text-[11px] font-semibold text-slate-900">
                 <span>{clock}</span>
-                <div className="flex items-center gap-1.5 text-slate-800">
-                  <Signal className="h-3.5 w-3.5 text-emerald-700" />
-                  <span className="text-[11px] font-bold">2G</span>
-                  <BatteryFull className="h-4 w-4 text-slate-900" />
+                <div className="flex items-center gap-1 text-slate-800">
+                  <Signal className="h-3 w-3 text-emerald-700" />
+                  <span className="text-[10px] font-bold">2G</span>
+                  <BatteryFull className="h-3.5 w-3.5 text-slate-900" />
                 </div>
               </div>
 
               {/* DIALER SCREEN */}
-              <div className="flex flex-1 flex-col justify-between px-5 pb-3 pt-4">
-                <div className="flex min-h-[76px] flex-col justify-center border-b border-stone-200 pb-3">
+              <div className="flex flex-1 flex-col justify-between px-4 pb-2 pt-3">
+                <div className="flex min-h-[60px] flex-col justify-center border-b border-stone-200 pb-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex-1 overflow-x-auto text-center">
                       {dialedNumber ? (
-                        <span className="font-mono text-[26px] font-bold tracking-wider text-slate-900">
+                        <span className="font-mono text-[22px] font-bold tracking-wider text-slate-900">
                           {dialedNumber}
                         </span>
                       ) : (
-                        <span className="text-base font-medium text-slate-400">
+                        <span className="text-sm font-medium text-slate-400">
                           Enter {USSD_SERVICE_CODE}
                         </span>
                       )}
@@ -512,14 +526,14 @@ export default function InteractiveUssdPhone({
                       <button
                         type="button"
                         onClick={handleDialBackspace}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-stone-100 hover:text-slate-900"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-stone-100 hover:text-slate-900"
                         aria-label="Backspace"
                       >
-                        <Delete className="h-5 w-5" />
+                        <Delete className="h-4 w-4" />
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 text-center text-[12px] font-medium text-slate-500">
+                  <p className="mt-0.5 text-center text-[11px] font-medium text-slate-500">
                     {mode === 'live'
                       ? `Live SIM: ${phoneNumber}`
                       : '2G GSM • No Internet Data Needed'}
@@ -527,76 +541,74 @@ export default function InteractiveUssdPhone({
                 </div>
 
                 {/* Circular Tactile Dialer Keypad */}
-                <div className="mx-auto my-auto grid w-full max-w-[258px] grid-cols-3 gap-x-4 gap-y-3 py-1">
+                <div className="mx-auto my-auto grid w-full max-w-[228px] grid-cols-3 gap-x-3 gap-y-2.5 py-1">
                   {DIALER_KEYS.map((item) => (
                     <button
                       key={item.key}
                       type="button"
                       onClick={() => handleDialKey(item.key)}
-                      className="flex h-[62px] w-[62px] flex-col items-center justify-center justify-self-center rounded-full bg-white text-slate-900 ring-1 ring-stone-200 transition hover:bg-stone-50 active:scale-95 active:bg-stone-200"
+                      className="flex h-[52px] w-[52px] flex-col items-center justify-center justify-self-center rounded-full bg-white text-slate-900 ring-1 ring-stone-200 transition hover:bg-stone-50 active:scale-95 active:bg-stone-200"
                     >
-                      <span className="text-[23px] font-semibold leading-none">{item.key}</span>
+                      <span className="text-[20px] font-semibold leading-none">{item.key}</span>
                       {item.sub ? (
-                        <span className="mt-1 text-[10px] font-semibold tracking-widest text-slate-400">
+                        <span className="mt-0.5 text-[9px] font-semibold tracking-widest text-slate-400">
                           {item.sub}
                         </span>
                       ) : (
-                        <span className="mt-1 h-[11px]" />
+                        <span className="mt-0.5 h-[9px]" />
                       )}
                     </button>
                   ))}
                 </div>
 
                 {/* Green Circular Call Button */}
-                <div className="flex flex-col items-center pb-1 pt-1">
+                <div className="flex flex-col items-center pb-1 pt-0.5">
                   <div className="relative flex items-center justify-center">
                     {phoneState === 'dialer' && dialedNumber.trim() === USSD_SERVICE_CODE && (
                       <span
                         aria-hidden="true"
-                        className="absolute h-16 w-16 animate-ping rounded-full bg-emerald-500/35"
+                        className="absolute h-14 w-14 animate-ping rounded-full bg-emerald-500/35"
                       />
                     )}
                     <button
                       type="button"
                       disabled={!dialedNumber.trim() || (isDialogOpen && !isAutoPlaying)}
                       onClick={handleCallPress}
-                      className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-700 text-white shadow-md transition hover:bg-emerald-800 active:scale-95 disabled:opacity-40"
+                      className="relative flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-md transition hover:bg-emerald-800 active:scale-95 disabled:opacity-40"
                       aria-label="Call PADP USSD"
                     >
-                      <Phone className="h-7 w-7 fill-current" />
+                      <Phone className="h-6 w-6 fill-current" />
                     </button>
                   </div>
                 </div>
               </div>
 
               {/* Bottom Home Indicator */}
-              <div className="flex justify-center pb-2.5 pt-1">
-                <span className="h-1 w-28 rounded-full bg-slate-300" />
+              <div className="flex justify-center pb-2 pt-0.5">
+                <span className="h-1 w-24 rounded-full bg-slate-300" />
               </div>
 
               {/* NATIVE OS USSD POPUP OVERLAY */}
               {isDialogOpen && (
-                <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/60 px-3.5 backdrop-blur-[2px]">
+                <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/60 px-3 backdrop-blur-[2px]">
                   {/* Running Loader */}
                   {phoneState === 'running' && (
-                    <div className="flex w-full items-center gap-3.5 rounded-2xl bg-white px-5 py-5 shadow-2xl ring-1 ring-black/10">
-                      <Loader2 className="h-6 w-6 shrink-0 animate-spin text-emerald-700" />
-                      <p className="text-[15px] font-semibold text-slate-800">
-                        USSD code running...
-                      </p>
+                    <div className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-4 shadow-2xl ring-1 ring-black/10">
+                      <Loader2 className="h-5 w-5 shrink-0 animate-spin text-emerald-700" />
+                      <p className="text-sm font-semibold text-slate-800">USSD code running...</p>
                     </div>
                   )}
 
                   {/* Interactive CON Menu / Free-Text Input */}
                   {phoneState === 'con' && (
-                    <div className="flex max-h-[500px] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10">
-                      <div className="flex items-center justify-between gap-2 border-b border-stone-200 bg-stone-50 px-4 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[12px] font-bold tracking-wide text-emerald-800">
+                    <div className="flex max-h-[420px] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10">
+                      <div className="flex items-center justify-between gap-2 border-b border-stone-200 bg-stone-50 px-3.5 py-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-bold tracking-wide text-emerald-800">
                             PADP • {USSD_SERVICE_CODE}
                           </span>
                           {isAutoPlaying && (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
                               Auto
                             </span>
                           )}
@@ -605,7 +617,7 @@ export default function InteractiveUssdPhone({
                           <button
                             type="button"
                             onClick={handleRestartMainMenu}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold text-slate-600 transition hover:bg-stone-200/70 hover:text-slate-900"
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 transition hover:bg-stone-200/70 hover:text-slate-900"
                           >
                             <RotateCcw className="h-3 w-3" />
                             Restart
@@ -613,15 +625,15 @@ export default function InteractiveUssdPhone({
                         )}
                       </div>
 
-                      <div className="overflow-y-auto px-4 py-4">
+                      <div className="overflow-y-auto px-3.5 py-3">
                         {parsedScreen.headerText && (
-                          <p className="whitespace-pre-line text-[15px] font-semibold leading-snug text-slate-900">
+                          <p className="whitespace-pre-line text-sm font-semibold leading-snug text-slate-900">
                             {parsedScreen.headerText}
                           </p>
                         )}
 
                         {hasMenuOptions ? (
-                          <div className="mt-3 space-y-2">
+                          <div className="mt-2.5 space-y-1.5">
                             {parsedScreen.options.map((opt) => {
                               const isHighlighted = isAutoPlaying && autoHighlightOption === opt.key;
                               return (
@@ -629,27 +641,27 @@ export default function InteractiveUssdPhone({
                                   key={opt.key}
                                   type="button"
                                   onClick={() => handleOptionTap(opt.key)}
-                                  className={`group flex w-full items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition active:scale-[0.98] ${
+                                  className={`group flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition active:scale-[0.98] ${
                                     isHighlighted
                                       ? 'border-emerald-700 bg-emerald-50 ring-2 ring-emerald-600/25'
                                       : 'border-stone-200 bg-stone-50 hover:border-emerald-700 hover:bg-emerald-50'
                                   }`}
                                 >
-                                  <div className="flex items-center gap-2.5">
-                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white">
+                                  <div className="flex items-center gap-2">
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
                                       {opt.key}
                                     </span>
-                                    <span className="text-[14px] font-semibold leading-snug text-slate-800 group-hover:text-emerald-900">
+                                    <span className="text-[13px] font-semibold leading-snug text-slate-800 group-hover:text-emerald-900">
                                       {opt.label}
                                     </span>
                                   </div>
-                                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-700" />
+                                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-700" />
                                 </button>
                               );
                             })}
                           </div>
                         ) : (
-                          <form onSubmit={handleSendReply} className="mt-3">
+                          <form onSubmit={handleSendReply} className="mt-2.5">
                             <input
                               ref={replyInputRef}
                               type="text"
@@ -660,15 +672,15 @@ export default function InteractiveUssdPhone({
                                 setReplyText(e.target.value);
                               }}
                               placeholder="Type your answer..."
-                              className="block w-full border-b-2 border-emerald-700 bg-transparent px-0.5 py-2 text-[15px] text-slate-900 placeholder-slate-400 focus:outline-none"
+                              className="block w-full border-b-2 border-emerald-700 bg-transparent px-0.5 py-1.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none"
                             />
 
                             {suggestionChips.length > 0 && (
-                              <div className="mt-3">
-                                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                              <div className="mt-2.5">
+                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                                   Tap a sample reply:
                                 </p>
-                                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                <div className="mt-1 flex flex-wrap gap-1">
                                   {suggestionChips.map((chip) => (
                                     <button
                                       key={chip}
@@ -678,7 +690,7 @@ export default function InteractiveUssdPhone({
                                         setReplyText(chip);
                                         replyInputRef.current?.focus();
                                       }}
-                                      className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[12px] font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                                      className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100"
                                     >
                                       {chip}
                                     </button>
@@ -687,18 +699,18 @@ export default function InteractiveUssdPhone({
                               </div>
                             )}
 
-                            <div className="mt-4 flex items-center justify-end gap-3 border-t border-stone-100 pt-3">
+                            <div className="mt-3 flex items-center justify-end gap-2.5 border-t border-stone-100 pt-2.5">
                               <button
                                 type="button"
                                 onClick={handleDismissToDialer}
-                                className="rounded-lg px-3 py-1.5 text-sm font-bold text-slate-600 hover:bg-stone-100"
+                                className="rounded-lg px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-stone-100"
                               >
                                 CANCEL
                               </button>
                               <button
                                 type="submit"
                                 disabled={!replyText.trim()}
-                                className="rounded-lg bg-emerald-700 px-4 py-1.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-40"
+                                className="rounded-lg bg-emerald-700 px-3.5 py-1 text-xs font-bold text-white transition hover:bg-emerald-800 disabled:opacity-40"
                               >
                                 SEND
                               </button>
@@ -708,14 +720,14 @@ export default function InteractiveUssdPhone({
                       </div>
 
                       {hasMenuOptions && (
-                        <div className="flex items-center justify-between border-t border-stone-200 bg-white px-4 py-2.5">
-                          <span className="text-[12px] text-slate-500">
-                            {isAutoPlaying ? 'Click any option to take control' : 'Tap an option'}
+                        <div className="flex items-center justify-between border-t border-stone-200 bg-white px-3.5 py-2">
+                          <span className="text-[11px] text-slate-500">
+                            {isAutoPlaying ? 'Tap any option to explore' : 'Tap an option'}
                           </span>
                           <button
                             type="button"
                             onClick={handleDismissToDialer}
-                            className="rounded-lg px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-stone-100"
+                            className="rounded-md px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-stone-100"
                           >
                             CANCEL
                           </button>
@@ -726,25 +738,25 @@ export default function InteractiveUssdPhone({
 
                   {/* END Confirmation or Invalid MMI */}
                   {(phoneState === 'end' || phoneState === 'mmi_error') && (
-                    <div className="w-full rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-black/10">
+                    <div className="w-full rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-black/10">
                       {phoneState === 'end' && (
-                        <div className="mb-2.5 flex items-center gap-2 text-emerald-700">
-                          <CheckCircle2 className="h-5 w-5 shrink-0" />
-                          <span className="text-xs font-bold uppercase tracking-wider">
+                        <div className="mb-2 flex items-center gap-1.5 text-emerald-700">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span className="text-[11px] font-bold uppercase tracking-wider">
                             Session Complete
                           </span>
                         </div>
                       )}
-                      <div className="max-h-[280px] overflow-y-auto whitespace-pre-line text-[15px] leading-relaxed text-slate-900">
+                      <div className="max-h-[240px] overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-slate-900">
                         {dialogMessage}
                       </div>
 
-                      <div className="mt-5 flex items-center justify-end gap-2">
+                      <div className="mt-4 flex items-center justify-end gap-2">
                         {phoneState === 'end' && (
                           <button
                             type="button"
                             onClick={handleRestartMainMenu}
-                            className="rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-stone-100"
+                            className="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-stone-100"
                           >
                             Main Menu
                           </button>
@@ -752,7 +764,7 @@ export default function InteractiveUssdPhone({
                         <button
                           type="button"
                           onClick={handleDismissToDialer}
-                          className="rounded-lg bg-emerald-700 px-4 py-1.5 text-sm font-bold text-white hover:bg-emerald-800"
+                          className="rounded-lg bg-emerald-700 px-3.5 py-1 text-xs font-bold text-white hover:bg-emerald-800"
                         >
                           OK
                         </button>
@@ -766,14 +778,14 @@ export default function InteractiveUssdPhone({
         </div>
       </div>
 
-      {/* SIMPLE CONTROLS & QUICK FEATURE JUMP BUTTONS BELOW PHONE */}
-      <div className="mt-5 w-full max-w-[360px] space-y-3">
-        <div className="flex items-center justify-center gap-2.5">
+      {/* COMPACT SINGLE-ROW PLAYBACK CONTROLS */}
+      <div className="mt-3.5 flex w-full max-w-[310px] flex-col items-center gap-2.5">
+        <div className="flex items-center justify-center gap-2">
           {mode === 'demo' && (
             <button
               type="button"
               onClick={handleToggleAutoPlay}
-              className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                 darkBackdrop
                   ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
                   : 'border-stone-300 bg-white text-slate-800 hover:border-stone-400'
@@ -781,13 +793,13 @@ export default function InteractiveUssdPhone({
             >
               {isAutoPlaying ? (
                 <>
-                  <Pause className="h-4 w-4" />
-                  Pause Auto-Play
+                  <Pause className="h-3.5 w-3.5" />
+                  Pause
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4" />
-                  Resume Auto-Play
+                  <Play className="h-3.5 w-3.5" />
+                  Resume
                 </>
               )}
             </button>
@@ -796,34 +808,36 @@ export default function InteractiveUssdPhone({
           <button
             type="button"
             onClick={handleRestart}
-            className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition ${
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
               darkBackdrop
                 ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
                 : 'border-stone-300 bg-white text-slate-800 hover:border-stone-400'
             }`}
           >
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw className="h-3.5 w-3.5" />
             Restart
           </button>
         </div>
 
-        {/* Direct Jump Feature Buttons */}
-        <div className="grid grid-cols-2 gap-2">
-          {QUICK_JUMP_FEATURES.map((feat) => (
-            <button
-              key={feat.key}
-              type="button"
-              onClick={() => handleQuickJump(feat.key)}
-              className={`min-h-[42px] rounded-xl border px-3 py-2 text-sm font-medium transition ${
-                darkBackdrop
-                  ? 'border-emerald-400/25 bg-emerald-900/60 text-emerald-50 hover:border-emerald-300 hover:bg-emerald-800/80'
-                  : 'border-stone-200 bg-white text-slate-700 hover:border-emerald-700 hover:bg-emerald-50 hover:text-emerald-900'
-              }`}
-            >
-              {feat.label}
-            </button>
-          ))}
-        </div>
+        {/* Optional Direct Jump Feature Buttons (shown in Staff Portal; placed in left column on Public Website) */}
+        {!hideFeatureJumps && (
+          <div className="grid w-full grid-cols-2 gap-2">
+            {QUICK_JUMP_FEATURES.map((feat) => (
+              <button
+                key={feat.key}
+                type="button"
+                onClick={() => handleQuickJump(feat.key)}
+                className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  darkBackdrop
+                    ? 'border-emerald-400/25 bg-emerald-900/60 text-emerald-50 hover:border-emerald-300 hover:bg-emerald-800/80'
+                    : 'border-stone-200 bg-white text-slate-700 hover:border-emerald-700 hover:bg-emerald-50 hover:text-emerald-900'
+                }`}
+              >
+                {feat.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

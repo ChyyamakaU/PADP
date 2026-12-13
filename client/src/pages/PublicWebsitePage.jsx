@@ -15,7 +15,6 @@ import {
   MapPin,
   Megaphone,
   Menu,
-  Phone,
   Smartphone,
   Sprout,
   Users,
@@ -220,6 +219,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const [selectedZoneTab, setSelectedZoneTab] = useState('ALL');
   const [selectedTopic, setSelectedTopic] = useState('ALL');
   const [readingAdvisory, setReadingAdvisory] = useState(null);
+  const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
+
+  const handleUssdJump = (key) => {
+    setUssdJumpRequest({ key, seq: Date.now() });
+  };
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -1107,92 +1111,62 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
-      {/* AUTO-PLAYING & CLICK-TO-JUMP INTERACTIVE USSD SECTION */}
-      <section id="ussd" className="scroll-mt-24 bg-emerald-950 py-20 text-white sm:py-28">
-        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
-            {/* Left Explanation */}
+      {/* COMPACT, WELL-PROPORTIONED AUTO-PLAYING USSD SECTION */}
+      <section id="ussd" className="scroll-mt-20 bg-white px-4 py-12 sm:px-6 lg:py-14">
+        <div className="mx-auto max-w-5xl rounded-3xl bg-emerald-950 px-6 py-10 text-white sm:px-10 lg:px-12 lg:py-12">
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+            {/* Left Column: Plain-English Copy + Interactive Feature Jump Pills */}
             <div className="lg:col-span-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                Offline Phone Access • {USSD_SERVICE_CODE}
+                Offline Phone Access
               </p>
 
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
-                No smartphone? No internet? Use{' '}
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:leading-[1.15]">
+                No smartphone? No internet? Dial{' '}
                 <span className="font-mono text-emerald-300">{USSD_SERVICE_CODE}</span>.
               </h2>
 
-              <p className="mt-5 text-[17px] leading-relaxed text-emerald-100 sm:text-lg">
-                Watch the phone play through a full farmer registration automatically—or tap any
-                option directly on the screen to jump into that feature right now.
+              <p className="mt-4 text-[17px] leading-relaxed text-emerald-100">
+                Watch a sample farmer registration play automatically on the phone, or tap any
+                option on the screen to explore.
               </p>
 
-              <div className="mt-6 rounded-2xl border border-emerald-700/60 bg-emerald-900/60 p-5 text-[15px] text-emerald-50">
-                <p className="inline-flex items-center gap-2 font-semibold text-white">
-                  <Phone className="h-4 w-4 text-emerald-300" />
-                  Demo Shortcode ({USSD_SERVICE_CODE}) • Ready for MTN/Airtel Activation via
-                  Africa&apos;s Talking
+              {/* Feature Jump Pills neatly placed in left column to balance the phone */}
+              <div className="mt-7">
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300/90">
+                  Jump directly to a feature
                 </p>
-                <p className="mt-1.5 leading-relaxed text-emerald-100/90">
-                  This interactive simulator runs the PADP USSD menu flow today, and will work
-                  offline on any GSM phone as soon as PADP activates its live telecom shortcode.
-                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  {[
+                    { key: '1', label: '1. Register' },
+                    { key: '2', label: '2. Extension Help' },
+                    { key: '3', label: '3. Check Status' },
+                    { key: '4', label: '4. Programmes' },
+                  ].map((feat) => (
+                    <button
+                      key={feat.key}
+                      type="button"
+                      onClick={() => handleUssdJump(feat.key)}
+                      className="min-h-[46px] rounded-xl border border-emerald-400/25 bg-emerald-900/70 px-4 py-2.5 text-left text-[15px] font-medium text-emerald-50 transition hover:border-emerald-300 hover:bg-emerald-800/80"
+                    >
+                      {feat.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="mt-8 space-y-4">
-                <div className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-base font-bold text-white">
-                    1
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-semibold text-white">
-                      Dial {USSD_SERVICE_CODE} on any phone
-                    </h3>
-                    <p className="mt-1 text-base leading-relaxed text-emerald-100/85">
-                      Works on MTN, Airtel, Glo, or 9mobile keypad phones with zero internet data.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-base font-bold text-white">
-                    2
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-semibold text-white">
-                      Choose a service (1 to 4)
-                    </h3>
-                    <p className="mt-1 text-base leading-relaxed text-emerald-100/85">
-                      Register as a Farmer, Request Extension Help, Check Registration Status, or
-                      view Active Programmes.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-base font-bold text-white">
-                    3
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-semibold text-white">
-                      Get an instant PADP reference
-                    </h3>
-                    <p className="mt-1 text-base leading-relaxed text-emerald-100/85">
-                      Farmers immediately receive a unique{' '}
-                      <span className="font-mono font-semibold text-white">PADP-PL-</span> ID or{' '}
-                      <span className="font-mono font-semibold text-white">QRY-</span> code routed
-                      to their zonal office.
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <p className="mt-6 text-sm text-emerald-200/75">
+                Demo shortcode — ready for MTN &amp; Airtel network activation.
+              </p>
             </div>
 
-            {/* Right Auto-Playing + Interactive Phone */}
-            <div className="flex flex-col items-center lg:col-span-6">
+            {/* Right Column: Compact Auto-Playing + Interactive Phone */}
+            <div className="flex justify-center lg:col-span-6">
               <InteractiveUssdPhone
                 mode="demo"
                 autoPlayDefault
+                hideFeatureJumps
+                jumpRequest={ussdJumpRequest}
                 phoneNumber="08095550192"
                 zones={zones}
                 programmes={programmes}
