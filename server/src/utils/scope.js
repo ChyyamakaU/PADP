@@ -13,8 +13,8 @@ export function createHttpError(status, message, details) {
  * Appends parameterized geographic isolation conditions to SQL queries.
  * - PM: state-wide (no geographic filter)
  * - ZONAL_SUPERVISOR: strictly assigned zone_id
- * - FIELD_OFFICER: assigned zone_id, plus (block_id = user.block_id OR block_id IS NULL)
- *   and (cell_id = user.cell_id OR cell_id IS NULL) when assigned.
+ * - FIELD_OFFICER: strictly assigned zone_id, plus strict block_id (when assigned)
+ *   and strict cell_id (when assigned).
  */
 export function applyGeoScope(user, alias, params, conditions) {
   if (!user) {
@@ -48,12 +48,12 @@ export function applyGeoScope(user, alias, params, conditions) {
 
     if (user.block_id) {
       params.push(user.block_id);
-      conditions.push(`(${prefix}block_id = $${params.length} OR ${prefix}block_id IS NULL)`);
+      conditions.push(`${prefix}block_id = $${params.length}`);
     }
 
     if (user.cell_id) {
       params.push(user.cell_id);
-      conditions.push(`(${prefix}cell_id = $${params.length} OR ${prefix}cell_id IS NULL)`);
+      conditions.push(`${prefix}cell_id = $${params.length}`);
     }
     return;
   }
@@ -62,23 +62,32 @@ export function applyGeoScope(user, alias, params, conditions) {
 }
 
 /**
- * Verifies a fetched record falls within the authenticated user's geographic scope.
+ * Verifies a fetched record strictly falls within the authenticated user's geographic scope.
+ * Optionally allows ownership match via `ownerId` (e.g. an officer updating their own visit).
  */
-export function assertRecordInGeoScope(user, record, entityLabel = 'record') {
+export function assertRecordInGeoScope(
+  user,
+  record,
+  entityLabel = 'record',
+  { ownerId = null } = {},
+) {
   if (!user) {
     throw createHttpError(401, 'Authentication required');
   }
   if (user.role === 'PM') {
     return;
   }
+  if (ownerId && user.id && ownerId === user.id) {
+    return;
+  }
   if (!user.zone_id || Number(record.zone_id) !== Number(user.zone_id)) {
     throw createHttpError(403, `Access denied: ${entityLabel} is outside your assigned zone`);
   }
   if (user.role === 'FIELD_OFFICER') {
-    if (user.block_id && record.block_id != null && Number(record.block_id) !== Number(user.block_id)) {
+    if (user.block_id && (record.block_id == null || Number(record.block_id) !== Number(user.block_id))) {
       throw createHttpError(403, `Access denied: ${entityLabel} is outside your assigned block`);
     }
-    if (user.cell_id && record.cell_id != null && Number(record.cell_id) !== Number(user.cell_id)) {
+    if (user.cell_id && (record.cell_id == null || Number(record.cell_id) !== Number(user.cell_id))) {
       throw createHttpError(403, `Access denied: ${entityLabel} is outside your assigned cell`);
     }
   }
@@ -156,10 +165,10 @@ export async function validateHierarchyAndScope(
       throw createHttpError(403, 'Access denied: cannot write outside your assigned zone');
     }
     if (user.role === 'FIELD_OFFICER') {
-      if (user.block_id && blockId !== null && blockId !== Number(user.block_id)) {
+      if (user.block_id && (blockId === null || blockId !== Number(user.block_id))) {
         throw createHttpError(403, 'Access denied: cannot write outside your assigned block');
       }
-      if (user.cell_id && cellId !== null && cellId !== Number(user.cell_id)) {
+      if (user.cell_id && (cellId === null || cellId !== Number(user.cell_id))) {
         throw createHttpError(403, 'Access denied: cannot write outside your assigned cell');
       }
     }

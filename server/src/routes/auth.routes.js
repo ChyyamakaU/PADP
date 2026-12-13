@@ -194,6 +194,7 @@ router.get(
         }
         params.push(req.user.zone_id);
         conditions.push(`u.zone_id = $${params.length}`);
+        conditions.push(`u.role IN ('ZONAL_SUPERVISOR', 'FIELD_OFFICER')`);
       }
 
       const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';

@@ -129,16 +129,16 @@ router.get('/metrics', authenticate, async (req, res, next) => {
         if (req.user.block_id) {
           zbParams.push(req.user.block_id);
           const p = `$${zbParams.length}`;
-          zbFarmerJoinConds.push(`(f.block_id = ${p} OR f.block_id IS NULL)`);
-          zbVisitJoinConds.push(`(ev.block_id = ${p} OR ev.block_id IS NULL)`);
-          zbQueryJoinConds.push(`(fq.block_id = ${p} OR fq.block_id IS NULL)`);
+          zbFarmerJoinConds.push(`f.block_id = ${p}`);
+          zbVisitJoinConds.push(`ev.block_id = ${p}`);
+          zbQueryJoinConds.push(`fq.block_id = ${p}`);
         }
         if (req.user.cell_id) {
           zbParams.push(req.user.cell_id);
           const p = `$${zbParams.length}`;
-          zbFarmerJoinConds.push(`(f.cell_id = ${p} OR f.cell_id IS NULL)`);
-          zbVisitJoinConds.push(`(ev.cell_id = ${p} OR ev.cell_id IS NULL)`);
-          zbQueryJoinConds.push(`(fq.cell_id = ${p} OR fq.cell_id IS NULL)`);
+          zbFarmerJoinConds.push(`f.cell_id = ${p}`);
+          zbVisitJoinConds.push(`ev.cell_id = ${p}`);
+          zbQueryJoinConds.push(`fq.cell_id = ${p}`);
         }
       }
     } else if (activePmZoneId) {
@@ -204,6 +204,21 @@ router.get('/metrics', authenticate, async (req, res, next) => {
 
     const totalFollowUps = vAgg.follow_ups_due + vAgg.follow_ups_completed;
 
+    const breakdownRows =
+      req.user.role === 'FIELD_OFFICER'
+        ? zoneBreakdownRes.rows.map((row) => {
+            const scopeParts = [
+              row.zone_name,
+              req.user.block_name ? `${req.user.block_name} Block` : null,
+              req.user.cell_name ? `${req.user.cell_name} Cell` : null,
+            ].filter(Boolean);
+            return {
+              ...row,
+              zone_name: scopeParts.join(' › '),
+            };
+          })
+        : zoneBreakdownRes.rows;
+
     return res.json({
       total_farmers: fAgg.total_farmers,
       verified_farmers: fAgg.verified_farmers,
@@ -223,7 +238,7 @@ router.get('/metrics', authenticate, async (req, res, next) => {
       verification_rate_pct: calcPct(fAgg.verified_farmers, fAgg.total_farmers),
       extension_coverage_pct: calcPct(vAgg.farmers_reached, fAgg.total_farmers),
       follow_up_completion_pct: calcPct(vAgg.follow_ups_completed, totalFollowUps),
-      zone_breakdown: zoneBreakdownRes.rows,
+      zone_breakdown: breakdownRows,
     });
   } catch (error) {
     return next(error);

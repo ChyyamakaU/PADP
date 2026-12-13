@@ -5,6 +5,7 @@ import {
   BatteryCharging,
   Delete,
   Info,
+  Lock,
   Phone,
   PhoneCall,
   PhoneOff,
@@ -15,6 +16,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { api } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const KEYPAD_KEYS = [
   ['1', '2', '3'],
@@ -30,6 +32,9 @@ function createSessionId() {
 }
 
 export default function UssdSimulatorPage({ onNavigate }) {
+  const { hasRole } = useAuth();
+  const canViewGatewayLogs = hasRole('PM', 'ZONAL_SUPERVISOR');
+
   const [phoneNumber, setPhoneNumber] = useState('08095550192');
   const [sessionId, setSessionId] = useState('');
   const [sessionActive, setSessionActive] = useState(false);
@@ -48,6 +53,10 @@ export default function UssdSimulatorPage({ onNavigate }) {
   const [logsError, setLogsError] = useState('');
 
   const loadLogs = useCallback(async () => {
+    if (!canViewGatewayLogs) {
+      setLogsLoading(false);
+      return;
+    }
     setLogsLoading(true);
     setLogsError('');
     try {
@@ -58,7 +67,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
     } finally {
       setLogsLoading(false);
     }
-  }, []);
+  }, [canViewGatewayLogs]);
 
   useEffect(() => {
     loadLogs();
@@ -80,7 +89,9 @@ export default function UssdSimulatorPage({ onNavigate }) {
       setSessionTrail(nextText);
       setReplyText('');
       setSessionActive(res.type === 'CON');
-      await loadLogs();
+      if (canViewGatewayLogs) {
+        await loadLogs();
+      }
     } catch (err) {
       setSimError(err.message || 'USSD gateway call failed');
     } finally {
@@ -371,83 +382,103 @@ export default function UssdSimulatorPage({ onNavigate }) {
             </div>
           </div>
 
-          {/* Live Recent USSD Gateway Logs */}
-          <div className="overflow-hidden rounded-3xl border border-[#E7E5DF] bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5DF] px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <Radio className="h-5 w-5 text-padp-600" />
+          {/* Live Recent USSD Gateway Logs (PM & Zonal Supervisor Only) */}
+          {canViewGatewayLogs ? (
+            <div className="overflow-hidden rounded-3xl border border-[#E7E5DF] bg-white shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5DF] px-5 py-4">
+                <div className="flex items-center gap-2.5">
+                  <Radio className="h-5 w-5 text-padp-600" />
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">Recent USSD Gateway Logs</h3>
+                    <p className="text-sm text-slate-500">
+                      Latest 40 USSD session interactions visible within your operational scope.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadLogs}
+                  disabled={logsLoading}
+                  className="btn-secondary min-h-[40px] px-3.5 py-1.5 text-sm"
+                >
+                  <RefreshCw className={`h-4 w-4 ${logsLoading ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+              </div>
+
+              {logsError && (
+                <div className="m-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  <span>{logsError}</span>
+                </div>
+              )}
+
+              <div className="max-h-[540px] divide-y divide-[#E7E5DF] overflow-y-auto">
+                {logsLoading && logs.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-slate-500">
+                    Loading USSD gateway logs...
+                  </div>
+                ) : logs.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-slate-500">
+                    No USSD gateway logs recorded in your scope yet. Tap Dial {SERVICE_CODE} on the
+                    simulator to begin.
+                  </div>
+                ) : (
+                  logs.map((entry) => (
+                    <div key={entry.id} className="p-4 text-sm hover:bg-[#FAF9F5]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Smartphone className="h-4 w-4 text-slate-400" />
+                          <span className="font-mono text-[15px] font-semibold text-slate-900">
+                            {entry.phone_number}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${
+                              entry.is_terminal
+                                ? 'bg-slate-200 text-slate-800'
+                                : 'bg-padp-100 text-padp-800'
+                            }`}
+                          >
+                            {entry.is_terminal ? 'END' : 'CON'}
+                          </span>
+                        </div>
+                        <span className="text-[13px] text-slate-500">
+                          {new Date(entry.created_at).toLocaleString('en-NG')}
+                        </span>
+                      </div>
+
+                      <p className="mt-2 font-mono text-[13px] text-slate-600">
+                        <span className="font-semibold text-slate-500">Input: </span>
+                        {entry.input_text ? entry.input_text : '(initial dial)'}
+                      </p>
+
+                      <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-3 font-mono text-[13px] leading-relaxed text-slate-800">
+                        {entry.response_text}
+                      </pre>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-[#E7E5DF] bg-white p-6 shadow-sm">
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-harvest-50 text-harvest-700 ring-1 ring-inset ring-harvest-600/20">
+                  <Lock className="h-5 w-5" />
+                </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Recent USSD Gateway Logs</h3>
-                  <p className="text-sm text-slate-500">
-                    Latest 40 USSD session interactions saved in PostgreSQL.
+                  <h3 className="text-base font-bold text-slate-900">
+                    USSD Gateway Logs Restricted (NDPA 2023)
+                  </h3>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-slate-600">
+                    To protect farmer phone numbers and privacy under NDPA 2023, raw USSD gateway
+                    logs are restricted to Zonal Supervisors (Level 2) and the Programme Manager
+                    (Level 1). You can continue testing the interactive simulator on the left.
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={loadLogs}
-                disabled={logsLoading}
-                className="btn-secondary min-h-[40px] px-3.5 py-1.5 text-sm"
-              >
-                <RefreshCw className={`h-4 w-4 ${logsLoading ? 'animate-spin' : ''}`} />
-                Refresh
-              </button>
             </div>
-
-            {logsError && (
-              <div className="m-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                <span>{logsError}</span>
-              </div>
-            )}
-
-            <div className="max-h-[540px] divide-y divide-[#E7E5DF] overflow-y-auto">
-              {logsLoading && logs.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500">
-                  Loading USSD gateway logs...
-                </div>
-              ) : logs.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500">
-                  No USSD gateway logs recorded yet. Tap Dial {SERVICE_CODE} on the simulator to
-                  begin.
-                </div>
-              ) : (
-                logs.map((entry) => (
-                  <div key={entry.id} className="p-4 text-sm hover:bg-[#FAF9F5]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Smartphone className="h-4 w-4 text-slate-400" />
-                        <span className="font-mono text-[15px] font-semibold text-slate-900">
-                          {entry.phone_number}
-                        </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${
-                            entry.is_terminal
-                              ? 'bg-slate-200 text-slate-800'
-                              : 'bg-padp-100 text-padp-800'
-                          }`}
-                        >
-                          {entry.is_terminal ? 'END' : 'CON'}
-                        </span>
-                      </div>
-                      <span className="text-[13px] text-slate-500">
-                        {new Date(entry.created_at).toLocaleString('en-NG')}
-                      </span>
-                    </div>
-
-                    <p className="mt-2 font-mono text-[13px] text-slate-600">
-                      <span className="font-semibold text-slate-500">Input: </span>
-                      {entry.input_text ? entry.input_text : '(initial dial)'}
-                    </p>
-
-                    <pre className="mt-2 whitespace-pre-wrap rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-3 font-mono text-[13px] leading-relaxed text-slate-800">
-                      {entry.response_text}
-                    </pre>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

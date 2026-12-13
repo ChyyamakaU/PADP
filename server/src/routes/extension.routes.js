@@ -239,7 +239,7 @@ router.patch(
 
       const updatedVisit = await withTransaction(async (client) => {
         const existingRes = await client.query(
-          'SELECT id, zone_id, block_id, cell_id FROM extension_visits WHERE id = $1 LIMIT 1',
+          'SELECT id, officer_id, zone_id, block_id, cell_id FROM extension_visits WHERE id = $1 LIMIT 1',
           [visitId],
         );
         if (existingRes.rowCount === 0) {
@@ -247,7 +247,9 @@ router.patch(
         }
 
         const existing = existingRes.rows[0];
-        assertRecordInGeoScope(req.user, existing, 'extension visit');
+        assertRecordInGeoScope(req.user, existing, 'extension visit', {
+          ownerId: existing.officer_id,
+        });
 
         const updateRes = await client.query(
           `UPDATE extension_visits

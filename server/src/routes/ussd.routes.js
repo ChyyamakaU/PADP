@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../config/db.js';
 import { env } from '../config/env.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate, requireRoles } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateFarmerCode, generateQueryRef, normalizeNigerianPhone } from '../utils/codes.js';
@@ -381,8 +381,32 @@ router.post('/simulate', authenticate, validateBody(simulateSchema), async (req,
   }
 });
 
-router.get('/logs', authenticate, async (req, res, next) => {
+router.get('/logs', authenticate, requireRoles('PM', 'ZONAL_SUPERVISOR'), async (req, res, next) => {
   try {
+    if (req.user.role === 'ZONAL_SUPERVISOR') {
+      if (!req.user.zone_id) {
+        return res.json({ logs: [], total: 0 });
+      }
+      const result = await query(
+        `SELECT ul.id, ul.session_id, ul.phone_number, ul.service_code, ul.input_text, ul.response_text, ul.is_terminal, ul.created_at
+         FROM ussd_logs ul
+         WHERE EXISTS (
+           SELECT 1
+           FROM farmers f
+           WHERE f.phone = ul.phone_number AND f.zone_id = $1
+         )
+         OR EXISTS (
+           SELECT 1
+           FROM farmer_queries fq
+           WHERE fq.farmer_phone = ul.phone_number AND fq.zone_id = $1
+         )
+         ORDER BY ul.created_at DESC
+         LIMIT 40`,
+        [req.user.zone_id],
+      );
+      return res.json({ logs: result.rows, total: result.rowCount });
+    }
+
     const result = await query(
       `SELECT id, session_id, phone_number, service_code, input_text, response_text, is_terminal, created_at
        FROM ussd_logs
