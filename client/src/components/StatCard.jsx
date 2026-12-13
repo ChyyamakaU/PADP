@@ -1,21 +1,21 @@
 const ACCENT_CLASSES = {
-  green: 'bg-padp-50 text-padp-600 ring-padp-600/20',
-  emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  amber: 'bg-harvest-50 text-harvest-600 ring-harvest-600/25',
-  sky: 'bg-sky-50 text-sky-700 ring-sky-600/20',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-600/20',
-  rose: 'bg-rose-50 text-rose-700 ring-rose-600/20',
+  green: 'bg-emerald-50 text-emerald-700 ring-emerald-700/15',
+  emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-700/15',
+  amber: 'bg-stone-100 text-slate-700 ring-stone-400/20',
+  sky: 'bg-slate-100 text-slate-700 ring-slate-400/20',
+  violet: 'bg-emerald-50 text-emerald-800 ring-emerald-700/15',
+  rose: 'bg-rose-50 text-rose-700 ring-rose-600/15',
 };
 
 export default function StatCard({ title, value, subtitle, icon: Icon, accent = 'green' }) {
   const accentStyle = ACCENT_CLASSES[accent] || ACCENT_CLASSES.green;
 
   return (
-    <div className="rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm transition hover:border-padp-600/30">
+    <div className="rounded-2xl border border-stone-200 bg-white p-5 transition hover:border-stone-300">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] font-bold uppercase tracking-wide text-slate-500">{title}</p>
-          <p className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">{value}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</p>
+          <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
           {subtitle && <p className="mt-2 text-sm leading-snug text-slate-600">{subtitle}</p>}
         </div>
         {Icon && (

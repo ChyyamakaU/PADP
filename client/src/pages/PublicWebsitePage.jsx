@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
-  BatteryCharging,
   BookOpen,
   Building2,
   Calendar,
@@ -10,18 +9,15 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Compass,
+  ExternalLink,
   Info,
   LayoutDashboard,
   MapPin,
   Megaphone,
   Menu,
   Phone,
-  Signal,
   Smartphone,
   Sprout,
-  Sun,
-  Target,
   Users,
   X,
 } from 'lucide-react';
@@ -29,79 +25,136 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
 
 const NAV_LINKS = [
-  { href: '#about', label: 'About PADP' },
-  { href: '#coverage', label: 'LGAs & Zones' },
+  { href: '#mission', label: 'Mission' },
+  { href: '#coverage', label: 'Coverage' },
   { href: '#advisories', label: 'Advisories' },
   { href: '#programmes', label: 'Programmes' },
-  { href: '#ussd', label: 'Register via Phone' },
-];
-
-const HERO_IMAGE_CANDIDATES = [
-  '/image/hero-farmer.jpeg',
-  '/images/hero-farmer.jpg',
-  '/images/hero-farmer.jpeg',
-  '/image/hero-farmer.jpg',
+  { href: '#ussd', label: 'USSD' },
 ];
 
 const QUICK_ACTIONS = [
   {
     href: '#advisories',
     title: 'Read Crop Advisories',
-    description: 'Seasonal planting advice and crop health alerts for Plateau farmers.',
+    description: 'Timely seasonal advice and crop health alerts for Plateau farmers.',
     icon: Megaphone,
-    accent: 'bg-padp-50 text-padp-600 ring-padp-600/15',
   },
   {
     href: '#programmes',
-    title: 'View Training & WIA Programmes',
+    title: 'Training & WIA Programmes',
     description: 'Workshops, Women in Agriculture clinics, and demonstration plots.',
     icon: BookOpen,
-    accent: 'bg-harvest-50 text-harvest-600 ring-harvest-600/20',
   },
   {
     href: '#coverage',
-    title: 'Find Your Zone & LGA Office',
-    description: 'See agricultural zones, LGAs covered, and extension block offices.',
+    title: 'Find Your Zone & LGA',
+    description: 'See agricultural zones, LGAs covered, and local extension offices.',
     icon: MapPin,
-    accent: 'bg-sky-50 text-sky-700 ring-sky-600/15',
   },
   {
     href: '#ussd',
-    title: 'Register via USSD *384*7237#',
-    description: 'No smartphone or internet needed — register from any keypad phone.',
+    title: `Try USSD ${USSD_SERVICE_CODE}`,
+    description: 'Watch or tap through our offline phone menu — no data needed.',
     icon: Smartphone,
-    accent: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
+  },
+];
+
+const PADP_DISCIPLINES = [
+  {
+    id: 'crops',
+    name: 'Crops',
+    headline: 'Modern Climate-Smart Crop Agronomy',
+    description:
+      'Guiding smallholder farmers across Plateau State to move from guesswork planting to structured ridge alignment, spacing, crop rotation, and timely pest scouting for Irish potato, maize, acha, and rice.',
+    highlights: [
+      'Contour ridge spacing and drainage layout to protect topsoil during heavy rains',
+      'Early-morning field scouting and crop hygiene to prevent blight and pest spread',
+      'On-farm demonstration plots where farmers learn directly beside contact farmers',
+    ],
+  },
+  {
+    id: 'livestock',
+    name: 'Livestock',
+    headline: 'Healthy, Productive Smallholder Livestock Systems',
+    description:
+      'Helping rural households shift from unmanaged free-range keeping to organized housing, hygiene, pasture stewardship, and early disease reporting for cattle, poultry, sheep, and goats.',
+    highlights: [
+      'Practical livestock housing ventilation, sanitation, and biosecurity routines',
+      'Dry-season fodder conservation and crop-residue feeding guidance',
+      'Rapid field referral when households observe signs of animal illness',
+    ],
+  },
+  {
+    id: 'agroforestry',
+    name: 'Agroforestry',
+    headline: 'Integrating Trees With Farms for Resilient Landscapes',
+    description:
+      'Supporting farming communities to protect Plateau slopes and soil health by combining productive trees, windbreaks, and soil-stabilizing vegetation alongside food-crop plots.',
+    highlights: [
+      'Windbreak and boundary tree planning to reduce wind and water erosion',
+      'Watershed protection practices across highland and valley farmlands',
+      'Long-term shade and micro-climate stewardship for sustainable yields',
+    ],
+  },
+  {
+    id: 'home-economics',
+    name: 'Home & Rural Economics',
+    headline: 'Women in Agriculture (WIA) & Household Value Addition',
+    description:
+      'Empowering women farmers and rural households to turn raw harvests into higher-value food products through hygienic processing, solar drying, grading, nutrition education, and group record-keeping.',
+    highlights: [
+      'Women in Agriculture (WIA) post-harvest processing and packaging clinics',
+      'Household nutrition planning using locally grown Plateau staples',
+      'Cooperative bookkeeping and collective market readiness training',
+    ],
+  },
+  {
+    id: 'horticulture',
+    name: 'Horticulture',
+    headline: 'Year-Round Highland Vegetable & Fruit Production',
+    description:
+      'Leveraging Plateau State’s temperate climate to help growers adopt modern nursery management, mulching, and careful harvesting for tomatoes, cabbages, carrots, green beans, and orchard crops.',
+    highlights: [
+      'Raised-bed layout and mulching to retain soil moisture during dry spells',
+      'Gentle harvesting and sorting practices that cut post-harvest spoilage',
+      'Seasonal crop scheduling to help farmers catch stronger market windows',
+    ],
+  },
+  {
+    id: 'engineering',
+    name: 'Engineering',
+    headline: 'Practical Land Conservation & Rural Water Management',
+    description:
+      'Bringing simple engineering solutions to smallholder farms—from graded furrow irrigation layouts and erosion control bunds to clean post-harvest drying structures.',
+    highlights: [
+      'Gravity-fed furrow grading and dry-season water conservation layouts',
+      'Slope stabilization and erosion-control bunding on highland plots',
+      'Guidance on hygienic post-harvest threshing and drying floors',
+    ],
+  },
+  {
+    id: 'extension',
+    name: 'Extension Services Delivery',
+    headline: 'Connecting Research Directly to Every Village Farmer',
+    description:
+      'Shifting farmers’ mindset from old practices to modern agriculture through trusted, regular Village Extension Agent (VEA) visits, farmer field days, and inclusive offline USSD support.',
+    highlights: [
+      'Structured State HQ → Zone → Block → Cell → Village extension chain',
+      'Scheduled farm follow-ups and open support queries tracked by local VEAs',
+      'Offline USSD access (*384*7237#) so non-smartphone farmers are never left behind',
+    ],
   },
 ];
 
 const SERVICE_CHAIN = [
-  {
-    step: '1',
-    title: 'State HQ',
-    subtitle: 'Programme Manager & 7 Directorates',
-  },
-  {
-    step: '2',
-    title: 'Zonal Office',
-    subtitle: 'ZPM & Zonal Extension Officers',
-  },
-  {
-    step: '3',
-    title: 'Block Supervision',
-    subtitle: 'LGA-level Field Oversight',
-  },
-  {
-    step: '4',
-    title: 'Extension Cell',
-    subtitle: 'Village Extension Agent (VEA)',
-  },
-  {
-    step: '5',
-    title: 'Farming Communities',
-    subtitle: 'Villages, WIA Groups & Farmers',
-  },
+  { step: '1', title: 'State HQ', subtitle: 'Programme Manager & 7 Directorates' },
+  { step: '2', title: 'Zonal Office', subtitle: 'ZPM & Zonal Extension Officers' },
+  { step: '3', title: 'Block Supervision', subtitle: 'LGA-level Field Oversight' },
+  { step: '4', title: 'Extension Cell', subtitle: 'Village Extension Agent (VEA)' },
+  { step: '5', title: 'Farming Communities', subtitle: 'Villages, WIA Groups & Farmers' },
 ];
 
 const CATEGORY_LABELS = {
@@ -119,6 +172,41 @@ function formatDate(value) {
   return d.toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+function SmartPhoto({ candidates, alt, className, fallbackTitle, fallbackSubtitle, fallbackTag }) {
+  const [idx, setIdx] = useState(0);
+  const src = idx < candidates.length ? candidates[idx] : null;
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        onError={() => setIdx((prev) => prev + 1)}
+        className={className}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`flex flex-col justify-between bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 p-8 text-white ${className}`}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+          {fallbackTag || 'Plateau State Agriculture'}
+        </span>
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-emerald-200 ring-1 ring-white/15">
+          <Sprout className="h-6 w-6" />
+        </div>
+      </div>
+      <div className="mt-8">
+        <p className="text-2xl font-semibold leading-snug text-white">{fallbackTitle}</p>
+        <p className="mt-3 text-base leading-relaxed text-emerald-100">{fallbackSubtitle}</p>
+      </div>
+    </div>
+  );
+}
+
 export default function PublicWebsitePage({ onOpenPortal }) {
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -126,13 +214,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Hero photo fallback index
-  const [heroImgIdx, setHeroImgIdx] = useState(0);
-  const heroImageSrc =
-    heroImgIdx < HERO_IMAGE_CANDIDATES.length ? HERO_IMAGE_CANDIDATES[heroImgIdx] : null;
-
-  // Interactive sections
-  const [showDepartments, setShowDepartments] = useState(true);
+  // Interactive section states
+  const [activeDisciplineId, setActiveDisciplineId] = useState(PADP_DISCIPLINES[0].id);
+  const [showDepartments, setShowDepartments] = useState(false);
+  const [selectedZoneTab, setSelectedZoneTab] = useState('ALL');
   const [selectedTopic, setSelectedTopic] = useState('ALL');
   const [readingAdvisory, setReadingAdvisory] = useState(null);
 
@@ -162,14 +247,25 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const departments = overview?.departments || [];
   const stats = overview?.stats || null;
 
-  const advisoryTopics = useMemo(() => {
-    return Array.from(new Set(advisories.map((a) => a.topic).filter(Boolean)));
-  }, [advisories]);
+  const activeDiscipline = useMemo(
+    () => PADP_DISCIPLINES.find((d) => d.id === activeDisciplineId) || PADP_DISCIPLINES[0],
+    [activeDisciplineId],
+  );
+
+  const advisoryTopics = useMemo(
+    () => Array.from(new Set(advisories.map((a) => a.topic).filter(Boolean))),
+    [advisories],
+  );
 
   const filteredAdvisories = useMemo(() => {
     if (selectedTopic === 'ALL') return advisories;
     return advisories.filter((a) => a.topic === selectedTopic);
   }, [advisories, selectedTopic]);
+
+  const visibleZones = useMemo(() => {
+    if (selectedZoneTab === 'ALL') return zones;
+    return zones.filter((z) => String(z.id) === String(selectedZoneTab));
+  }, [zones, selectedZoneTab]);
 
   const handlePortalLinkClick = (event) => {
     event.preventDefault();
@@ -177,46 +273,42 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   };
 
   return (
-    <div id="top" className="min-h-screen bg-[#FAF9F5] text-slate-800">
-      {/* CLEAN STICKY NAVBAR */}
-      <header className="sticky top-0 z-40 border-b border-[#E7E5DF] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+    <div id="top" className="min-h-screen bg-white text-slate-900">
+      {/* CLEAN TOP NAVIGATION BAR */}
+      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
           <a href="#top" className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-padp-600 text-white shadow-sm">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-700 text-white">
               <Sprout className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-lg font-extrabold leading-tight tracking-tight text-slate-900">
-                PADP
-              </p>
-              <p className="text-[13px] font-medium text-slate-500">
+              <p className="text-xl font-bold leading-none tracking-tight text-slate-900">PADP</p>
+              <p className="mt-0.5 text-xs font-medium text-slate-500">
                 Plateau Agricultural Development Programme
               </p>
             </div>
           </a>
 
-          {/* Desktop 5 Clean Links */}
-          <nav className="hidden items-center gap-7 lg:flex" aria-label="Primary navigation">
+          <nav className="hidden items-center gap-8 lg:flex" aria-label="Primary navigation">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                className="text-[15px] font-semibold text-slate-700 transition hover:text-padp-600"
+                className="text-base font-medium text-slate-700 transition hover:text-emerald-700"
               >
                 {link.label}
               </a>
             ))}
           </nav>
 
-          {/* Subtle Return button ONLY when staff user is already authenticated + Mobile Menu */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             {user && (
               <button
                 type="button"
                 onClick={onOpenPortal}
-                className="btn-secondary hidden min-h-[40px] px-3.5 py-2 text-sm sm:inline-flex"
+                className="btn-secondary hidden min-h-[42px] px-4 py-2 text-sm sm:inline-flex"
               >
-                <LayoutDashboard className="h-4 w-4 text-padp-600" />
+                <LayoutDashboard className="h-4 w-4 text-emerald-700" />
                 Return to Staff Portal
               </button>
             )}
@@ -224,7 +316,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#D6D3CB] bg-white text-slate-700 hover:bg-[#FAF9F5] lg:hidden"
+              className="inline-flex min-h-[46px] min-w-[46px] items-center justify-center rounded-xl border border-stone-300 bg-white text-slate-700 hover:bg-stone-50 lg:hidden"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -232,23 +324,22 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           </div>
         </div>
 
-        {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="border-t border-[#E7E5DF] bg-white px-4 py-4 shadow-lg lg:hidden">
-            <nav className="flex flex-col space-y-1.5">
+          <div className="border-t border-stone-200 bg-white px-5 py-4 lg:hidden">
+            <nav className="flex flex-col space-y-1">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl px-4 py-3 text-base font-semibold text-slate-800 hover:bg-padp-50 hover:text-padp-700"
+                  className="rounded-xl px-4 py-3 text-base font-medium text-slate-800 hover:bg-emerald-50 hover:text-emerald-800"
                 >
                   {link.label}
                 </a>
               ))}
             </nav>
             {user && (
-              <div className="mt-3 border-t border-[#E7E5DF] pt-3">
+              <div className="mt-3 border-t border-stone-200 pt-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -257,7 +348,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   }}
                   className="btn-secondary w-full"
                 >
-                  <LayoutDashboard className="h-4 w-4 text-padp-600" />
+                  <LayoutDashboard className="h-4 w-4 text-emerald-700" />
                   Return to Staff Portal
                 </button>
               </div>
@@ -266,110 +357,93 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         )}
       </header>
 
-      {/* SUNLIT 2-COLUMN HERO SECTION */}
-      <section className="relative overflow-hidden border-b border-[#E7E5DF] bg-gradient-to-br from-[#FAF9F5] via-harvest-50/50 to-padp-50/70">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Left Column: Welcoming Headline & Public CTAs */}
+      {/* HERO SECTION — SPACIOUS, HIGH-CONTRAST, GREEN & NEUTRAL */}
+      <section className="bg-gradient-to-b from-stone-50 via-white to-emerald-50/40 py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
+            {/* Left Editorial Copy */}
             <div className="lg:col-span-6">
-              <span className="inline-flex items-center gap-2 rounded-full border border-harvest-200 bg-harvest-50 px-4 py-1.5 text-sm font-semibold text-harvest-700">
-                <Sun className="h-4 w-4 text-harvest-600" />
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
                 Plateau State, Nigeria
-              </span>
-
-              <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.12]">
-                Supporting Plateau Farmers Every Season
-              </h1>
-
-              <p className="mt-5 text-lg leading-relaxed text-slate-700">
-                The Plateau Agricultural Development Programme (PADP) connects smallholder farmers
-                across Plateau State to friendly Village Extension Agents, Women in Agriculture
-                (WIA) clinics, adaptive farm research, and timely crop advisories.
               </p>
 
-              <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-center">
-                <a href="#advisories" className="btn-primary px-6 py-3.5 text-base">
-                  Read Crop Advisories
+              <h1 className="mt-4 text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl lg:text-[54px] lg:leading-[1.1]">
+                Helping Plateau farmers move to modern agriculture.
+              </h1>
+
+              <p className="mt-6 text-lg leading-relaxed text-slate-600 sm:text-[19px]">
+                PADP works directly with farming communities across Plateau State—teaching modern
+                methods in crops, livestock, agroforestry, horticulture, rural economics,
+                engineering, and village extension delivery.
+              </p>
+
+              <div className="mt-9 flex flex-col gap-3.5 sm:flex-row sm:items-center">
+                <a href="#mission" className="btn-primary px-7 py-3.5 text-base">
+                  Explore Our Mission
                   <ArrowRight className="h-5 w-5" />
                 </a>
 
-                <a href="#ussd" className="btn-secondary px-6 py-3.5 text-base">
-                  <Smartphone className="h-5 w-5 text-harvest-600" />
-                  How to Register (USSD)
+                <a href="#ussd" className="btn-secondary px-7 py-3.5 text-base">
+                  <Smartphone className="h-5 w-5 text-emerald-700" />
+                  Try USSD {USSD_SERVICE_CODE}
                 </a>
               </div>
 
-              {/* Quick Trust Summary */}
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-slate-600">
+              <div className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-3 text-[15px] font-medium text-slate-600">
                 <span className="inline-flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-padp-600" />
-                  Free public crop guidance
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+                  Free public crop advisories
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-padp-600" />
-                  Village-level extension support
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+                  Village Extension Agents
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-padp-600" />
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
                   Works on basic keypad phones
                 </span>
               </div>
             </div>
 
-            {/* Right Column: Cheerful Farmer Photo + Floating Live Stats Card */}
+            {/* Right Farmer Photo with Clean Frame & Floating Live Counter */}
             <div className="relative lg:col-span-6">
-              <div className="relative overflow-hidden rounded-3xl border border-[#E7E5DF] bg-white shadow-xl">
-                {heroImageSrc ? (
-                  <img
-                    src={heroImageSrc}
-                    alt="Plateau State farmer smiling on a lush green highland farm"
-                    onError={() => setHeroImgIdx((idx) => idx + 1)}
-                    className="h-[340px] w-full object-cover object-center sm:h-[430px]"
-                  />
-                ) : (
-                  <div className="flex h-[340px] flex-col items-center justify-center bg-gradient-to-br from-padp-50 via-white to-harvest-50 p-8 text-center sm:h-[430px]">
-                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-padp-600 text-white shadow-md">
-                      <Sprout className="h-10 w-10" />
-                    </div>
-                    <p className="mt-5 text-xl font-bold text-slate-900">
-                      Growing Stronger Farms Together
-                    </p>
-                    <p className="mt-2 max-w-sm text-sm text-slate-600">
-                      Serving smallholder farmers, cooperatives, and Women in Agriculture groups
-                      across Plateau State.
-                    </p>
-                  </div>
-                )}
-
-                {/* Subtle bottom gradient for clean floating card contrast */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900/45 to-transparent" />
+              <div className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xl">
+                <SmartPhoto
+                  candidates={[
+                    '/image/hero-farmer.jpeg',
+                    '/images/hero-farmer.jpg',
+                    '/images/hero-farmer.jpeg',
+                    '/image/hero-farmer.jpg',
+                  ]}
+                  alt="Plateau State farmer smiling on a lush green farm"
+                  className="h-[360px] w-full object-cover object-center sm:h-[460px]"
+                  fallbackTag="Plateau State Agriculture"
+                  fallbackTitle="Modern Farming Across Every Community"
+                  fallbackSubtitle="Partnering with smallholder farmers, cooperatives, and Women in Agriculture groups."
+                />
               </div>
 
-              {/* Floating Live Stats Card */}
-              <div className="relative z-10 mx-4 -mt-12 rounded-2xl border border-[#E7E5DF] bg-white/95 p-4 shadow-lg backdrop-blur-md sm:mx-6 sm:p-5">
-                <div className="grid grid-cols-3 divide-x divide-[#E7E5DF] text-center">
-                  <div className="px-2">
-                    <p className="text-xl font-extrabold text-padp-700 sm:text-2xl">
-                      {stats ? stats.registered_farmers_count : '—'}
-                    </p>
-                    <p className="mt-0.5 text-[13px] font-semibold text-slate-600">
-                      Registered Farmers
-                    </p>
+              <div className="relative z-10 mx-4 -mt-12 rounded-2xl border border-stone-200 bg-white/95 p-5 shadow-lg backdrop-blur-md sm:mx-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                      <Users className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold leading-none text-slate-900">
+                        {stats ? stats.registered_farmers_count : '—'} Farmers
+                      </p>
+                      <p className="mt-1 text-sm text-slate-600">
+                        Registered in live PADP directory
+                      </p>
+                    </div>
                   </div>
-                  <div className="px-2">
-                    <p className="text-xl font-extrabold text-harvest-600 sm:text-2xl">
-                      {stats ? `${stats.zones_count} / ${stats.lgas_count}` : '—'}
+                  <div className="border-l border-stone-200 pl-5">
+                    <p className="text-2xl font-bold leading-none text-emerald-800">
+                      {stats ? `${stats.zones_count} Zones` : '—'}
                     </p>
-                    <p className="mt-0.5 text-[13px] font-semibold text-slate-600">
-                      Zones / LGAs
-                    </p>
-                  </div>
-                  <div className="px-2">
-                    <p className="text-xl font-extrabold text-padp-700 sm:text-2xl">
-                      {stats ? stats.active_programmes_count : '—'}
-                    </p>
-                    <p className="mt-0.5 text-[13px] font-semibold text-slate-600">
-                      Active Programmes
+                    <p className="mt-1 text-sm text-slate-600">
+                      {stats ? `${stats.lgas_count} LGAs • ${stats.cells_count} Cells` : 'Plateau State'}
                     </p>
                   </div>
                 </div>
@@ -379,178 +453,230 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
-      {/* QUICK ACTION BAR ("What would you like to do?") */}
-      <section className="py-10 sm:py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl border border-[#E7E5DF] bg-white p-6 shadow-sm sm:p-8">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">
-                  What would you like to do?
-                </h2>
-                <p className="mt-1 text-[15px] text-slate-600">
-                  Pick any option below to go straight to the information you need.
-                </p>
-              </div>
+      {/* DEEP FOREST GREEN IMPACT STRIP */}
+      <section className="bg-emerald-950 text-white">
+        <div className="mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+            <div className="border-l-2 border-emerald-500 pl-5">
+              <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                {stats ? `${stats.zones_count} / ${stats.lgas_count}` : '—'}
+              </p>
+              <p className="mt-1.5 text-base font-medium text-emerald-200">Zones &amp; LGAs</p>
             </div>
+            <div className="border-l-2 border-emerald-500 pl-5">
+              <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                {stats ? stats.cells_count : '—'}
+              </p>
+              <p className="mt-1.5 text-base font-medium text-emerald-200">Extension Cells</p>
+            </div>
+            <div className="border-l-2 border-emerald-500 pl-5">
+              <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                {stats ? stats.registered_farmers_count : '—'}
+              </p>
+              <p className="mt-1.5 text-base font-medium text-emerald-200">Registered Farmers</p>
+            </div>
+            <div className="border-l-2 border-emerald-500 pl-5">
+              <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                {stats ? stats.active_programmes_count : '—'}
+              </p>
+              <p className="mt-1.5 text-base font-medium text-emerald-200">Active Programmes</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {QUICK_ACTIONS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    className="group flex flex-col justify-between rounded-2xl border border-[#E7E5DF] bg-[#FAF9F5] p-5 transition hover:border-padp-600/40 hover:bg-white hover:shadow-md"
-                  >
-                    <div>
-                      <div
-                        className={`inline-flex h-12 w-12 items-center justify-center rounded-xl ring-1 ring-inset ${item.accent}`}
-                      >
-                        <Icon className="h-6 w-6" />
-                      </div>
-                      <h3 className="mt-4 text-base font-bold text-slate-900 group-hover:text-padp-700">
-                        {item.title}
-                      </h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                        {item.description}
-                      </p>
+      {/* QUICK ACTION BAR */}
+      <section className="border-b border-stone-200 bg-stone-50 py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+              Quick Access
+            </p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+              What would you like to do?
+            </h2>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {QUICK_ACTIONS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 transition hover:border-emerald-700/40"
+                >
+                  <div>
+                    <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                      <Icon className="h-6 w-6" />
                     </div>
-                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-padp-600">
-                      Open section
-                      <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                    </span>
-                  </a>
-                );
-              })}
-            </div>
+                    <h3 className="mt-5 text-lg font-semibold text-slate-900 group-hover:text-emerald-800">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-base leading-relaxed text-slate-600">
+                      {item.description}
+                    </p>
+                  </div>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-base font-medium text-emerald-700">
+                    Open
+                    <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                  </span>
+                </a>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {error && (
-        <div className="mx-auto mb-6 max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex items-start gap-3 rounded-2xl border border-harvest-200 bg-harvest-50 px-5 py-4 text-[15px] text-harvest-700">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-harvest-600" />
+        <div className="mx-auto mt-8 max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="flex items-start gap-3 rounded-2xl border border-stone-300 bg-stone-50 px-5 py-4 text-base text-slate-800">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
             <span>{error}</span>
           </div>
         </div>
       )}
 
-      {/* ABOUT PADP — VISION, MANDATE & HOW WE WORK */}
-      <section id="about" className="scroll-mt-24 py-12 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <span className="inline-flex rounded-full bg-padp-50 px-3.5 py-1 text-sm font-bold text-padp-700 ring-1 ring-inset ring-padp-600/20">
-              About PADP
-            </span>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Vision, Mandate &amp; How We Reach Every Village
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-slate-600 sm:text-lg">
-              The Plateau Agricultural Development Programme brings practical farming knowledge,
-              adaptive field research, and Women in Agriculture programmes directly to rural
-              communities.
-            </p>
-          </div>
-
-          {/* Vision & Mandate Side-by-Side */}
-          <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-3xl border border-padp-200 bg-padp-50/70 p-7">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-padp-600 text-white shadow-sm">
-                  <Compass className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900">Our Vision</h3>
-                  <p className="text-sm font-medium text-padp-700">
-                    Working Institutional Statement
-                  </p>
-                </div>
-              </div>
-              <p className="mt-5 text-base leading-relaxed text-slate-700">
-                A food-secure Plateau State where every smallholder farmer—across every zone,
-                block, cell, and village—has timely access to practical agricultural knowledge,
-                extension support, and community programmes.
+      {/* AUTHENTIC PADP MISSION & INTERACTIVE 7-DISCIPLINE SWITCHER */}
+      <section id="mission" className="scroll-mt-24 bg-white py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Our Mission
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+                Shifting farmers’ mindset from old habits to modern agriculture.
+              </h2>
+              <p className="mt-4 text-[17px] leading-relaxed text-slate-600 sm:text-lg">
+                PADP teaches practical, modern farming across seven core disciplines—empowering
+                Plateau State households to raise yields, protect their land, and grow stronger
+                rural livelihoods.
               </p>
             </div>
 
-            <div className="rounded-3xl border border-[#E7E5DF] bg-white p-7 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-harvest-50 text-harvest-600 ring-1 ring-inset ring-harvest-600/20">
-                  <Target className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-slate-900">Core Mandate</h3>
-                  <p className="text-sm font-medium text-slate-500">
-                    Four Pillars of Extension Support
-                  </p>
-                </div>
-              </div>
-              <ul className="mt-5 space-y-3 text-[15px] text-slate-700">
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-padp-600" />
-                  <span>Increasing food-crop production and smallholder farmer incomes.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-padp-600" />
-                  <span>Adaptive on-farm research, demo plots, and practical technology transfer.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-padp-600" />
-                  <span>Village-level agricultural extension delivery through trained VEAs.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-padp-600" />
-                  <span>
-                    Timely agricultural information dissemination and Women in Agriculture (WIA)
-                    empowerment.
-                  </span>
-                </li>
+            <a
+              href="https://www.facebook.com/adpjos/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary shrink-0 text-base"
+            >
+              Follow PADP on Facebook
+              <ExternalLink className="h-4 w-4 text-emerald-700" />
+            </a>
+          </div>
+
+          {/* Interactive 7-Discipline Pill Switcher */}
+          <div
+            className="mt-10 flex flex-wrap gap-2.5"
+            role="tablist"
+            aria-label="PADP agricultural focus areas"
+          >
+            {PADP_DISCIPLINES.map((disc) => {
+              const isActive = disc.id === activeDiscipline.id;
+              return (
+                <button
+                  key={disc.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveDisciplineId(disc.id)}
+                  className={`min-h-[48px] rounded-xl px-5 py-2.5 text-base font-medium transition ${
+                    isActive
+                      ? 'bg-emerald-700 text-white'
+                      : 'border border-stone-200 bg-stone-50 text-slate-700 hover:border-emerald-700/40 hover:bg-emerald-50 hover:text-emerald-900'
+                  }`}
+                >
+                  {disc.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Discipline Split Editorial Card */}
+          <div className="mt-8 grid grid-cols-1 items-center gap-8 rounded-3xl border border-stone-200 bg-stone-50 p-7 sm:p-10 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Focus Area • {activeDiscipline.name}
+              </p>
+              <h3 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                {activeDiscipline.headline}
+              </h3>
+              <p className="mt-4 text-[17px] leading-relaxed text-slate-600">
+                {activeDiscipline.description}
+              </p>
+
+              <ul className="mt-6 space-y-3.5 text-[17px] text-slate-800">
+                {activeDiscipline.highlights.map((point) => (
+                  <li key={point} className="flex items-start gap-3">
+                    <CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
+                    <span>{point}</span>
+                  </li>
+                ))}
               </ul>
+            </div>
+
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                <SmartPhoto
+                  candidates={[
+                    '/images/extension-visit.jpg',
+                    '/images/extension-visit.jpeg',
+                    '/image/extension-visit.jpeg',
+                    '/image/extension-visit.jpg',
+                  ]}
+                  alt="PADP field extension officers working with Plateau farmers"
+                  className="h-[320px] w-full object-cover object-center sm:h-[360px]"
+                  fallbackTag={activeDiscipline.name}
+                  fallbackTitle="Hands-On Village Extension"
+                  fallbackSubtitle="Village Extension Agents bring practical field demonstrations and modern techniques directly to Plateau State communities."
+                />
+              </div>
             </div>
           </div>
 
-          {/* 5-Step Service Chain */}
-          <div className="mt-8 rounded-3xl border border-[#E7E5DF] bg-white p-7 shadow-sm">
-            <h3 className="text-xl font-bold text-slate-900">
-              How PADP Reaches Every Farming Village
+          {/* 5-Step Service Delivery Chain */}
+          <div className="mt-12 rounded-3xl border border-stone-200 bg-white p-7 sm:p-9">
+            <h3 className="text-2xl font-semibold text-slate-900">
+              How PADP reaches every farming village
             </h3>
-            <p className="mt-1 text-[15px] text-slate-600">
-              A clear five-step chain connecting state headquarters directly to village farmers.
+            <p className="mt-2 text-[17px] text-slate-600">
+              Five connected levels link state headquarters straight to rural households.
             </p>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-5">
+            <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-5">
               {SERVICE_CHAIN.map((node, index) => (
                 <div key={node.step} className="relative flex flex-col">
-                  <div className="flex h-full flex-col rounded-2xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-padp-600 text-sm font-bold text-white">
+                  <div className="flex h-full flex-col rounded-2xl border border-stone-200 bg-stone-50 p-5">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-emerald-700 text-base font-semibold text-white">
                       {node.step}
                     </span>
-                    <p className="mt-3 text-[15px] font-bold text-slate-900">{node.title}</p>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-600">{node.subtitle}</p>
+                    <p className="mt-4 text-base font-semibold text-slate-900">{node.title}</p>
+                    <p className="mt-1.5 text-[15px] leading-relaxed text-slate-600">
+                      {node.subtitle}
+                    </p>
                   </div>
                   {index < SERVICE_CHAIN.length - 1 && (
-                    <ChevronRight className="pointer-events-none absolute -right-3.5 top-1/2 hidden h-5 w-5 -translate-y-1/2 text-padp-600 md:block" />
+                    <ChevronRight className="pointer-events-none absolute -right-3.5 top-1/2 hidden h-5 w-5 -translate-y-1/2 text-emerald-700 md:block" />
                   )}
                 </div>
               ))}
             </div>
           </div>
 
-          {/* HQ Directorates */}
-          <div className="mt-8 rounded-3xl border border-[#E7E5DF] bg-white p-7 shadow-sm">
+          {/* Expandable 7 HQ Directorates */}
+          <div className="mt-6 rounded-3xl border border-stone-200 bg-stone-50 p-6 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-padp-50 text-padp-700">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-700/15">
                   <Building2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">
+                  <h3 className="text-lg font-semibold text-slate-900">
                     Headquarters Directorates ({departments.length})
                   </h3>
-                  <p className="text-sm text-slate-600">
-                    Specialist divisions reporting to the Programme Manager at PADP HQ.
+                  <p className="text-[15px] text-slate-600">
+                    Specialist divisions reporting to the Programme Manager.
                   </p>
                 </div>
               </div>
@@ -558,7 +684,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               <button
                 type="button"
                 onClick={() => setShowDepartments((prev) => !prev)}
-                className="btn-secondary min-h-[42px] px-4 py-2 text-sm"
+                className="btn-secondary min-h-[44px] px-5 py-2 text-base"
               >
                 {showDepartments ? (
                   <>
@@ -567,7 +693,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   </>
                 ) : (
                   <>
-                    Show Directorates
+                    View All {departments.length} Directorates
                     <ChevronDown className="h-4 w-4" />
                   </>
                 )}
@@ -579,16 +705,16 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 {departments.map((dept) => (
                   <div
                     key={dept.id}
-                    className="rounded-2xl border border-[#E7E5DF] bg-[#FAF9F5] p-5"
+                    className="rounded-2xl border border-stone-200 bg-white p-5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-[15px] font-bold text-slate-900">{dept.name}</h4>
-                      <span className="rounded-lg bg-padp-100 px-2.5 py-0.5 font-mono text-[13px] font-bold text-padp-800">
+                      <h4 className="text-base font-semibold text-slate-900">{dept.name}</h4>
+                      <span className="rounded-lg bg-emerald-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-800">
                         {dept.code}
                       </span>
                     </div>
                     {dept.description && (
-                      <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                      <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
                         {dept.description}
                       </p>
                     )}
@@ -600,81 +726,144 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
-      {/* COVERAGE & LOCAL GOVERNMENTS */}
-      <section
-        id="coverage"
-        className="scroll-mt-24 border-y border-[#E7E5DF] bg-white py-14 sm:py-18"
-      >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <span className="inline-flex rounded-full bg-harvest-50 px-3.5 py-1 text-sm font-bold text-harvest-700 ring-1 ring-inset ring-harvest-600/20">
-              LGAs &amp; Agricultural Zones
-            </span>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Find Your Zone &amp; Local Government Office
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-slate-600 sm:text-lg">
-              Explore Plateau State&apos;s agricultural zones, zonal headquarters towns, and Local
-              Government Areas (LGAs) configured in the PADP extension directory.
-            </p>
+      {/* INTERACTIVE PLATEAU STATE COVERAGE */}
+      <section id="coverage" className="scroll-mt-24 border-y border-stone-200 bg-stone-50 py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Coverage
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
+                Agricultural zones &amp; local governments.
+              </h2>
+              <p className="mt-3 text-[17px] leading-relaxed text-slate-600">
+                Select a zone to see its headquarters town, LGAs covered, and local extension
+                blocks.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5" role="tablist" aria-label="Select agricultural zone">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedZoneTab === 'ALL'}
+                onClick={() => setSelectedZoneTab('ALL')}
+                className={`min-h-[48px] rounded-xl px-5 py-2.5 text-base font-medium transition ${
+                  selectedZoneTab === 'ALL'
+                    ? 'bg-emerald-800 text-white'
+                    : 'border border-stone-300 bg-white text-slate-700 hover:border-stone-400'
+                }`}
+              >
+                All Zones ({zones.length})
+              </button>
+              {zones.map((zone) => {
+                const shortName = zone.name.replace(/\s*\(Demo\)\s*/i, '');
+                const active = String(selectedZoneTab) === String(zone.id);
+                return (
+                  <button
+                    key={zone.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSelectedZoneTab(String(zone.id))}
+                    className={`min-h-[48px] rounded-xl px-5 py-2.5 text-base font-medium transition ${
+                      active
+                        ? 'bg-emerald-700 text-white'
+                        : 'border border-stone-300 bg-white text-slate-700 hover:border-emerald-700/40 hover:text-emerald-900'
+                    }`}
+                  >
+                    {shortName}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div
+            className={`mt-10 grid grid-cols-1 gap-6 ${
+              visibleZones.length === 1 ? 'max-w-3xl' : 'md:grid-cols-3'
+            }`}
+          >
             {loading && zones.length === 0 ? (
               Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-60 animate-pulse rounded-3xl border border-[#E7E5DF] bg-[#FAF9F5] p-6"
+                  className="h-64 animate-pulse rounded-3xl border border-stone-200 bg-white p-7"
                 />
               ))
             ) : (
-              zones.map((zone) => (
+              visibleZones.map((zone) => (
                 <div
                   key={zone.id}
-                  className="flex flex-col justify-between rounded-3xl border border-[#E7E5DF] bg-[#FAF9F5] p-6 shadow-sm"
+                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-white p-7 transition hover:border-stone-300"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="rounded-lg bg-padp-100 px-2.5 py-1 font-mono text-[13px] font-bold text-padp-800">
+                      <span className="rounded-lg bg-emerald-50 px-3 py-1 font-mono text-sm font-semibold text-emerald-800">
                         {zone.code}
                       </span>
                       {zone.is_demo && (
-                        <span className="rounded-full bg-harvest-50 px-3 py-1 text-[13px] font-semibold text-harvest-700 ring-1 ring-inset ring-harvest-600/25">
+                        <span className="rounded-full bg-stone-100 px-3 py-1 text-sm font-medium text-slate-600">
                           Demo Setup
                         </span>
                       )}
                     </div>
 
-                    <h3 className="mt-4 text-xl font-bold text-slate-900">{zone.name}</h3>
+                    <h3 className="mt-5 text-2xl font-semibold text-slate-900">{zone.name}</h3>
                     {zone.headquarters_town && (
-                      <p className="mt-1.5 flex items-center gap-2 text-[15px] text-slate-700">
-                        <MapPin className="h-4 w-4 shrink-0 text-padp-600" />
-                        Zonal HQ: <strong className="text-slate-900">{zone.headquarters_town}</strong>
+                      <p className="mt-2 flex items-center gap-2 text-base text-slate-600">
+                        <MapPin className="h-5 w-5 shrink-0 text-emerald-700" />
+                        Zonal HQ:{' '}
+                        <strong className="font-semibold text-slate-900">
+                          {zone.headquarters_town}
+                        </strong>
                       </p>
                     )}
 
-                    <div className="mt-5">
-                      <p className="text-[13px] font-bold uppercase tracking-wide text-slate-500">
+                    <div className="mt-6">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                         LGAs Covered
                       </p>
-                      <div className="mt-2.5 flex flex-wrap gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {zone.lgas?.length > 0 ? (
                           zone.lgas.map((lga) => (
                             <span
                               key={lga}
-                              className="inline-flex rounded-full bg-white px-3.5 py-1 text-sm font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/25"
+                              className="inline-flex rounded-full border border-emerald-200 bg-emerald-50/70 px-4 py-1.5 text-[15px] font-medium text-emerald-900"
                             >
                               {lga}
                             </span>
                           ))
                         ) : (
-                          <span className="text-sm text-slate-500">LGAs pending assignment</span>
+                          <span className="text-base text-slate-500">LGAs pending assignment</span>
                         )}
                       </div>
                     </div>
+
+                    {visibleZones.length === 1 && zone.blocks?.length > 0 && (
+                      <div className="mt-6 border-t border-stone-200 pt-5">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                          Extension Blocks
+                        </p>
+                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          {zone.blocks.map((block) => (
+                            <div
+                              key={block.id}
+                              className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-base"
+                            >
+                              <p className="font-semibold text-slate-900">{block.name} Block</p>
+                              {block.lga && (
+                                <p className="text-sm text-slate-600">LGA: {block.lga}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between border-t border-[#E7E5DF] pt-4 text-sm font-semibold text-slate-700">
+                  <div className="mt-7 flex items-center justify-between border-t border-stone-200 pt-5 text-[15px] font-semibold text-slate-700">
                     <span>{zone.blocks_count} Extension Blocks</span>
                     <span>{zone.cells_count} Extension Cells</span>
                   </div>
@@ -683,43 +872,42 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             )}
           </div>
 
-          <div className="mt-7 flex items-start gap-3.5 rounded-2xl border border-padp-200 bg-padp-50/70 p-5 text-[15px] text-slate-800">
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-padp-600" />
+          <div className="mt-8 flex items-start gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 text-[17px] text-slate-800">
+            <Info className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
             <p className="leading-relaxed">
               PADP serves farming communities across all <strong>17 Local Government Areas</strong>{' '}
-              of Plateau State. The zones displayed above are our working demo setup pending
-              official PADP boundary sign-off — the Programme Manager can add or update LGAs,
-              Blocks, and Cells directly inside the Staff Portal.
+              of Plateau State. Official LGAs, Blocks, and Cells can be expanded directly by the
+              Programme Manager inside the Staff Portal.
             </p>
           </div>
         </div>
       </section>
 
       {/* AGRICULTURAL INFORMATION CENTRE — LIVE ADVISORIES */}
-      <section id="advisories" className="scroll-mt-24 py-14 sm:py-18">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <section id="advisories" className="scroll-mt-24 bg-white py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <span className="inline-flex rounded-full bg-padp-50 px-3.5 py-1 text-sm font-bold text-padp-700 ring-1 ring-inset ring-padp-600/20">
-                Agricultural Information Centre
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-                Latest Farmer Advisories &amp; Crop Alerts
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Advisories
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
+                Latest farmer advisories &amp; field alerts.
               </h2>
-              <p className="mt-2.5 text-base text-slate-600 sm:text-lg">
-                Clear, verified agronomic advice published by PADP technical specialists.
+              <p className="mt-3 text-[17px] leading-relaxed text-slate-600">
+                Clear, verified agronomic guidance written by PADP technical specialists.
               </p>
             </div>
 
             {advisoryTopics.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSelectedTopic('ALL')}
-                  className={`min-h-[42px] rounded-full px-4 py-2 text-sm font-semibold transition ${
+                  className={`min-h-[48px] rounded-xl px-5 py-2.5 text-base font-medium transition ${
                     selectedTopic === 'ALL'
-                      ? 'bg-padp-600 text-white shadow-sm'
-                      : 'bg-white text-slate-700 ring-1 ring-inset ring-[#D6D3CB] hover:bg-padp-50'
+                      ? 'bg-emerald-700 text-white'
+                      : 'border border-stone-300 bg-stone-50 text-slate-700 hover:bg-emerald-50'
                   }`}
                 >
                   All Topics ({advisories.length})
@@ -729,10 +917,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     key={topic}
                     type="button"
                     onClick={() => setSelectedTopic(topic)}
-                    className={`min-h-[42px] rounded-full px-4 py-2 text-sm font-semibold transition ${
+                    className={`min-h-[48px] rounded-xl px-5 py-2.5 text-base font-medium transition ${
                       selectedTopic === topic
-                        ? 'bg-padp-600 text-white shadow-sm'
-                        : 'bg-white text-slate-700 ring-1 ring-inset ring-[#D6D3CB] hover:bg-padp-50'
+                        ? 'bg-emerald-700 text-white'
+                        : 'border border-stone-300 bg-stone-50 text-slate-700 hover:bg-emerald-50'
                     }`}
                   >
                     {topic}
@@ -742,60 +930,60 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             )}
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {loading && advisories.length === 0 ? (
               Array.from({ length: 2 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-64 animate-pulse rounded-3xl border border-[#E7E5DF] bg-white p-6"
+                  className="h-72 animate-pulse rounded-3xl border border-stone-200 bg-stone-50 p-7"
                 />
               ))
             ) : filteredAdvisories.length === 0 ? (
-              <div className="col-span-full rounded-3xl border border-dashed border-[#D6D3CB] bg-white p-12 text-center text-base text-slate-500">
+              <div className="col-span-full rounded-3xl border border-dashed border-stone-300 bg-stone-50 p-12 text-center text-lg text-slate-500">
                 No published advisories match this topic right now.
               </div>
             ) : (
               filteredAdvisories.map((adv) => (
                 <article
                   key={adv.id}
-                  className="flex flex-col justify-between rounded-3xl border border-[#E7E5DF] bg-white p-6 shadow-sm transition hover:border-padp-600/40 hover:shadow-md"
+                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-stone-50/70 p-7 transition hover:-translate-y-0.5 hover:border-emerald-700/40 hover:bg-white"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex rounded-full bg-padp-50 px-3 py-1 text-[13px] font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
+                      <span className="inline-flex rounded-full bg-emerald-50 px-3.5 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
                         {adv.topic}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-slate-500">
-                        <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
+                        <MapPin className="h-4 w-4 text-slate-400" />
                         {adv.zone_name}
                       </span>
                     </div>
 
-                    <h3 className="mt-4 text-lg font-bold leading-snug text-slate-900">
+                    <h3 className="mt-5 text-xl font-semibold leading-snug text-slate-900">
                       {adv.title}
                     </h3>
 
                     {adv.crop_focus && (
-                      <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-padp-700">
+                      <p className="mt-2.5 inline-flex items-center gap-2 text-[15px] font-semibold text-emerald-700">
                         <Sprout className="h-4 w-4" />
                         Crops: {adv.crop_focus}
                       </p>
                     )}
 
-                    <p className="mt-3 line-clamp-3 text-[15px] leading-relaxed text-slate-600">
+                    <p className="mt-3 line-clamp-3 text-[17px] leading-relaxed text-slate-600">
                       {adv.body}
                     </p>
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#E7E5DF] pt-4">
-                    <div className="text-[13px] text-slate-500">
-                      <p className="font-semibold text-slate-700">{adv.author_title}</p>
+                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-stone-200 pt-5">
+                    <div className="text-sm text-slate-500">
+                      <p className="font-semibold text-slate-800">{adv.author_title}</p>
                       <p>{formatDate(adv.published_at)}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setReadingAdvisory(adv)}
-                      className="btn-secondary min-h-[40px] shrink-0 px-3.5 py-1.5 text-sm"
+                      className="btn-secondary min-h-[44px] shrink-0 px-4 py-2 text-base"
                     >
                       Read Full
                     </button>
@@ -807,65 +995,82 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
-      {/* ACTIVE PADP PROGRAMMES */}
-      <section
-        id="programmes"
-        className="scroll-mt-24 border-y border-[#E7E5DF] bg-white py-14 sm:py-18"
-      >
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <span className="inline-flex rounded-full bg-harvest-50 px-3.5 py-1 text-sm font-bold text-harvest-700 ring-1 ring-inset ring-harvest-600/20">
-              Community &amp; Training Programmes
-            </span>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Active &amp; Upcoming PADP Programmes
-            </h2>
-            <p className="mt-3 text-base text-slate-600 sm:text-lg">
-              Hands-on field workshops, Women in Agriculture (WIA) processing clinics, crop
-              demonstrations, and on-farm trials open to Plateau State farming communities.
-            </p>
+      {/* ACTIVE & UPCOMING PROGRAMMES */}
+      <section id="programmes" className="scroll-mt-24 border-t border-stone-200 bg-stone-50 py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Programmes
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
+                Active &amp; upcoming community programmes.
+              </h2>
+              <p className="mt-4 text-[17px] leading-relaxed text-slate-600 sm:text-lg">
+                Hands-on workshops, Women in Agriculture (WIA) clinics, crop demonstration plots,
+                and on-farm research trials open to farming communities across Plateau State.
+              </p>
+            </div>
+
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                <SmartPhoto
+                  candidates={[
+                    '/images/plateau-harvest.jpg',
+                    '/images/plateau-harvest.jpeg',
+                    '/image/plateau-harvest.jpeg',
+                    '/image/plateau-harvest.jpg',
+                  ]}
+                  alt="Fresh Plateau State highland harvest"
+                  className="h-[230px] w-full object-cover object-center sm:h-[250px]"
+                  fallbackTag="Plateau Harvest"
+                  fallbackTitle="Irish Potato, Acha, Maize & Vegetables"
+                  fallbackSubtitle="Demonstrating climate-resilient agronomy, post-harvest handling, and WIA value addition."
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {loading && programmes.length === 0 ? (
               Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-64 animate-pulse rounded-3xl border border-[#E7E5DF] bg-[#FAF9F5] p-6"
+                  className="h-72 animate-pulse rounded-3xl border border-stone-200 bg-white p-7"
                 />
               ))
             ) : programmes.length === 0 ? (
-              <div className="col-span-full rounded-3xl border border-dashed border-[#D6D3CB] bg-[#FAF9F5] p-12 text-center text-base text-slate-500">
+              <div className="col-span-full rounded-3xl border border-dashed border-stone-300 bg-white p-12 text-center text-lg text-slate-500">
                 No active or upcoming programmes listed at this time.
               </div>
             ) : (
               programmes.map((prog) => (
                 <div
                   key={prog.id}
-                  className="flex flex-col justify-between rounded-3xl border border-[#E7E5DF] bg-[#FAF9F5] p-6 shadow-sm"
+                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-white p-7 transition hover:-translate-y-0.5 hover:border-emerald-700/40"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex rounded-full bg-padp-50 px-3 py-1 text-[13px] font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
+                      <span className="inline-flex rounded-full bg-emerald-50 px-3.5 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
                         {CATEGORY_LABELS[prog.category] || prog.category}
                       </span>
                       <StatusBadge value={prog.status} />
                     </div>
 
-                    <h3 className="mt-4 text-lg font-bold leading-snug text-slate-900">
+                    <h3 className="mt-5 text-xl font-semibold leading-snug text-slate-900">
                       {prog.title}
                     </h3>
 
                     {prog.description && (
-                      <p className="mt-2.5 text-[15px] leading-relaxed text-slate-600">
+                      <p className="mt-3 text-[17px] leading-relaxed text-slate-600">
                         {prog.description}
                       </p>
                     )}
                   </div>
 
-                  <div className="mt-6 space-y-2 border-t border-[#E7E5DF] pt-4 text-sm text-slate-600">
+                  <div className="mt-6 space-y-2.5 border-t border-stone-200 pt-5 text-[15px] text-slate-600">
                     <p className="flex items-center gap-2 font-medium">
-                      <MapPin className="h-4 w-4 text-padp-600" />
+                      <MapPin className="h-4 w-4 text-emerald-700" />
                       Scope: <strong className="text-slate-900">{prog.zone_name}</strong>
                     </p>
                     {prog.department_name && (
@@ -884,174 +1089,157 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             )}
           </div>
 
-          <div className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-padp-200 bg-padp-50 p-5 sm:flex-row sm:items-center">
+          <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 sm:flex-row sm:items-center">
             <div className="flex items-start gap-3">
-              <Users className="mt-0.5 h-5 w-5 shrink-0 text-padp-600" />
-              <p className="text-[15px] font-medium text-slate-800">
-                Contact your Cell Village Extension Agent (VEA) or dial{' '}
-                <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono font-bold text-padp-800 ring-1 ring-padp-200">
-                  *384*7237#
+              <Users className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
+              <p className="text-[17px] font-medium text-slate-800">
+                Contact your Cell Village Extension Agent (VEA) or try{' '}
+                <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                  {USSD_SERVICE_CODE}
                 </span>{' '}
-                to learn how to participate.
+                below to see how farmers participate.
               </p>
             </div>
-            <a href="#ussd" className="btn-primary shrink-0 text-sm">
-              See USSD Steps
+            <a href="#ussd" className="btn-primary shrink-0 text-base">
+              Try USSD Phone
             </a>
           </div>
         </div>
       </section>
 
-      {/* USSD RURAL ACCESS GUIDE — TRANSPARENT DEMO SHORTCODE + MODERN DIALOG PREVIEW */}
-      <section id="ussd" className="scroll-mt-24 py-14 sm:py-18">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="overflow-hidden rounded-3xl border border-[#E7E5DF] bg-white shadow-lg lg:grid lg:grid-cols-12">
-            <div className="p-7 sm:p-10 lg:col-span-7">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-harvest-50 px-3.5 py-1.5 text-[13px] font-bold text-harvest-700 ring-1 ring-inset ring-harvest-600/25">
-                  <Phone className="h-3.5 w-3.5 text-harvest-600" />
-                  Demo Shortcode • Ready for MTN/Airtel Activation via Africa&apos;s Talking
-                </span>
-              </div>
-
-              <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-                No Smartphone? No Internet? Register with{' '}
-                <span className="font-mono text-padp-700">*384*7237#</span>
-              </h2>
-
-              <p className="mt-3 text-base leading-relaxed text-slate-600">
-                Our interactive simulator runs the live PADP USSD backend engine today, and will
-                work offline on any GSM phone as soon as PADP activates its live telecom shortcode.
+      {/* AUTO-PLAYING & CLICK-TO-JUMP INTERACTIVE USSD SECTION */}
+      <section id="ussd" className="scroll-mt-24 bg-emerald-950 py-20 text-white sm:py-28">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
+            {/* Left Explanation */}
+            <div className="lg:col-span-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                Offline Phone Access • {USSD_SERVICE_CODE}
               </p>
 
-              <div className="mt-7 space-y-4">
-                <div className="flex items-start gap-4 rounded-2xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-padp-600 text-base font-bold text-white">
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+                No smartphone? No internet? Use{' '}
+                <span className="font-mono text-emerald-300">{USSD_SERVICE_CODE}</span>.
+              </h2>
+
+              <p className="mt-5 text-[17px] leading-relaxed text-emerald-100 sm:text-lg">
+                Watch the phone play through a full farmer registration automatically—or tap any
+                option directly on the screen to jump into that feature right now.
+              </p>
+
+              <div className="mt-6 rounded-2xl border border-emerald-700/60 bg-emerald-900/60 p-5 text-[15px] text-emerald-50">
+                <p className="inline-flex items-center gap-2 font-semibold text-white">
+                  <Phone className="h-4 w-4 text-emerald-300" />
+                  Demo Shortcode ({USSD_SERVICE_CODE}) • Ready for MTN/Airtel Activation via
+                  Africa&apos;s Talking
+                </p>
+                <p className="mt-1.5 leading-relaxed text-emerald-100/90">
+                  This interactive simulator runs the PADP USSD menu flow today, and will work
+                  offline on any GSM phone as soon as PADP activates its live telecom shortcode.
+                </p>
+              </div>
+
+              <div className="mt-8 space-y-4">
+                <div className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-base font-bold text-white">
                     1
                   </span>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Dial *384*7237# on Any Basic Phone
+                    <h3 className="text-lg font-semibold text-white">
+                      Dial {USSD_SERVICE_CODE} on any phone
                     </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                      Open the normal call dialer on any keypad or smartphone — no internet bundle
-                      or mobile app is required.
+                    <p className="mt-1 text-base leading-relaxed text-emerald-100/85">
+                      Works on MTN, Airtel, Glo, or 9mobile keypad phones with zero internet data.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-4 rounded-2xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-padp-600 text-base font-bold text-white">
+                <div className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-base font-bold text-white">
                     2
                   </span>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Choose a Service (1 to 4)
+                    <h3 className="text-lg font-semibold text-white">
+                      Choose a service (1 to 4)
                     </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                      Reply <strong>1</strong> to Register as a Farmer, <strong>2</strong> to
-                      Request an Extension Visit, <strong>3</strong> to Check Status, or{' '}
-                      <strong>4</strong> to see Active Programmes.
+                    <p className="mt-1 text-base leading-relaxed text-emerald-100/85">
+                      Register as a Farmer, Request Extension Help, Check Registration Status, or
+                      view Active Programmes.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-4 rounded-2xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-padp-600 text-base font-bold text-white">
+                <div className="flex items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-base font-bold text-white">
                     3
                   </span>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      Get Your PADP ID &amp; Local Extension Support
+                    <h3 className="text-lg font-semibold text-white">
+                      Get an instant PADP reference
                     </h3>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                      Receive an instant <span className="font-mono font-semibold">PADP-PL-</span>{' '}
-                      ID or <span className="font-mono font-semibold">QRY-</span> reference routed
-                      directly to your zonal extension office.
+                    <p className="mt-1 text-base leading-relaxed text-emerald-100/85">
+                      Farmers immediately receive a unique{' '}
+                      <span className="font-mono font-semibold text-white">PADP-PL-</span> ID or{' '}
+                      <span className="font-mono font-semibold text-white">QRY-</span> code routed
+                      to their zonal office.
                     </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Right Column: Modern Clean White USSD Popup Preview */}
-            <div className="flex items-center justify-center bg-gradient-to-br from-padp-50/80 via-[#FAF9F5] to-harvest-50/70 p-8 lg:col-span-5">
-              <div className="w-full max-w-[300px] rounded-[2.25rem] border-[6px] border-slate-800 bg-slate-900 p-3 shadow-2xl">
-                <div className="mx-auto mb-2.5 h-1.5 w-14 rounded-full bg-slate-700" />
-
-                {/* Modern Phone Screen with Dimmed Wallpaper + White USSD Dialog */}
-                <div className="overflow-hidden rounded-[1.5rem] bg-gradient-to-b from-slate-800 to-slate-700">
-                  {/* Status Bar */}
-                  <div className="flex items-center justify-between px-3.5 py-2 text-[12px] font-medium text-slate-200">
-                    <span>09:41</span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Signal className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>2G GSM</span>
-                      <BatteryCharging className="h-3.5 w-3.5 text-emerald-400" />
-                    </span>
-                  </div>
-
-                  {/* White USSD Dialog Card */}
-                  <div className="px-3 pb-5 pt-3">
-                    <div className="rounded-2xl bg-white p-4 text-slate-900 shadow-lg">
-                      <p className="text-[13px] font-bold text-padp-700">
-                        PADP USSD • *384*7237#
-                      </p>
-                      <p className="mt-2.5 text-[15px] font-semibold text-slate-900">
-                        Welcome to PADP (Plateau State)
-                      </p>
-                      <ol className="mt-2 space-y-1 text-[14px] leading-relaxed text-slate-700">
-                        <li>1. Register as a Farmer</li>
-                        <li>2. Request Extension Visit / Help</li>
-                        <li>3. Check My Registration Status</li>
-                        <li>4. Active PADP Programmes</li>
-                      </ol>
-
-                      <div className="mt-4 border-b-2 border-padp-600 pb-1 text-sm text-slate-400">
-                        Enter option (1–4)...
-                      </div>
-
-                      <div className="mt-3.5 flex items-center justify-end gap-4 text-sm font-bold">
-                        <span className="text-slate-500">Cancel</span>
-                        <span className="text-padp-600">Send</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            {/* Right Auto-Playing + Interactive Phone */}
+            <div className="flex flex-col items-center lg:col-span-6">
+              <InteractiveUssdPhone
+                mode="demo"
+                autoPlayDefault
+                phoneNumber="08095550192"
+                zones={zones}
+                programmes={programmes}
+                darkBackdrop
+              />
             </div>
           </div>
         </div>
       </section>
 
-      {/* CLEAN INSTITUTIONAL FOOTER WITH DISCREET STAFF PORTAL LINK */}
-      <footer className="border-t border-[#E7E5DF] bg-slate-900 text-slate-300">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
+      {/* CLEAN INSTITUTIONAL FOOTER */}
+      <footer className="border-t border-slate-800 bg-slate-950 text-slate-300">
+        <div className="mx-auto max-w-7xl px-5 py-14 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
             <div className="md:col-span-6">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-padp-600 text-white">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
                   <Sprout className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="text-lg font-extrabold text-white">PADP</p>
-                  <p className="text-[13px] text-slate-400">
+                  <p className="text-lg font-bold text-white">PADP</p>
+                  <p className="text-sm text-slate-400">
                     Plateau Agricultural Development Programme
                   </p>
                 </div>
               </div>
-              <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-slate-400">
-                Supporting smallholder farmers across Plateau State, Nigeria with modern extension
-                advisory services, Women in Agriculture initiatives, adaptive research, and
-                inclusive offline USSD access.
+              <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-400">
+                Teaching and shifting Plateau State farmers from old practices to modern agriculture
+                across Crops, Livestock, Agroforestry, Home &amp; Rural Economics, Horticulture,
+                Engineering, and Extension Services Delivery.
               </p>
+              <a
+                href="https://www.facebook.com/adpjos/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-400 hover:text-emerald-300"
+              >
+                Official PADP Facebook Page (facebook.com/adpjos)
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
             </div>
 
             <div className="md:col-span-3">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-white">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
                 Explore PADP
               </h3>
-              <ul className="mt-3.5 space-y-2.5 text-[15px]">
+              <ul className="mt-4 space-y-2.5 text-base">
                 {NAV_LINKS.map((link) => (
                   <li key={link.href}>
                     <a href={link.href} className="text-slate-400 transition hover:text-white">
@@ -1063,11 +1251,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </div>
 
             <div className="md:col-span-3">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-white">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
                 Administration
               </h3>
-              <p className="mt-3.5 text-sm leading-relaxed text-slate-400">
-                Internal data management and monitoring workspace for authorized PADP personnel.
+              <p className="mt-4 text-sm leading-relaxed text-slate-400">
+                Internal data management and M&amp;E workspace for authorized PADP staff.
               </p>
               <a
                 href="/staff"
@@ -1080,7 +1268,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col gap-3 border-t border-slate-800 pt-6 text-[13px] leading-relaxed text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-10 border-t border-slate-800 pt-6 text-sm leading-relaxed text-slate-400">
             <p className="max-w-4xl">
               <strong className="text-slate-300">Prototype / MVP Notice:</strong> This portal is an
               MVP prototype for PADP extension management and public agricultural information. Demo
@@ -1107,19 +1295,19 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         size="lg"
       >
         {readingAdvisory && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             {readingAdvisory.crop_focus && (
-              <div className="inline-flex items-center gap-2 rounded-full bg-padp-50 px-3.5 py-1.5 text-sm font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
+              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
                 <Sprout className="h-4 w-4" />
                 Crop Focus: {readingAdvisory.crop_focus}
               </div>
             )}
 
-            <div className="whitespace-pre-line text-base leading-relaxed text-slate-700">
+            <div className="whitespace-pre-line text-[17px] leading-relaxed text-slate-700">
               {readingAdvisory.body}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E5DF] pt-4 text-sm text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4 text-sm text-slate-500">
               <span>
                 Issued by:{' '}
                 <strong className="text-slate-800">{readingAdvisory.author_title}</strong>
@@ -1127,7 +1315,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               <button
                 type="button"
                 onClick={() => setReadingAdvisory(null)}
-                className="btn-secondary min-h-[40px] px-4 py-1.5 text-sm"
+                className="btn-secondary min-h-[44px] px-5 py-2 text-base"
               >
                 Close Advisory
               </button>

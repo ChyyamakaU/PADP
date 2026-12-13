@@ -64,7 +64,7 @@ const ROLE_HIERARCHY_META = {
   },
   FIELD_OFFICER: {
     badge: 'Level 3 • Field Operations',
-    badgeClass: 'bg-harvest-50 text-harvest-700 ring-1 ring-inset ring-harvest-600/25',
+    badgeClass: 'bg-stone-100 text-slate-800 ring-1 ring-inset ring-stone-500/25',
     canDo: [
       'View farmers, visits, and queries strictly within your assigned Block / Cell',
       'Register new farmers (submitted as PENDING for supervisor verification)',
@@ -113,17 +113,17 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
   const sidebarContent = (
     <div className="flex h-full flex-col border-r border-[#E7E5DF] bg-white text-slate-800">
       {/* Brand Header */}
-      <div className="border-b border-[#E7E5DF] px-5 py-5">
+      <div className="border-b border-stone-200 px-5 py-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-padp-600 text-white shadow-sm">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-padp-600 text-white">
               <Sprout className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-lg font-extrabold leading-tight tracking-tight text-slate-900">
+              <p className="text-lg font-bold leading-tight tracking-tight text-slate-900">
                 PADP
               </p>
-              <p className="text-[13px] font-medium text-slate-500">Staff Portal • Plateau</p>
+              <p className="text-[13px] font-medium text-slate-500">Plateau State • Staff Portal</p>
             </div>
           </div>
           <button
@@ -135,15 +135,10 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
             <X className="h-5 w-5" />
           </button>
         </div>
-
-        <div className="mt-3.5 inline-flex items-center gap-2 rounded-full bg-harvest-50 px-3 py-1 text-[13px] font-semibold text-harvest-700 ring-1 ring-inset ring-harvest-600/20">
-          <span className="h-2 w-2 rounded-full bg-padp-600" />
-          MVP Prototype • Demo
-        </div>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-1.5 overflow-y-auto px-3.5 py-4" aria-label="Main navigation">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3.5 py-4" aria-label="Main navigation">
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -154,8 +149,8 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
               onClick={() => handleSelectTab(item.id)}
               className={`flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[15px] font-semibold transition ${
                 isActive
-                  ? 'bg-padp-600 text-white shadow-sm'
-                  : 'text-slate-700 hover:bg-padp-50 hover:text-padp-800'
+                  ? 'bg-padp-600 text-white'
+                  : 'text-slate-700 hover:bg-stone-100 hover:text-slate-900'
               }`}
             >
               <Icon className={`h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-padp-600'}`} />
@@ -197,7 +192,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
             }}
             className="btn-secondary min-h-[40px] w-full px-3 py-1.5 text-sm"
           >
-            <KeyRound className="h-4 w-4 text-harvest-600" />
+            <KeyRound className="h-4 w-4 text-emerald-700" />
             My Permissions
           </button>
 
@@ -273,7 +268,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
               onClick={() => setPermissionsOpen(true)}
               className="btn-secondary hidden min-h-[40px] px-3.5 py-1.5 text-sm md:inline-flex"
             >
-              <KeyRound className="h-4 w-4 text-harvest-600" />
+              <KeyRound className="h-4 w-4 text-emerald-700" />
               My Permissions
             </button>
 

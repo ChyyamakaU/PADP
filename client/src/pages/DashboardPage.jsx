@@ -91,26 +91,25 @@ export default function DashboardPage({ onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Operational Scope Header & Controls */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-stone-200 bg-white p-6 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-padp-50 px-3 py-1 text-sm font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
-              <MapPin className="h-3.5 w-3.5" />
-              Operational Scope: {activeScopeLabel}
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+            Monitoring &amp; Evaluation
+          </p>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            {activeScopeLabel}
+          </h2>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="h-4 w-4 text-padp-600" />
+              Real-time farmer registry &amp; extension metrics
             </span>
             {lastRefreshed && (
-              <span className="text-sm text-slate-500">
-                Last refreshed: {lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              <span className="text-slate-500">
+                • Refreshed {lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </span>
             )}
           </div>
-          <h2 className="mt-2 text-xl font-bold text-slate-900">
-            Monitoring &amp; Evaluation Overview
-          </h2>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Real-time farmer registration, field extension coverage, and USSD engagement across
-            your operational scope.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -227,7 +226,7 @@ export default function DashboardPage({ onNavigate }) {
             </div>
 
             {/* Zonal / Block-Cell Performance Breakdown Table */}
-            <div className="overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-sm">
+            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
               <div className="flex flex-col gap-3 border-b border-[#E7E5DF] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="text-base font-semibold text-slate-900">

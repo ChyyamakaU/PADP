@@ -49,7 +49,7 @@ const HIERARCHY_DEMO_GROUPS = [
     level: 'Level 3 — Field Extension Officer (Assigned Block/Cell Only)',
     summary:
       'Assisted farmer registration (pending review), field visits, query responses, programme enrollment (no verification, publishing, exports, or admin/logs).',
-    badgeClass: 'bg-harvest-100 text-harvest-700',
+    badgeClass: 'bg-stone-100 text-slate-800',
     accounts: [
       {
         label: 'Field Officer — Heipang Cell',
@@ -88,7 +88,7 @@ export default function LoginPage({ onBackToPublic }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-[#FAF9F5] via-harvest-50/40 to-padp-50/70 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-stone-50 via-white to-emerald-50/50 px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-2xl">
         {onBackToPublic && (
           <div className="mb-5">
@@ -103,7 +103,7 @@ export default function LoginPage({ onBackToPublic }) {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-3xl border border-[#E7E5DF] bg-white shadow-xl">
+        <div className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
           {/* Top Brand Banner */}
           <div className="border-b border-[#E7E5DF] bg-padp-700 px-7 py-6 text-white sm:px-9">
             <div className="flex items-center gap-3.5">
