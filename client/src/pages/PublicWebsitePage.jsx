@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
-  Building2,
-  Calendar,
   CheckCircle2,
   ChevronRight,
   ExternalLink,
@@ -14,7 +12,6 @@ import {
   Smartphone,
   Sprout,
   UserPlus,
-  Users,
   X,
 } from 'lucide-react';
 import { api } from '../api/client.js';
@@ -269,6 +266,14 @@ function formatDate(value) {
 function cleanZoneName(name) {
   if (!name) return 'State-wide';
   return String(name).replace(/\s*\(Demo\)\s*/gi, '').trim();
+}
+
+function formatStatusLabel(status) {
+  if (!status) return 'Active';
+  return String(status)
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 export default function PublicWebsitePage({ onOpenPortal }) {
@@ -1039,108 +1044,94 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* ACTIVE & UPCOMING PROGRAMMES */}
-      <section
-        id="programmes"
-        className="scroll-mt-24 bg-stone-50 py-20 sm:py-24"
-      >
-        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                Programmes
+      <section id="programmes" className="scroll-mt-24 bg-stone-50 py-12">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
+                PROGRAMMES
               </p>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
+              <h2 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
                 Active &amp; upcoming community programmes.
               </h2>
-              <p className="mt-4 text-[17px] leading-relaxed text-slate-600 sm:text-lg">
-                Hands-on workshops, Women in Agriculture (WIA) clinics, crop demonstration plots,
-                and on-farm research trials open to farming communities across Plateau State.
+              <p className="mt-2 text-base leading-relaxed text-slate-600">
+                Workshops, Women in Agriculture clinics, and field demonstrations across Plateau
+                State.
               </p>
             </div>
 
             <button
               type="button"
               onClick={openRegisterModal}
-              className="btn-primary shrink-0 text-base"
+              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
             >
-              <UserPlus className="h-5 w-5" />
-              Register as a Farmer
+              Register as a Farmer →
             </button>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
             {loading && programmes.length === 0 ? (
-              Array.from({ length: 3 }).map((_, idx) => (
+              Array.from({ length: 2 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-72 animate-pulse rounded-3xl border border-stone-200 bg-white p-7"
+                  className="h-56 animate-pulse rounded-2xl border border-stone-200 bg-white p-6 sm:p-7"
                 />
               ))
             ) : programmes.length === 0 ? (
-              <div className="col-span-full rounded-3xl border border-dashed border-stone-300 bg-white p-12 text-center text-lg text-slate-500">
+              <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
                 No active or upcoming programmes listed at this time.
               </div>
             ) : (
               programmes.map((prog) => (
-                <div
+                <article
                   key={prog.id}
-                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-white p-7 transition hover:border-emerald-700/40"
+                  className="flex h-full flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 sm:p-7"
                 >
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex rounded-full bg-emerald-50 px-3.5 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                         {CATEGORY_LABELS[prog.category] || prog.category}
                       </span>
-                      <StatusBadge value={prog.status} />
+                      <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        {formatStatusLabel(prog.status)}
+                      </span>
                     </div>
 
-                    <h3 className="mt-5 text-xl font-semibold leading-snug text-slate-900">
+                    <h3 className="mt-4 text-xl font-bold leading-snug text-slate-900">
                       {prog.title}
                     </h3>
 
                     {prog.description && (
-                      <p className="mt-3 text-[17px] leading-relaxed text-slate-600">
+                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600 sm:text-base">
                         {prog.description}
                       </p>
                     )}
                   </div>
 
-                  <div className="mt-5 space-y-2.5 pt-4 text-[15px] text-slate-600">
-                    <p className="flex items-center gap-2 font-medium">
-                      <MapPin className="h-4 w-4 text-emerald-700" />
-                      Scope: <strong className="text-slate-900">{prog.zone_name}</strong>
-                    </p>
+                  <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+                    <span>
+                      Scope:{' '}
+                      <strong className="font-semibold text-slate-900">
+                        {cleanZoneName(prog.zone_name)}
+                      </strong>
+                    </span>
                     {prog.department_name && (
-                      <p className="flex items-center gap-2">
-                        <Building2 className="h-4 w-4 text-slate-400" />
-                        Lead Unit: {prog.department_name}
-                      </p>
+                      <>
+                        <span aria-hidden="true" className="text-stone-300">
+                          •
+                        </span>
+                        <span>
+                          Lead Unit:{' '}
+                          <strong className="font-semibold text-slate-900">
+                            {prog.department_name}
+                          </strong>
+                        </span>
+                      </>
                     )}
-                    <p className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-slate-400" />
-                      Starts: {formatDate(prog.start_date)}
-                    </p>
-                  </div>
-                </div>
+                  </p>
+                </article>
               ))
             )}
-          </div>
-
-          <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-3">
-              <Users className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
-              <p className="text-[17px] font-medium text-slate-800">
-                Register online above or contact your local Village Extension Agent (VEA) to join
-                upcoming workshops and demonstrations.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={openRegisterModal}
-              className="btn-secondary shrink-0 text-base"
-            >
-              Register Online
-            </button>
           </div>
         </div>
       </section>
