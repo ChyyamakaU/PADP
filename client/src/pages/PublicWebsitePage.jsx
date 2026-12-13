@@ -386,7 +386,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   return (
     <div id="top" className="min-h-screen bg-white text-slate-900">
       {/* CLEAN TOP NAVIGATION BAR — 5 LINKS + REGISTER CTA */}
-      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white">
+      <header className="sticky top-0 z-40 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
           <a href="#top" className="flex items-center gap-3">
             <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 rounded-xl" />
@@ -443,7 +443,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-stone-200 bg-white px-5 py-4 lg:hidden">
+          <div className="bg-white px-5 py-4 lg:hidden">
             <nav className="flex flex-col space-y-1">
               {NAV_LINKS.map((link) => (
                 <a
@@ -456,7 +456,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 </a>
               ))}
             </nav>
-            <div className="mt-3 space-y-2 border-t border-stone-200 pt-3">
+            <div className="mt-3 space-y-2 pt-3">
               <button
                 type="button"
                 onClick={() => {
@@ -521,7 +521,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               </a>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-stone-200 pt-5 text-sm font-medium text-slate-600 lg:flex-nowrap lg:whitespace-nowrap">
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 text-sm font-medium text-slate-600 lg:flex-nowrap lg:whitespace-nowrap">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
                 Free Crop Advisories
@@ -739,7 +739,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   </p>
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-stone-200 pt-4 text-sm font-semibold">
+                <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 text-sm font-semibold">
                   <a
                     href="#advisories"
                     className="inline-flex items-center gap-1.5 text-emerald-800 hover:underline"
@@ -762,7 +762,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* QUICK ACCESS — INTERACTIVE TWO-COLUMN SPLIT SELECTOR */}
-      <section className="border-t border-stone-200 bg-stone-50 py-12">
+      <section className="bg-stone-50 py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
@@ -890,7 +890,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* COVERAGE & FIELD DELIVERY PIPELINE */}
-      <section id="coverage" className="scroll-mt-24 border-t border-stone-200 bg-white py-12">
+      <section id="coverage" className="scroll-mt-24 bg-white py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
@@ -907,14 +907,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
           {/* Connected 4-Step Field Delivery Pipeline */}
           <div className="mt-6 rounded-2xl border border-stone-200 bg-white p-6 sm:p-8">
-            <div className="relative grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-10 right-10 top-5 hidden h-px bg-stone-200 lg:block"
-              />
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {SERVICE_CHAIN.map((node) => (
-                <div key={node.step} className="relative flex flex-col">
-                  <span className="relative z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-800 font-mono text-xs font-bold text-white">
+                <div key={node.step} className="flex flex-col">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-800 font-mono text-xs font-bold text-white">
                     {node.step}
                   </span>
                   <h3 className="mt-4 text-base font-bold text-slate-900">{node.title}</h3>
@@ -929,7 +925,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       {/* AGRICULTURAL INFORMATION CENTRE — LIVE ADVISORIES */}
       <section
         id="advisories"
-        className="scroll-mt-24 border-t border-stone-200 bg-white py-12 sm:py-16"
+        className="scroll-mt-24 bg-white py-12 sm:py-16"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
@@ -1019,7 +1015,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     </p>
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-4 border-t border-stone-200 pt-4">
+                  <div className="mt-5 flex items-center justify-between gap-4 pt-4">
                     <p className="min-w-0 truncate text-sm text-slate-500">
                       <span className="font-semibold text-slate-800">{adv.author_title}</span>
                       <span className="mx-1.5" aria-hidden="true">
@@ -1045,7 +1041,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       {/* ACTIVE & UPCOMING PROGRAMMES */}
       <section
         id="programmes"
-        className="scroll-mt-24 border-t border-stone-200 bg-stone-50 py-20 sm:py-24"
+        className="scroll-mt-24 bg-stone-50 py-20 sm:py-24"
       >
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -1109,7 +1105,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     )}
                   </div>
 
-                  <div className="mt-6 space-y-2.5 border-t border-stone-200 pt-5 text-[15px] text-slate-600">
+                  <div className="mt-5 space-y-2.5 pt-4 text-[15px] text-slate-600">
                     <p className="flex items-center gap-2 font-medium">
                       <MapPin className="h-4 w-4 text-emerald-700" />
                       Scope: <strong className="text-slate-900">{prog.zone_name}</strong>
@@ -1216,7 +1212,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* CLEAN INSTITUTIONAL FOOTER */}
-      <footer className="border-t border-slate-800 bg-slate-950 text-slate-300">
+      <footer className="bg-slate-950 text-slate-300">
         <div className="mx-auto max-w-7xl px-5 py-14 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
             <div className="md:col-span-4">
@@ -1292,7 +1288,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </div>
           </div>
 
-          <div className="mt-10 border-t border-slate-800 pt-6 text-sm leading-relaxed text-slate-400">
+          <div className="mt-10 pt-6 text-sm leading-relaxed text-slate-400">
             <p className="max-w-4xl">
               <strong className="text-slate-300">Prototype / MVP Notice:</strong> This portal is an
               MVP prototype for PADP extension management and public agricultural information. Demo
@@ -1337,7 +1333,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-stone-200 pt-4">
+            <div className="flex justify-end gap-3 pt-4">
               <button
                 type="button"
                 onClick={openRegisterModal}
@@ -1511,7 +1507,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               </label>
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-stone-200 pt-4">
+            <div className="flex justify-end gap-3 pt-4">
               <button
                 type="button"
                 onClick={() => setRegisterOpen(false)}
@@ -1558,7 +1554,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               {readingAdvisory.body}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4 text-sm text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-slate-500">
               <span>
                 Issued by:{' '}
                 <strong className="text-slate-800">{readingAdvisory.author_title}</strong>
