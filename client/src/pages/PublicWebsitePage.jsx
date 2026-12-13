@@ -10,7 +10,10 @@ import {
   ChevronRight,
   ChevronUp,
   ExternalLink,
+  Globe,
+  Handshake,
   Info,
+  Landmark,
   LayoutDashboard,
   MapPin,
   Megaphone,
@@ -58,6 +61,34 @@ const QUICK_ACTIONS = [
     title: `Try USSD ${USSD_SERVICE_CODE}`,
     description: 'Watch or tap through our offline phone menu — no data needed.',
     icon: Smartphone,
+  },
+];
+
+const INSTITUTIONAL_PARTNERS = [
+  {
+    name: 'Plateau State Government',
+    subtitle: 'Ministry of Agriculture & Rural Development',
+    icon: Landmark,
+  },
+  {
+    name: 'Federal Government of Nigeria',
+    subtitle: 'Federal Ministry of Agriculture & Food Security',
+    icon: Building2,
+  },
+  {
+    name: 'African Development Bank (AfDB)',
+    subtitle: 'Agricultural Transformation & Rural Infrastructure',
+    icon: Globe,
+  },
+  {
+    name: 'Guch Agro',
+    subtitle: 'Value Chain & Agribusiness Collaboration',
+    icon: Handshake,
+  },
+  {
+    name: 'Riyom & Local Government Councils',
+    subtitle: 'Grassroots LGA & Village Extension Delivery',
+    icon: Users,
   },
 ];
 
@@ -489,6 +520,36 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
+      {/* UNDERSTATED INSTITUTIONAL & DEVELOPMENT PARTNERS STRIP */}
+      <section className="border-y border-stone-200 bg-stone-50/70 py-8" aria-label="Institutional and Development Partners">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+            Institutional &amp; Development Partners
+          </p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {INSTITUTIONAL_PARTNERS.map((partner) => {
+              const Icon = partner.icon;
+              return (
+                <div
+                  key={partner.name}
+                  className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3"
+                >
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold leading-snug text-slate-800 sm:text-[15px]">
+                      {partner.name}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-snug text-slate-500">
+                      {partner.subtitle}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* QUICK ACTION BAR */}
       <section className="border-b border-stone-200 bg-stone-50 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
@@ -876,13 +937,38 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             )}
           </div>
 
-          <div className="mt-8 flex items-start gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 text-[17px] text-slate-800">
-            <Info className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
-            <p className="leading-relaxed">
-              PADP serves farming communities across all <strong>17 Local Government Areas</strong>{' '}
-              of Plateau State. Official LGAs, Blocks, and Cells can be expanded directly by the
-              Programme Manager inside the Staff Portal.
-            </p>
+          <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="flex items-start gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 text-[16px] text-slate-800 lg:col-span-7">
+              <Info className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
+              <p className="leading-relaxed">
+                PADP serves farming communities across all{' '}
+                <strong>17 Local Government Areas</strong> of Plateau State. Farmers can connect
+                through their nearest Zonal Office or Cell Village Extension Agent (VEA), and
+                official LGAs, Blocks, and Cells can be updated directly by the Programme Manager in
+                the Staff Portal.
+              </p>
+            </div>
+
+            <div className="flex items-start gap-3.5 rounded-2xl border border-stone-200 bg-white p-6 text-[15px] text-slate-800 lg:col-span-5">
+              <MapPin className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                  PADP Headquarters
+                </p>
+                <p className="mt-1 font-semibold text-slate-900">
+                  PMB 2119, Dogon Dutse, Jos, Plateau State, Nigeria
+                </p>
+                <a
+                  href="https://www.facebook.com/adpjos/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800"
+                >
+                  Official Facebook: @adpjos
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1181,7 +1267,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       <footer className="border-t border-slate-800 bg-slate-950 text-slate-300">
         <div className="mx-auto max-w-7xl px-5 py-14 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
-            <div className="md:col-span-6">
+            <div className="md:col-span-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
                   <Sprout className="h-5 w-5" />
@@ -1193,27 +1279,41 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   </p>
                 </div>
               </div>
-              <p className="mt-4 max-w-lg text-base leading-relaxed text-slate-400">
+              <p className="mt-4 text-[15px] leading-relaxed text-slate-400">
                 Teaching and shifting Plateau State farmers from old practices to modern agriculture
                 across Crops, Livestock, Agroforestry, Home &amp; Rural Economics, Horticulture,
                 Engineering, and Extension Services Delivery.
               </p>
-              <a
-                href="https://www.facebook.com/adpjos/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-400 hover:text-emerald-300"
-              >
-                Official PADP Facebook Page (facebook.com/adpjos)
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
             </div>
 
             <div className="md:col-span-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                Office &amp; Contact
+              </h3>
+              <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-slate-400">
+                <p className="font-semibold text-white">PADP Headquarters</p>
+                <p>PMB 2119, Dogon Dutse, Jos, Plateau State, Nigeria</p>
+                <p className="text-slate-400">
+                  Farmers can also connect through their nearest Zonal Office or Cell Village
+                  Extension Agent (VEA).
+                </p>
+                <a
+                  href="https://www.facebook.com/adpjos/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 pt-1 text-sm font-medium text-emerald-400 hover:text-emerald-300"
+                >
+                  Official Facebook: @adpjos
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
+
+            <div className="md:col-span-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
                 Explore PADP
               </h3>
-              <ul className="mt-4 space-y-2.5 text-base">
+              <ul className="mt-4 space-y-2.5 text-[15px]">
                 {NAV_LINKS.map((link) => (
                   <li key={link.href}>
                     <a href={link.href} className="text-slate-400 transition hover:text-white">
