@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   ClipboardCheck,
+  Globe,
   LogOut,
   MapPin,
   Menu,
@@ -33,7 +34,7 @@ export function formatUserGeoScope(user) {
   return parts.length > 0 ? parts.join(' › ') : 'Assigned Zone';
 }
 
-export default function Layout({ activeTab, onTabChange, children }) {
+export default function Layout({ activeTab, onTabChange, onViewPublic, children }) {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -117,14 +118,29 @@ export default function Layout({ activeTab, onTabChange, children }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={logout}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          Sign Out
-        </button>
+        <div className="mt-3 space-y-2">
+          {onViewPublic && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onViewPublic();
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/20"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              Public Website
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={logout}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign Out
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -169,6 +185,16 @@ export default function Layout({ activeTab, onTabChange, children }) {
           </div>
 
           <div className="flex items-center gap-2.5">
+            {onViewPublic && (
+              <button
+                type="button"
+                onClick={onViewPublic}
+                className="btn-secondary hidden px-3 py-1.5 text-xs sm:inline-flex"
+              >
+                <Globe className="h-3.5 w-3.5 text-padp-700" />
+                Public Website
+              </button>
+            )}
             <StatusBadge value={user?.role} />
           </div>
         </header>

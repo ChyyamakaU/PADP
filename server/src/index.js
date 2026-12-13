@@ -11,6 +11,7 @@ import extensionRoutes from './routes/extension.routes.js';
 import programmesRoutes from './routes/programmes.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
 import ussdRoutes from './routes/ussd.routes.js';
+import publicRoutes from './routes/public.routes.js';
 
 const app = express();
 
@@ -83,6 +84,7 @@ app.use('/api/extension', extensionRoutes);
 app.use('/api/programmes', programmesRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ussd', ussdRoutes);
+app.use('/api/public', publicRoutes);
 
 // 404 handler
 app.use((_req, res) => {

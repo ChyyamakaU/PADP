@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Sprout } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import Layout from './components/Layout.jsx';
+import PublicWebsitePage from './pages/PublicWebsitePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import FarmersPage from './pages/FarmersPage.jsx';
@@ -12,9 +13,22 @@ import AdminPage from './pages/AdminPage.jsx';
 
 function AppShell() {
   const { user, loading, hasRole } = useAuth();
+  const [viewMode, setViewMode] = useState('public'); // 'public' | 'portal'
   const [activeTab, setActiveTab] = useState('dashboard');
+  const initializedRef = useRef(false);
 
   const canAccessAdmin = hasRole('PM', 'ZONAL_SUPERVISOR');
+
+  // On initial session hydration, if an authenticated staff user refreshes the browser,
+  // resume directly in the Staff Portal; unauthenticated visitors always start on 'public'.
+  useEffect(() => {
+    if (!loading && !initializedRef.current) {
+      initializedRef.current = true;
+      if (user) {
+        setViewMode('portal');
+      }
+    }
+  }, [loading, user]);
 
   useEffect(() => {
     if (user && activeTab === 'admin' && !canAccessAdmin) {
@@ -39,12 +53,20 @@ function AppShell() {
     );
   }
 
+  if (viewMode === 'public') {
+    return <PublicWebsitePage onOpenPortal={() => setViewMode('portal')} />;
+  }
+
   if (!user) {
-    return <LoginPage />;
+    return <LoginPage onBackToPublic={() => setViewMode('public')} />;
   }
 
   return (
-    <Layout activeTab={activeTab} onTabChange={setActiveTab}>
+    <Layout
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onViewPublic={() => setViewMode('public')}
+    >
       {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
       {activeTab === 'farmers' && <FarmersPage />}
       {activeTab === 'extension' && <ExtensionPage />}
