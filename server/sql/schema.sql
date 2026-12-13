@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS farmers (
   farm_size_hectares NUMERIC(8, 2)
     CHECK (farm_size_hectares IS NULL OR farm_size_hectares >= 0),
   registration_source VARCHAR(30) NOT NULL DEFAULT 'OFFICER_ASSISTED'
-    CHECK (registration_source IN ('OFFICER_ASSISTED', 'USSD')),
+    CHECK (registration_source IN ('OFFICER_ASSISTED', 'USSD', 'WEB_PUBLIC')),
   verification_status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
     CHECK (verification_status IN ('PENDING', 'VERIFIED', 'REJECTED')),
   verification_notes TEXT,

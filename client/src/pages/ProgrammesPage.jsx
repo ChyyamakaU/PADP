@@ -33,7 +33,7 @@ const CATEGORY_META = {
   },
   COMMUNITY_OUTREACH: {
     label: 'Community Outreach',
-    badgeClass: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20',
+    badgeClass: 'bg-stone-100 text-slate-700 ring-1 ring-inset ring-stone-300',
   },
 };
 

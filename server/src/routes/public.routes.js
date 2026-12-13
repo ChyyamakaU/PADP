@@ -1,7 +1,37 @@
 import { Router } from 'express';
-import { query } from '../config/db.js';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import { query, withTransaction } from '../config/db.js';
+import { getClientIp, logAudit } from '../middleware/audit.js';
+import { validateBody } from '../middleware/validate.js';
+import { generateFarmerCode, normalizeNigerianPhone } from '../utils/codes.js';
+import { createHttpError } from '../utils/scope.js';
 
 const router = Router();
+
+const publicRegisterRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many registration submissions from this network. Please try again later.' },
+});
+
+const publicRegisterSchema = z.object({
+  full_name: z.string().trim().min(2, 'Full name is required').max(150),
+  phone_number: z.string().trim().min(7, 'Valid phone number is required').max(30),
+  gender: z.enum(['Male', 'Female', 'Not Specified']).optional().default('Not Specified'),
+  zone_id: z.coerce.number().int().positive('Please select your agricultural zone'),
+  block_id: z.union([z.coerce.number().int().positive(), z.null(), z.literal('')]).optional(),
+  village_name: z.string().trim().min(2, 'Village or community name is required').max(150),
+  primary_crop: z.string().trim().min(2, 'Primary crop is required').max(300),
+  farm_size_hectares: z
+    .union([z.coerce.number().min(0).max(10000), z.null(), z.literal('')])
+    .optional(),
+  consent_given: z.literal(true, {
+    errorMap: () => ({ message: 'You must confirm NDPA 2023 consent to register with PADP' }),
+  }),
+});
 
 /**
  * GET /api/public/overview
@@ -24,10 +54,13 @@ router.get('/overview', async (_req, res, next) => {
       query(`
         SELECT
           (SELECT COUNT(*)::int FROM zones) AS zones_count,
+          (SELECT COUNT(*)::int FROM zones) AS total_zones,
           (SELECT COUNT(*)::int FROM blocks) AS blocks_count,
           (SELECT COUNT(*)::int FROM cells) AS cells_count,
           (SELECT COUNT(DISTINCT NULLIF(TRIM(lga), ''))::int FROM blocks) AS lgas_count,
-          (SELECT COUNT(*)::int FROM farmers) AS registered_farmers_count,
+          (SELECT COUNT(*)::int FROM farmers WHERE verification_status = 'VERIFIED') AS total_farmers,
+          (SELECT COUNT(*)::int FROM farmers WHERE verification_status = 'VERIFIED') AS verified_farmers,
+          (SELECT COUNT(*)::int FROM farmers WHERE verification_status = 'VERIFIED') AS registered_farmers_count,
           (SELECT COUNT(*)::int FROM programmes WHERE status = 'ACTIVE') AS active_programmes_count,
           (SELECT COUNT(*)::int FROM advisories WHERE status = 'PUBLISHED') AS published_advisories_count
       `),
@@ -146,5 +179,150 @@ router.get('/overview', async (_req, res, next) => {
     return next(error);
   }
 });
+
+let webSourceConstraintEnsured = false;
+
+async function ensureWebPublicSourceConstraint() {
+  if (webSourceConstraintEnsured) return;
+  try {
+    await query(
+      `ALTER TABLE farmers DROP CONSTRAINT IF EXISTS farmers_registration_source_check;
+       ALTER TABLE farmers ADD CONSTRAINT farmers_registration_source_check
+         CHECK (registration_source IN ('OFFICER_ASSISTED', 'USSD', 'WEB_PUBLIC'));`,
+    );
+  } catch {
+    // Proceed even if constraint is already updated or DB role restricts DDL
+  }
+  webSourceConstraintEnsured = true;
+}
+
+/**
+ * POST /api/public/register
+ * NDPA 2023-compliant public self-registration for Plateau State farmers with web access.
+ * Never returns existing farmer records; returns only a confirmation reference code.
+ */
+router.post(
+  '/register',
+  publicRegisterRateLimiter,
+  validateBody(publicRegisterSchema),
+  async (req, res, next) => {
+    try {
+      await ensureWebPublicSourceConstraint();
+      const body = req.body;
+      const normalizedPhone = normalizeNigerianPhone(body.phone_number);
+      if (!normalizedPhone || normalizedPhone.length < 10) {
+        return res.status(400).json({ error: 'Please provide a valid Nigerian phone number' });
+      }
+
+      const blockId =
+        body.block_id !== undefined && body.block_id !== null && body.block_id !== ''
+          ? Number(body.block_id)
+          : null;
+      const farmSize =
+        body.farm_size_hectares !== undefined &&
+        body.farm_size_hectares !== null &&
+        body.farm_size_hectares !== ''
+          ? Number(body.farm_size_hectares)
+          : null;
+
+      const created = await withTransaction(async (client) => {
+        const zoneRes = await client.query('SELECT id, name FROM zones WHERE id = $1 LIMIT 1', [
+          body.zone_id,
+        ]);
+        if (zoneRes.rowCount === 0) {
+          throw createHttpError(400, 'Selected agricultural zone does not exist');
+        }
+
+        if (blockId !== null) {
+          const blockRes = await client.query(
+            'SELECT id, zone_id FROM blocks WHERE id = $1 LIMIT 1',
+            [blockId],
+          );
+          if (blockRes.rowCount === 0) {
+            throw createHttpError(400, 'Selected LGA / extension block does not exist');
+          }
+          if (Number(blockRes.rows[0].zone_id) !== Number(body.zone_id)) {
+            throw createHttpError(400, 'Selected LGA / block does not belong to the chosen zone');
+          }
+        }
+
+        // Privacy-preserving duplicate check (never expose existing farmer name or code)
+        const dupPhone = await client.query('SELECT 1 FROM farmers WHERE phone = $1 LIMIT 1', [
+          normalizedPhone,
+        ]);
+        if (dupPhone.rowCount > 0) {
+          throw createHttpError(
+            409,
+            'This phone number is already registered with PADP. Please contact your nearest Zonal Office or Village Extension Agent for assistance.',
+          );
+        }
+
+        let farmerCode = generateFarmerCode();
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          const codeCheck = await client.query(
+            'SELECT 1 FROM farmers WHERE farmer_code = $1 LIMIT 1',
+            [farmerCode],
+          );
+          if (codeCheck.rowCount === 0) break;
+          farmerCode = generateFarmerCode();
+        }
+
+        const insertRes = await client.query(
+          `INSERT INTO farmers (
+             farmer_code, full_name, phone, gender, is_wia_member, is_contact_farmer,
+             zone_id, block_id, village_name_text, primary_crops, farm_size_hectares,
+             registration_source, verification_status, is_demo
+           )
+           VALUES (
+             $1, $2, $3, $4, FALSE, FALSE,
+             $5, $6, $7, $8, $9,
+             'WEB_PUBLIC', 'PENDING', FALSE
+           )
+           RETURNING id, farmer_code, verification_status`,
+          [
+            farmerCode,
+            body.full_name,
+            normalizedPhone,
+            body.gender,
+            body.zone_id,
+            blockId,
+            body.village_name,
+            body.primary_crop,
+            farmSize,
+          ],
+        );
+
+        await logAudit(
+          {
+            actorId: null,
+            actorRole: 'WEB_FARMER',
+            action: 'FARMER_REGISTERED_WEB',
+            entityType: 'FARMER',
+            entityId: insertRes.rows[0].id,
+            zoneId: body.zone_id,
+            metadata: {
+              farmer_code: insertRes.rows[0].farmer_code,
+              registration_source: 'WEB_PUBLIC',
+              consent_given: true,
+            },
+            ipAddress: getClientIp(req),
+          },
+          client,
+        );
+
+        return insertRes.rows[0];
+      });
+
+      return res.status(201).json({
+        message:
+          'Registration received! Please keep your PADP reference code — your Zonal Office or Village Extension Agent will verify your details.',
+        farmer_code: created.farmer_code,
+        verification_status: created.verification_status,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+);
 
 export default router;

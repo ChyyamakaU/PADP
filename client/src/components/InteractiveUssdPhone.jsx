@@ -485,12 +485,12 @@ export default function InteractiveUssdPhone({
           className="absolute -right-[3px] top-[134px] h-14 w-[3px] rounded-r-sm bg-slate-600"
         />
 
-        {/* Metallic Outer Frame */}
-        <div className="rounded-[40px] bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 p-[8px] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.45)] ring-1 ring-white/15">
+        {/* Solid Matte Slate Outer Frame */}
+        <div className="rounded-[40px] bg-slate-900 p-[8px] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.45)] ring-1 ring-white/15">
           {/* Inner Black Bezel */}
           <div className="rounded-[33px] bg-black p-[3px]">
             {/* Phone Screen Canvas */}
-            <div className="relative flex h-[520px] flex-col overflow-hidden rounded-[30px] bg-gradient-to-b from-stone-50 via-white to-emerald-50/40 text-slate-900">
+            <div className="relative flex h-[520px] flex-col overflow-hidden rounded-[30px] bg-stone-50 text-slate-900">
               {/* Dynamic Island */}
               <div className="pointer-events-none absolute left-1/2 top-2 z-20 flex h-[19px] w-[82px] -translate-x-1/2 items-center justify-between rounded-full bg-black px-2.5">
                 <span className="h-1 w-7 rounded-full bg-slate-800" />

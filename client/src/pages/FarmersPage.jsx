@@ -285,6 +285,7 @@ export default function FarmersPage() {
             >
               <option value="">All Sources</option>
               <option value="OFFICER_ASSISTED">Officer Assisted</option>
+              <option value="WEB_PUBLIC">Web Registration</option>
               <option value="USSD">USSD Self-Signup</option>
             </select>
           </div>
@@ -378,7 +379,7 @@ export default function FarmersPage() {
                               </span>
                             )}
                             {farmer.is_contact_farmer && (
-                              <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[13px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[13px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
                                 Contact Farmer
                               </span>
                             )}
@@ -392,7 +393,7 @@ export default function FarmersPage() {
                           <span>{geoParts.join(' › ')}</span>
                         </div>
                         {!farmer.block_id && (
-                          <p className="mt-1 text-[13px] font-medium text-amber-700">
+                          <p className="mt-1 text-[13px] font-medium text-slate-600">
                             Block/Cell assignment pending
                           </p>
                         )}

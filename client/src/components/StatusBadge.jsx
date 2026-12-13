@@ -20,6 +20,7 @@ const BADGE_STYLES = {
 
   // Registration / query sources
   USSD: 'bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-700/25',
+  WEB_PUBLIC: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/20',
   OFFICER_ASSISTED: 'bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-500/20',
   OFFICER: 'bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-500/20',
 
@@ -36,6 +37,7 @@ const BADGE_STYLES = {
 
 const LABELS = {
   OFFICER_ASSISTED: 'Officer Assisted',
+  WEB_PUBLIC: 'Web Registration',
   IN_PROGRESS: 'In Progress',
   ZONAL_SUPERVISOR: 'Zonal Supervisor',
   FIELD_OFFICER: 'Field Officer',

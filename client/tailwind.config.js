@@ -20,12 +20,12 @@ export default {
       },
       fontFamily: {
         sans: [
-          '"Plus Jakarta Sans"',
+          "'Plus Jakarta Sans'",
           'ui-sans-serif',
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',
-          '"Segoe UI"',
+          "'Segoe UI'",
           'Roboto',
           'sans-serif',
         ],

@@ -107,7 +107,7 @@ router.get('/', authenticate, async (req, res, next) => {
       conditions.push(`f.verification_status = $${params.length}`);
     }
 
-    if (typeof source === 'string' && ['OFFICER_ASSISTED', 'USSD'].includes(source.toUpperCase())) {
+    if (typeof source === 'string' && ['OFFICER_ASSISTED', 'USSD', 'WEB_PUBLIC'].includes(source.toUpperCase())) {
       params.push(source.toUpperCase());
       conditions.push(`f.registration_source = $${params.length}`);
     }

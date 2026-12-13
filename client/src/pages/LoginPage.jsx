@@ -88,7 +88,7 @@ export default function LoginPage({ onBackToPublic }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-stone-50 via-white to-emerald-50/50 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col justify-center bg-stone-50 px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-2xl">
         {onBackToPublic && (
           <div className="mb-5">

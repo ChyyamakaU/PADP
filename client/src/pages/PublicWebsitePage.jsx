@@ -18,8 +18,10 @@ import {
   MapPin,
   Megaphone,
   Menu,
+  ShieldCheck,
   Smartphone,
   Sprout,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -30,38 +32,11 @@ import StatusBadge from '../components/StatusBadge.jsx';
 import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
 
 const NAV_LINKS = [
+  { href: '#top', label: 'Home' },
   { href: '#mission', label: 'Mission' },
   { href: '#coverage', label: 'Coverage' },
   { href: '#advisories', label: 'Advisories' },
   { href: '#programmes', label: 'Programmes' },
-  { href: '#ussd', label: 'USSD' },
-];
-
-const QUICK_ACTIONS = [
-  {
-    href: '#advisories',
-    title: 'Read Crop Advisories',
-    description: 'Timely seasonal advice and crop health alerts for Plateau farmers.',
-    icon: Megaphone,
-  },
-  {
-    href: '#programmes',
-    title: 'Training & WIA Programmes',
-    description: 'Workshops, Women in Agriculture clinics, and demonstration plots.',
-    icon: BookOpen,
-  },
-  {
-    href: '#coverage',
-    title: 'Find Your Zone & LGA',
-    description: 'See agricultural zones, LGAs covered, and local extension offices.',
-    icon: MapPin,
-  },
-  {
-    href: '#ussd',
-    title: `Try USSD ${USSD_SERVICE_CODE}`,
-    description: 'Watch or tap through our offline phone menu — no data needed.',
-    icon: Smartphone,
-  },
 ];
 
 const INSTITUTIONAL_PARTNERS = [
@@ -195,46 +170,23 @@ const CATEGORY_LABELS = {
   COMMUNITY_OUTREACH: 'Community Outreach',
 };
 
+const INITIAL_REG_FORM = {
+  full_name: '',
+  phone_number: '',
+  gender: 'Not Specified',
+  zone_id: '',
+  block_id: '',
+  village_name: '',
+  primary_crop: '',
+  farm_size_hectares: '',
+  consent_given: false,
+};
+
 function formatDate(value) {
   if (!value) return 'Upcoming';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
   return d.toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function SmartPhoto({ candidates, alt, className, fallbackTitle, fallbackSubtitle, fallbackTag }) {
-  const [idx, setIdx] = useState(0);
-  const src = idx < candidates.length ? candidates[idx] : null;
-
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={alt}
-        onError={() => setIdx((prev) => prev + 1)}
-        className={className}
-      />
-    );
-  }
-
-  return (
-    <div
-      className={`flex flex-col justify-between bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 p-8 text-white ${className}`}
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-          {fallbackTag || 'Plateau State Agriculture'}
-        </span>
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-emerald-200 ring-1 ring-white/15">
-          <Sprout className="h-6 w-6" />
-        </div>
-      </div>
-      <div className="mt-8">
-        <p className="text-2xl font-semibold leading-snug text-white">{fallbackTitle}</p>
-        <p className="mt-3 text-base leading-relaxed text-emerald-100">{fallbackSubtitle}</p>
-      </div>
-    </div>
-  );
 }
 
 export default function PublicWebsitePage({ onOpenPortal }) {
@@ -244,17 +196,21 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Interactive section states
+  // Interactive sections
   const [activeDisciplineId, setActiveDisciplineId] = useState(PADP_DISCIPLINES[0].id);
   const [showDepartments, setShowDepartments] = useState(false);
   const [selectedZoneTab, setSelectedZoneTab] = useState('ALL');
   const [selectedTopic, setSelectedTopic] = useState('ALL');
   const [readingAdvisory, setReadingAdvisory] = useState(null);
   const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
+  const [heroImgError, setHeroImgError] = useState(false);
 
-  const handleUssdJump = (key) => {
-    setUssdJumpRequest({ key, seq: Date.now() });
-  };
+  // Public Web Farmer Registration Modal
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [regForm, setRegForm] = useState(INITIAL_REG_FORM);
+  const [regSubmitting, setRegSubmitting] = useState(false);
+  const [regError, setRegError] = useState('');
+  const [regReceipt, setRegReceipt] = useState(null);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -302,6 +258,51 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     return zones.filter((z) => String(z.id) === String(selectedZoneTab));
   }, [zones, selectedZoneTab]);
 
+  const selectedRegZone = useMemo(
+    () => zones.find((z) => String(z.id) === String(regForm.zone_id)) || null,
+    [zones, regForm.zone_id],
+  );
+
+  const openRegisterModal = () => {
+    setRegError('');
+    setRegReceipt(null);
+    setRegForm({
+      ...INITIAL_REG_FORM,
+      zone_id: zones[0] ? String(zones[0].id) : '',
+    });
+    setRegisterOpen(true);
+  };
+
+  const handlePublicRegister = async (event) => {
+    event.preventDefault();
+    setRegError('');
+    setRegSubmitting(true);
+    try {
+      const res = await api.post('/public/register', {
+        full_name: regForm.full_name.trim(),
+        phone_number: regForm.phone_number.trim(),
+        gender: regForm.gender,
+        zone_id: Number(regForm.zone_id),
+        block_id: regForm.block_id ? Number(regForm.block_id) : null,
+        village_name: regForm.village_name.trim(),
+        primary_crop: regForm.primary_crop.trim(),
+        farm_size_hectares:
+          regForm.farm_size_hectares === '' ? null : Number(regForm.farm_size_hectares),
+        consent_given: regForm.consent_given,
+      });
+      setRegReceipt(res);
+      await loadOverview();
+    } catch (err) {
+      setRegError(err.message || 'Could not complete registration. Please check your details.');
+    } finally {
+      setRegSubmitting(false);
+    }
+  };
+
+  const handleUssdJump = (key) => {
+    setUssdJumpRequest({ key, seq: Date.now() });
+  };
+
   const handlePortalLinkClick = (event) => {
     event.preventDefault();
     onOpenPortal();
@@ -309,13 +310,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
   return (
     <div id="top" className="min-h-screen bg-white text-slate-900">
-      {/* CLEAN TOP NAVIGATION BAR */}
-      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 backdrop-blur-md">
+      {/* CLEAN TOP NAVIGATION BAR — 5 LINKS + REGISTER CTA */}
+      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
           <a href="#top" className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-700 text-white">
-              <Sprout className="h-6 w-6" />
-            </div>
+            <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 rounded-xl" />
             <div>
               <p className="text-xl font-bold leading-none tracking-tight text-slate-900">PADP</p>
               <p className="mt-0.5 text-xs font-medium text-slate-500">
@@ -324,7 +323,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </div>
           </a>
 
-          <nav className="hidden items-center gap-8 lg:flex" aria-label="Primary navigation">
+          <nav className="hidden items-center gap-7 lg:flex" aria-label="Primary navigation">
             {NAV_LINKS.map((link) => (
               <a
                 key={link.href}
@@ -336,7 +335,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             ))}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {user && (
               <button
                 type="button"
@@ -347,6 +346,15 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 Return to Staff Portal
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={openRegisterModal}
+              className="btn-primary hidden min-h-[42px] px-5 py-2 text-sm sm:inline-flex"
+            >
+              <UserPlus className="h-4 w-4" />
+              Register
+            </button>
 
             <button
               type="button"
@@ -373,8 +381,19 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 </a>
               ))}
             </nav>
-            {user && (
-              <div className="mt-3 border-t border-stone-200 pt-3">
+            <div className="mt-3 space-y-2 border-t border-stone-200 pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openRegisterModal();
+                }}
+                className="btn-primary w-full"
+              >
+                <UserPlus className="h-4 w-4" />
+                Register as a Farmer
+              </button>
+              {user && (
                 <button
                   type="button"
                   onClick={() => {
@@ -386,101 +405,103 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   <LayoutDashboard className="h-4 w-4 text-emerald-700" />
                   Return to Staff Portal
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
       </header>
 
-      {/* HERO SECTION — SPACIOUS, HIGH-CONTRAST, GREEN & NEUTRAL */}
-      <section className="bg-gradient-to-b from-stone-50 via-white to-emerald-50/40 py-20 sm:py-28">
-        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
-            {/* Left Editorial Copy */}
-            <div className="lg:col-span-6">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                Plateau State, Nigeria
-              </p>
+      {/* FLAT INSTITUTIONAL HERO SECTION */}
+      <section className="flex min-h-[calc(100vh-4.5rem)] items-center border-b border-stone-200 bg-stone-50">
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-5 py-12 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+          {/* Left Editorial Copy */}
+          <div className="lg:col-span-6">
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+              PLATEAU STATE AGRICULTURAL DEVELOPMENT PROGRAMME • JOS
+            </p>
 
-              <h1 className="mt-4 text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl lg:text-[54px] lg:leading-[1.1]">
-                Helping Plateau farmers move to modern agriculture.
-              </h1>
+            <h1 className="mt-3 text-3xl font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
+              Helping Plateau farmers move to modern agriculture.
+            </h1>
 
-              <p className="mt-6 text-lg leading-relaxed text-slate-600 sm:text-[19px]">
-                PADP works directly with farming communities across Plateau State—teaching modern
-                methods in crops, livestock, agroforestry, horticulture, rural economics,
-                engineering, and village extension delivery.
-              </p>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
+              PADP connects farming communities across Plateau State with trained Village Extension
+              Agents, Women in Agriculture (WIA) groups, and practical field demonstrations.
+              Register online or explore timely seasonal crop advisories built for local conditions.
+            </p>
 
-              <div className="mt-9 flex flex-col gap-3.5 sm:flex-row sm:items-center">
-                <a href="#mission" className="btn-primary px-7 py-3.5 text-base">
-                  Explore Our Mission
-                  <ArrowRight className="h-5 w-5" />
-                </a>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={openRegisterModal}
+                className="btn-primary px-6 py-3 text-base"
+              >
+                <UserPlus className="h-5 w-5" />
+                Register as a Farmer
+              </button>
 
-                <a href="#ussd" className="btn-secondary px-7 py-3.5 text-base">
-                  <Smartphone className="h-5 w-5 text-emerald-700" />
-                  Try USSD {USSD_SERVICE_CODE}
-                </a>
-              </div>
-
-              <div className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-3 text-[15px] font-medium text-slate-600">
-                <span className="inline-flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-                  Free public crop advisories
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-                  Village Extension Agents
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-                  Works on basic keypad phones
-                </span>
-              </div>
+              <a href="#advisories" className="btn-secondary px-6 py-3 text-base">
+                Read Crop Advisories
+                <ArrowRight className="h-5 w-5 text-emerald-700" />
+              </a>
             </div>
 
-            {/* Right Farmer Photo with Clean Frame & Floating Live Counter */}
-            <div className="relative lg:col-span-6">
-              <div className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xl">
-                <SmartPhoto
-                  candidates={[
-                    '/image/hero-farmer.jpeg',
-                    '/images/hero-farmer.jpg',
-                    '/images/hero-farmer.jpeg',
-                    '/image/hero-farmer.jpg',
-                  ]}
-                  alt="Plateau State farmer smiling on a lush green farm"
-                  className="h-[360px] w-full object-cover object-center sm:h-[460px]"
-                  fallbackTag="Plateau State Agriculture"
-                  fallbackTitle="Modern Farming Across Every Community"
-                  fallbackSubtitle="Partnering with smallholder farmers, cooperatives, and Women in Agriculture groups."
-                />
-              </div>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-stone-200 pt-5 text-sm font-medium text-slate-600 lg:flex-nowrap lg:whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
+                Free Crop Advisories
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
+                Village Extension Agents
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
+                {USSD_SERVICE_CODE} Offline Access
+              </span>
+            </div>
+          </div>
 
-              <div className="relative z-10 mx-4 -mt-12 rounded-2xl border border-stone-200 bg-white/95 p-5 shadow-lg backdrop-blur-md sm:mx-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                      <Users className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold leading-none text-slate-900">
-                        {stats ? stats.registered_farmers_count : '—'} Farmers
-                      </p>
-                      <p className="mt-1 text-sm text-slate-600">
-                        Registered in live PADP directory
-                      </p>
-                    </div>
-                  </div>
-                  <div className="border-l border-stone-200 pl-5">
-                    <p className="text-2xl font-bold leading-none text-emerald-800">
-                      {stats ? `${stats.zones_count} Zones` : '—'}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {stats ? `${stats.lgas_count} LGAs • ${stats.cells_count} Cells` : 'Plateau State'}
-                    </p>
-                  </div>
+          {/* Right Hero Farmer Photo & Solid Flat Verified-Farmers Stat Card */}
+          <div className="lg:col-span-6">
+            <div className="relative">
+              {!heroImgError ? (
+                <img
+                  src="/image/hero-farmer.jpeg"
+                  alt="Plateau State farmer in the field supported by PADP agricultural extension"
+                  onError={() => setHeroImgError(true)}
+                  className="h-[380px] w-full rounded-2xl border border-stone-200 object-cover object-top sm:h-[420px]"
+                />
+              ) : (
+                <div className="flex h-[380px] w-full flex-col items-center justify-center rounded-2xl border border-stone-200 bg-stone-100 p-6 text-center text-slate-500 sm:h-[420px]">
+                  <Sprout className="h-10 w-10 text-emerald-700" />
+                  <p className="mt-2 text-sm font-medium text-slate-700">
+                    Plateau State Agricultural Extension
+                  </p>
+                </div>
+              )}
+
+              {/* Solid White Verified-Farmers Stat Card */}
+              <div className="absolute bottom-4 left-4 right-4 grid grid-cols-2 divide-x divide-stone-200 rounded-xl border border-stone-200 bg-white px-5 py-3.5 shadow-sm sm:right-auto sm:min-w-[300px]">
+                <div className="pr-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    VERIFIED FARMERS
+                  </p>
+                  <p className="mt-1 text-2xl font-bold leading-none text-emerald-800">
+                    {stats?.verified_farmers ?? stats?.total_farmers ?? 0}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-slate-500">Across Plateau State</p>
+                </div>
+                <div className="pl-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    AGRICULTURAL ZONES
+                  </p>
+                  <p className="mt-1 text-2xl font-bold leading-none text-slate-900">
+                    {stats?.total_zones ?? stats?.zones_count ?? 3}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-slate-500">
+                    Northern, Central &amp; Southern
+                  </p>
                 </div>
               </div>
             </div>
@@ -488,54 +509,25 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
-      {/* DEEP FOREST GREEN IMPACT STRIP */}
-      <section className="bg-emerald-950 text-white">
-        <div className="mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
-            <div className="border-l-2 border-emerald-500 pl-5">
-              <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                {stats ? `${stats.zones_count} / ${stats.lgas_count}` : '—'}
-              </p>
-              <p className="mt-1.5 text-base font-medium text-emerald-200">Zones &amp; LGAs</p>
-            </div>
-            <div className="border-l-2 border-emerald-500 pl-5">
-              <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                {stats ? stats.cells_count : '—'}
-              </p>
-              <p className="mt-1.5 text-base font-medium text-emerald-200">Extension Cells</p>
-            </div>
-            <div className="border-l-2 border-emerald-500 pl-5">
-              <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                {stats ? stats.registered_farmers_count : '—'}
-              </p>
-              <p className="mt-1.5 text-base font-medium text-emerald-200">Registered Farmers</p>
-            </div>
-            <div className="border-l-2 border-emerald-500 pl-5">
-              <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                {stats ? stats.active_programmes_count : '—'}
-              </p>
-              <p className="mt-1.5 text-base font-medium text-emerald-200">Active Programmes</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* UNDERSTATED INSTITUTIONAL & DEVELOPMENT PARTNERS STRIP */}
-      <section className="border-y border-stone-200 bg-stone-50/70 py-8" aria-label="Institutional and Development Partners">
+      <section
+        className="border-b border-stone-200 bg-white py-8"
+        aria-label="Institutional and Development Partners"
+      >
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
           <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
             Institutional &amp; Development Partners
           </p>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-4 flex flex-wrap gap-3">
             {INSTITUTIONAL_PARTNERS.map((partner) => {
               const Icon = partner.icon;
               return (
                 <div
                   key={partner.name}
-                  className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3"
+                  className="flex min-w-[224px] flex-1 items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3"
                 >
                   <Icon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 break-words">
                     <p className="text-sm font-semibold leading-snug text-slate-800 sm:text-[15px]">
                       {partner.name}
                     </p>
@@ -551,7 +543,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* QUICK ACTION BAR */}
-      <section className="border-b border-stone-200 bg-stone-50 py-16 sm:py-20">
+      <section className="border-b border-stone-200 bg-stone-50 py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
@@ -563,32 +555,90 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {QUICK_ACTIONS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 transition hover:border-emerald-700/40"
-                >
-                  <div>
-                    <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                      <Icon className="h-6 w-6" />
-                    </div>
-                    <h3 className="mt-5 text-lg font-semibold text-slate-900 group-hover:text-emerald-800">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-base leading-relaxed text-slate-600">
-                      {item.description}
-                    </p>
-                  </div>
-                  <span className="mt-5 inline-flex items-center gap-1.5 text-base font-medium text-emerald-700">
-                    Open
-                    <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                  </span>
-                </a>
-              );
-            })}
+            <button
+              type="button"
+              onClick={openRegisterModal}
+              className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 text-left transition hover:border-emerald-700/40"
+            >
+              <div>
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <UserPlus className="h-6 w-6" />
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-slate-900 group-hover:text-emerald-800">
+                  Register as a Farmer
+                </h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">
+                  Submit your farm profile online and receive your PADP reference ID.
+                </p>
+              </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-base font-medium text-emerald-700">
+                Start registration
+                <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+              </span>
+            </button>
+
+            <a
+              href="#advisories"
+              className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 transition hover:border-emerald-700/40"
+            >
+              <div>
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <Megaphone className="h-6 w-6" />
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-slate-900 group-hover:text-emerald-800">
+                  Read Crop Advisories
+                </h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">
+                  Timely seasonal advice and crop health alerts for Plateau farmers.
+                </p>
+              </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-base font-medium text-emerald-700">
+                Open advisories
+                <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+              </span>
+            </a>
+
+            <a
+              href="#programmes"
+              className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 transition hover:border-emerald-700/40"
+            >
+              <div>
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <BookOpen className="h-6 w-6" />
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-slate-900 group-hover:text-emerald-800">
+                  Training &amp; WIA Programmes
+                </h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">
+                  Workshops, Women in Agriculture clinics, and demonstration plots.
+                </p>
+              </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-base font-medium text-emerald-700">
+                View programmes
+                <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+              </span>
+            </a>
+
+            <a
+              href="#coverage"
+              className="group flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 transition hover:border-emerald-700/40"
+            >
+              <div>
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <MapPin className="h-6 w-6" />
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-slate-900 group-hover:text-emerald-800">
+                  Find Your Zone &amp; LGA
+                </h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">
+                  See agricultural zones, LGAs covered, and local extension offices.
+                </p>
+              </div>
+              <span className="mt-5 inline-flex items-center gap-1.5 text-base font-medium text-emerald-700">
+                Explore coverage
+                <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+              </span>
+            </a>
           </div>
         </div>
       </section>
@@ -603,7 +653,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       )}
 
       {/* AUTHENTIC PADP MISSION & INTERACTIVE 7-DISCIPLINE SWITCHER */}
-      <section id="mission" className="scroll-mt-24 bg-white py-20 sm:py-28">
+      <section id="mission" className="scroll-mt-24 bg-white py-20 sm:py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
@@ -626,12 +676,12 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               rel="noopener noreferrer"
               className="btn-secondary shrink-0 text-base"
             >
-              Follow PADP on Facebook
+              Official Facebook: @adpjos
               <ExternalLink className="h-4 w-4 text-emerald-700" />
             </a>
           </div>
 
-          {/* Interactive 7-Discipline Pill Switcher */}
+          {/* Interactive 7-Discipline Switcher */}
           <div
             className="mt-10 flex flex-wrap gap-2.5"
             role="tablist"
@@ -658,8 +708,8 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             })}
           </div>
 
-          {/* Active Discipline Split Editorial Card */}
-          <div className="mt-8 grid grid-cols-1 items-center gap-8 rounded-3xl border border-stone-200 bg-stone-50 p-7 sm:p-10 lg:grid-cols-12">
+          {/* Active Discipline Card — Crisp Flat Institutional Layout */}
+          <div className="mt-8 grid grid-cols-1 gap-8 rounded-3xl border border-stone-200 bg-stone-50 p-7 sm:p-10 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
                 Focus Area • {activeDiscipline.name}
@@ -670,38 +720,25 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               <p className="mt-4 text-[17px] leading-relaxed text-slate-600">
                 {activeDiscipline.description}
               </p>
+            </div>
 
-              <ul className="mt-6 space-y-3.5 text-[17px] text-slate-800">
+            <div className="rounded-2xl border border-stone-200 bg-white p-6 lg:col-span-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Key Field Practices
+              </p>
+              <ul className="mt-4 space-y-3.5 text-base text-slate-800">
                 {activeDiscipline.highlights.map((point) => (
                   <li key={point} className="flex items-start gap-3">
-                    <CheckCircle2 className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
                     <span>{point}</span>
                   </li>
                 ))}
               </ul>
             </div>
-
-            <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-                <SmartPhoto
-                  candidates={[
-                    '/images/extension-visit.jpg',
-                    '/images/extension-visit.jpeg',
-                    '/image/extension-visit.jpeg',
-                    '/image/extension-visit.jpg',
-                  ]}
-                  alt="PADP field extension officers working with Plateau farmers"
-                  className="h-[320px] w-full object-cover object-center sm:h-[360px]"
-                  fallbackTag={activeDiscipline.name}
-                  fallbackTitle="Hands-On Village Extension"
-                  fallbackSubtitle="Village Extension Agents bring practical field demonstrations and modern techniques directly to Plateau State communities."
-                />
-              </div>
-            </div>
           </div>
 
           {/* 5-Step Service Delivery Chain */}
-          <div className="mt-12 rounded-3xl border border-stone-200 bg-white p-7 sm:p-9">
+          <div className="mt-10 rounded-3xl border border-stone-200 bg-white p-7 sm:p-9">
             <h3 className="text-2xl font-semibold text-slate-900">
               How PADP reaches every farming village
             </h3>
@@ -741,7 +778,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     Headquarters Directorates ({departments.length})
                   </h3>
                   <p className="text-[15px] text-slate-600">
-                    Specialist divisions reporting to the Programme Manager.
+                    Specialist divisions reporting to the Programme Manager at Dogon Dutse HQ.
                   </p>
                 </div>
               </div>
@@ -792,7 +829,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* INTERACTIVE PLATEAU STATE COVERAGE */}
-      <section id="coverage" className="scroll-mt-24 border-y border-stone-200 bg-stone-50 py-20 sm:py-28">
+      <section
+        id="coverage"
+        className="scroll-mt-24 border-y border-stone-200 bg-stone-50 py-20 sm:py-24"
+      >
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
@@ -895,7 +935,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                           zone.lgas.map((lga) => (
                             <span
                               key={lga}
-                              className="inline-flex rounded-full border border-emerald-200 bg-emerald-50/70 px-4 py-1.5 text-[15px] font-medium text-emerald-900"
+                              className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-4 py-1.5 text-[15px] font-medium text-emerald-900"
                             >
                               {lga}
                             </span>
@@ -938,7 +978,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="flex items-start gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 text-[16px] text-slate-800 lg:col-span-7">
+            <div className="flex items-start gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-base text-slate-800 lg:col-span-7">
               <Info className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
               <p className="leading-relaxed">
                 PADP serves farming communities across all{' '}
@@ -974,7 +1014,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* AGRICULTURAL INFORMATION CENTRE — LIVE ADVISORIES */}
-      <section id="advisories" className="scroll-mt-24 bg-white py-20 sm:py-28">
+      <section id="advisories" className="scroll-mt-24 bg-white py-20 sm:py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
@@ -1036,7 +1076,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               filteredAdvisories.map((adv) => (
                 <article
                   key={adv.id}
-                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-stone-50/70 p-7 transition hover:-translate-y-0.5 hover:border-emerald-700/40 hover:bg-white"
+                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-stone-50 p-7 transition hover:border-emerald-700/40 hover:bg-white"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1086,10 +1126,13 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* ACTIVE & UPCOMING PROGRAMMES */}
-      <section id="programmes" className="scroll-mt-24 border-t border-stone-200 bg-stone-50 py-20 sm:py-28">
+      <section
+        id="programmes"
+        className="scroll-mt-24 border-t border-stone-200 bg-stone-50 py-20 sm:py-24"
+      >
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-7">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
                 Programmes
               </p>
@@ -1102,23 +1145,14 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               </p>
             </div>
 
-            <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-                <SmartPhoto
-                  candidates={[
-                    '/images/plateau-harvest.jpg',
-                    '/images/plateau-harvest.jpeg',
-                    '/image/plateau-harvest.jpeg',
-                    '/image/plateau-harvest.jpg',
-                  ]}
-                  alt="Fresh Plateau State highland harvest"
-                  className="h-[230px] w-full object-cover object-center sm:h-[250px]"
-                  fallbackTag="Plateau Harvest"
-                  fallbackTitle="Irish Potato, Acha, Maize & Vegetables"
-                  fallbackSubtitle="Demonstrating climate-resilient agronomy, post-harvest handling, and WIA value addition."
-                />
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={openRegisterModal}
+              className="btn-primary shrink-0 text-base"
+            >
+              <UserPlus className="h-5 w-5" />
+              Register as a Farmer
+            </button>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -1137,7 +1171,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               programmes.map((prog) => (
                 <div
                   key={prog.id}
-                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-white p-7 transition hover:-translate-y-0.5 hover:border-emerald-700/40"
+                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-white p-7 transition hover:border-emerald-700/40"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1179,29 +1213,30 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             )}
           </div>
 
-          <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 sm:flex-row sm:items-center">
+          <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 sm:flex-row sm:items-center">
             <div className="flex items-start gap-3">
               <Users className="mt-1 h-5 w-5 shrink-0 text-emerald-700" />
               <p className="text-[17px] font-medium text-slate-800">
-                Contact your Cell Village Extension Agent (VEA) or try{' '}
-                <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                  {USSD_SERVICE_CODE}
-                </span>{' '}
-                below to see how farmers participate.
+                Register online above or contact your local Village Extension Agent (VEA) to join
+                upcoming workshops and demonstrations.
               </p>
             </div>
-            <a href="#ussd" className="btn-primary shrink-0 text-base">
-              Try USSD Phone
-            </a>
+            <button
+              type="button"
+              onClick={openRegisterModal}
+              className="btn-secondary shrink-0 text-base"
+            >
+              Register Online
+            </button>
           </div>
         </div>
       </section>
 
-      {/* COMPACT, WELL-PROPORTIONED AUTO-PLAYING USSD SECTION */}
+      {/* COMPACT, FLAT SOLID-COLOR USSD SECTION FOR BASIC NON-INTERNET PHONES */}
       <section id="ussd" className="scroll-mt-20 bg-white px-4 py-12 sm:px-6 lg:py-14">
         <div className="mx-auto max-w-5xl rounded-3xl bg-emerald-950 px-6 py-10 text-white sm:px-10 lg:px-12 lg:py-12">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
-            {/* Left Column: Plain-English Copy + Interactive Feature Jump Pills */}
+            {/* Left Column */}
             <div className="lg:col-span-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
                 Offline Phone Access
@@ -1213,11 +1248,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               </h2>
 
               <p className="mt-4 text-[17px] leading-relaxed text-emerald-100">
-                Watch a sample farmer registration play automatically on the phone, or tap any
-                option on the screen to explore.
+                Built specifically for farmers using basic GSM keypad phones without internet
+                access. Watch a sample registration play automatically, or tap any option to
+                explore.
               </p>
 
-              {/* Feature Jump Pills neatly placed in left column to balance the phone */}
               <div className="mt-7">
                 <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300/90">
                   Jump directly to a feature
@@ -1233,7 +1268,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                       key={feat.key}
                       type="button"
                       onClick={() => handleUssdJump(feat.key)}
-                      className="min-h-[46px] rounded-xl border border-emerald-400/25 bg-emerald-900/70 px-4 py-2.5 text-left text-[15px] font-medium text-emerald-50 transition hover:border-emerald-300 hover:bg-emerald-800/80"
+                      className="min-h-[46px] rounded-xl border border-emerald-400/25 bg-emerald-900 px-4 py-2.5 text-left text-[15px] font-medium text-emerald-50 transition hover:border-emerald-300 hover:bg-emerald-800"
                     >
                       {feat.label}
                     </button>
@@ -1269,9 +1304,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
             <div className="md:col-span-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
-                  <Sprout className="h-5 w-5" />
-                </div>
+                <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 rounded-xl" />
                 <div>
                   <p className="text-lg font-bold text-white">PADP</p>
                   <p className="text-sm text-slate-400">
@@ -1353,6 +1386,233 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           </div>
         </div>
       </footer>
+
+      {/* Public Web Farmer Registration Modal */}
+      <Modal
+        isOpen={registerOpen}
+        onClose={() => setRegisterOpen(false)}
+        title="Register as a Plateau State Farmer"
+        subtitle="Submit your details to join the PADP extension directory. A Zonal Supervisor or VEA will verify your registration."
+        size="lg"
+      >
+        {regReceipt ? (
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+              <div className="flex items-center gap-2.5 text-emerald-800">
+                <CheckCircle2 className="h-6 w-6 shrink-0" />
+                <h3 className="text-lg font-bold">Registration Received</h3>
+              </div>
+
+              <p className="mt-3 text-base leading-relaxed text-slate-700">
+                {regReceipt.message}
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-white px-5 py-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Your PADP Reference ID
+                  </p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-emerald-800">
+                    {regReceipt.farmer_code}
+                  </p>
+                </div>
+                <StatusBadge value={regReceipt.verification_status || 'PENDING'} />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-stone-200 pt-4">
+              <button
+                type="button"
+                onClick={openRegisterModal}
+                className="btn-secondary min-h-[44px] px-4 py-2 text-sm"
+              >
+                Register Another Farmer
+              </button>
+              <button
+                type="button"
+                onClick={() => setRegisterOpen(false)}
+                className="btn-primary min-h-[44px] px-5 py-2 text-sm"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handlePublicRegister} className="space-y-4">
+            {regError && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <span>{regError}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-semibold text-slate-800">Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={regForm.full_name}
+                  onChange={(e) => setRegForm((f) => ({ ...f, full_name: e.target.value }))}
+                  placeholder="e.g. Musa Gyang"
+                  className="input-field mt-1.5"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800">
+                  Phone Number *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={regForm.phone_number}
+                  onChange={(e) => setRegForm((f) => ({ ...f, phone_number: e.target.value }))}
+                  placeholder="0803... or +234..."
+                  className="input-field mt-1.5"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800">
+                  Agricultural Zone *
+                </label>
+                <select
+                  required
+                  value={regForm.zone_id}
+                  onChange={(e) =>
+                    setRegForm((f) => ({ ...f, zone_id: e.target.value, block_id: '' }))
+                  }
+                  className="input-field mt-1.5"
+                >
+                  <option value="">Select your zone</option>
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800">
+                  LGA / Extension Block
+                </label>
+                <select
+                  disabled={!selectedRegZone || !selectedRegZone.blocks?.length}
+                  value={regForm.block_id}
+                  onChange={(e) => setRegForm((f) => ({ ...f, block_id: e.target.value }))}
+                  className="input-field mt-1.5"
+                >
+                  <option value="">Select LGA / Block (Optional)</option>
+                  {(selectedRegZone?.blocks || []).map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} {b.lga ? `(${b.lga} LGA)` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800">
+                  Village / Community *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={regForm.village_name}
+                  onChange={(e) => setRegForm((f) => ({ ...f, village_name: e.target.value }))}
+                  placeholder="e.g. Heipang, Mangu Halle, Yelwa"
+                  className="input-field mt-1.5"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800">Gender</label>
+                <select
+                  value={regForm.gender}
+                  onChange={(e) => setRegForm((f) => ({ ...f, gender: e.target.value }))}
+                  className="input-field mt-1.5"
+                >
+                  <option value="Not Specified">Not Specified</option>
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800">
+                  Primary Crop(s) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={regForm.primary_crop}
+                  onChange={(e) => setRegForm((f) => ({ ...f, primary_crop: e.target.value }))}
+                  placeholder="e.g. Irish Potato, Maize, Acha"
+                  className="input-field mt-1.5"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800">
+                  Farm Size (Hectares, Optional)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={regForm.farm_size_hectares}
+                  onChange={(e) =>
+                    setRegForm((f) => ({ ...f, farm_size_hectares: e.target.value }))
+                  }
+                  placeholder="e.g. 2.0"
+                  className="input-field mt-1.5"
+                />
+              </div>
+            </div>
+
+            {/* NDPA 2023 Explicit Consent Checkbox */}
+            <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
+              <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
+                <input
+                  type="checkbox"
+                  required
+                  checked={regForm.consent_given}
+                  onChange={(e) => setRegForm((f) => ({ ...f, consent_given: e.target.checked }))}
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-stone-300 text-emerald-700 focus:ring-emerald-700"
+                />
+                <span>
+                  <strong className="inline-flex items-center gap-1 text-slate-900">
+                    <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                    NDPA 2023 Data Consent:
+                  </strong>{' '}
+                  I consent to PADP securely storing my registration details solely for agricultural
+                  extension visits, verification by my local Zonal Office, and programme outreach.
+                  My personal details will never be published publicly.
+                </span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-stone-200 pt-4">
+              <button
+                type="button"
+                onClick={() => setRegisterOpen(false)}
+                className="btn-secondary min-h-[44px] px-5 py-2 text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={regSubmitting || !regForm.consent_given}
+                className="btn-primary min-h-[44px] px-6 py-2 text-sm"
+              >
+                {regSubmitting ? 'Submitting...' : 'Submit Registration'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Read Full Advisory Modal */}
       <Modal

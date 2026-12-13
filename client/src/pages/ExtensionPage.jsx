@@ -481,7 +481,7 @@ export default function ExtensionPage() {
                             </span>
                           ) : (
                             <>
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-stone-300">
                                 <Clock className="h-3.5 w-3.5" />
                                 Follow-up Due
                                 {visit.follow_up_date ? `: ${formatDate(visit.follow_up_date)}` : ''}
