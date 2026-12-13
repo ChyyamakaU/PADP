@@ -266,6 +266,11 @@ function formatDate(value) {
   return d.toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+function cleanZoneName(name) {
+  if (!name) return 'State-wide';
+  return String(name).replace(/\s*\(Demo\)\s*/gi, '').trim();
+}
+
 export default function PublicWebsitePage({ onOpenPortal }) {
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -922,108 +927,112 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* AGRICULTURAL INFORMATION CENTRE — LIVE ADVISORIES */}
-      <section id="advisories" className="scroll-mt-24 bg-white py-20 sm:py-24">
-        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                Advisories
-              </p>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
-                Latest farmer advisories &amp; field alerts.
-              </h2>
-              <p className="mt-3 text-[17px] leading-relaxed text-slate-600">
-                Clear, verified agronomic guidance written by PADP technical specialists.
-              </p>
-            </div>
-
-            {advisoryTopics.length > 0 && (
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTopic('ALL')}
-                  className={`min-h-[48px] rounded-xl px-5 py-2.5 text-base font-medium transition ${
-                    selectedTopic === 'ALL'
-                      ? 'bg-emerald-700 text-white'
-                      : 'border border-stone-300 bg-stone-50 text-slate-700 hover:bg-emerald-50'
-                  }`}
-                >
-                  All Topics ({advisories.length})
-                </button>
-                {advisoryTopics.map((topic) => (
-                  <button
-                    key={topic}
-                    type="button"
-                    onClick={() => setSelectedTopic(topic)}
-                    className={`min-h-[48px] rounded-xl px-5 py-2.5 text-base font-medium transition ${
-                      selectedTopic === topic
-                        ? 'bg-emerald-700 text-white'
-                        : 'border border-stone-300 bg-stone-50 text-slate-700 hover:bg-emerald-50'
-                    }`}
-                  >
-                    {topic}
-                  </button>
-                ))}
-              </div>
-            )}
+      <section
+        id="advisories"
+        className="scroll-mt-24 border-t border-stone-200 bg-white py-12 sm:py-16"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
+              ADVISORIES
+            </p>
+            <h2 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              Latest farmer advisories &amp; field alerts.
+            </h2>
+            <p className="mt-2 text-base leading-relaxed text-slate-600">
+              Clear, verified agronomic guidance written by PADP technical specialists.
+            </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {advisoryTopics.length > 0 && (
+            <div className="mt-6 flex shrink-0 flex-wrap items-center gap-2.5 lg:flex-nowrap">
+              <button
+                type="button"
+                onClick={() => setSelectedTopic('ALL')}
+                className={`whitespace-nowrap rounded-xl border px-4 py-2 text-sm transition ${
+                  selectedTopic === 'ALL'
+                    ? 'border-emerald-800 bg-emerald-800 font-semibold text-white'
+                    : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300'
+                }`}
+              >
+                All Topics
+              </button>
+              {advisoryTopics.map((topic) => (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => setSelectedTopic(topic)}
+                  className={`whitespace-nowrap rounded-xl border px-4 py-2 text-sm transition ${
+                    selectedTopic === topic
+                      ? 'border-emerald-800 bg-emerald-800 font-semibold text-white'
+                      : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300'
+                  }`}
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
             {loading && advisories.length === 0 ? (
               Array.from({ length: 2 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-72 animate-pulse rounded-3xl border border-stone-200 bg-stone-50 p-7"
+                  className="h-64 animate-pulse rounded-2xl border border-stone-200 bg-stone-50 p-6"
                 />
               ))
             ) : filteredAdvisories.length === 0 ? (
-              <div className="col-span-full rounded-3xl border border-dashed border-stone-300 bg-stone-50 p-12 text-center text-lg text-slate-500">
+              <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-stone-50 p-10 text-center text-base text-slate-500">
                 No published advisories match this topic right now.
               </div>
             ) : (
               filteredAdvisories.map((adv) => (
                 <article
                   key={adv.id}
-                  className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-stone-50 p-7 transition hover:border-emerald-700/40 hover:bg-white"
+                  className="flex h-full flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex rounded-full bg-emerald-50 px-3.5 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
+                      <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                         {adv.topic}
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
                         <MapPin className="h-4 w-4 text-slate-400" />
-                        {adv.zone_name}
+                        {cleanZoneName(adv.zone_name)}
                       </span>
                     </div>
 
-                    <h3 className="mt-5 text-xl font-semibold leading-snug text-slate-900">
+                    <h3 className="mt-4 text-xl font-bold leading-snug text-slate-900">
                       {adv.title}
                     </h3>
 
                     {adv.crop_focus && (
-                      <p className="mt-2.5 inline-flex items-center gap-2 text-[15px] font-semibold text-emerald-700">
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
                         <Sprout className="h-4 w-4" />
                         Crops: {adv.crop_focus}
                       </p>
                     )}
 
-                    <p className="mt-3 line-clamp-3 text-[17px] leading-relaxed text-slate-600">
+                    <p className="mt-3 line-clamp-3 text-base leading-relaxed text-slate-600">
                       {adv.body}
                     </p>
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-stone-200 pt-5">
-                    <div className="text-sm text-slate-500">
-                      <p className="font-semibold text-slate-800">{adv.author_title}</p>
-                      <p>{formatDate(adv.published_at)}</p>
-                    </div>
+                  <div className="mt-6 flex items-center justify-between gap-4 border-t border-stone-200 pt-4">
+                    <p className="min-w-0 truncate text-sm text-slate-500">
+                      <span className="font-semibold text-slate-800">{adv.author_title}</span>
+                      <span className="mx-1.5" aria-hidden="true">
+                        •
+                      </span>
+                      <span>{formatDate(adv.published_at)}</span>
+                    </p>
                     <button
                       type="button"
                       onClick={() => setReadingAdvisory(adv)}
-                      className="btn-secondary min-h-[44px] shrink-0 px-4 py-2 text-base"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-700 hover:bg-emerald-50"
                     >
-                      Read Full
+                      Read Full →
                     </button>
                   </div>
                 </article>
@@ -1529,7 +1538,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         title={readingAdvisory?.title || 'Farmer Advisory'}
         subtitle={
           readingAdvisory
-            ? `${readingAdvisory.topic} • ${readingAdvisory.zone_name} • Published ${formatDate(
+            ? `${readingAdvisory.topic} • ${cleanZoneName(readingAdvisory.zone_name)} • Published ${formatDate(
                 readingAdvisory.published_at,
               )}`
             : ''
