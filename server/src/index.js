@@ -12,6 +12,7 @@ import programmesRoutes from './routes/programmes.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
 import ussdRoutes from './routes/ussd.routes.js';
 import publicRoutes from './routes/public.routes.js';
+import aiRoutes from './routes/ai.routes.js';
 
 const app = express();
 
@@ -36,8 +37,8 @@ app.use(
   }),
 );
 
-app.use(express.json({ limit: '100kb' }));
-app.use(express.urlencoded({ extended: false, limit: '50kb' }));
+app.use(express.json({ limit: '8mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
 const apiRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -85,6 +86,7 @@ app.use('/api/programmes', programmesRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ussd', ussdRoutes);
 app.use('/api/public', publicRoutes);
+app.use('/api/ai', aiRoutes);
 
 // 404 handler
 app.use((_req, res) => {

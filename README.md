@@ -44,6 +44,12 @@ Access is enforced server-side via JWT authentication, role guards, and paramete
 - **Org & Audit Administration (`AdminPage.jsx`):** Available to `PM` and `ZONAL_SUPERVISOR`; manages HQ Departments and the nested `Zone → Block → Cell → Village` tree, Staff Accounts directory (with `PM` provisioning and status toggles), and the read-only Security Audit Trail.
 - **Permissions Inspector (`Layout.jsx`):** Built-in `My Permissions` modal displaying the current staff member's tier, assigned geographic boundary, permitted actions, and server-enforced restrictions.
 
+### PADP AI (Issue #1, in progress)
+
+- **Backend AI Assist (`POST /api/ai/assist`)**: Gemini-powered multimodal extension assistant (text + optional crop photo) for `farmer` and `vea` modes, with English/Hausa support, Plateau agronomy guardrails, non-commercial restrictions, image validation, and per-IP rate limiting.
+- **VEA Escalation (`POST /api/ai/escalate`)**: Logs farmer AI cases for Block VEA review (staff-scoped case listing/update endpoints: `GET/PATCH /api/ai/escalations`). No personal contact details are exposed publicly.
+
+
 ---
 
 ## Tech Stack
@@ -167,6 +173,9 @@ Create `server/.env` and `client/.env` locally (both are ignored by `.gitignore`
 | `CORS_ORIGIN` | No | `http://localhost:5173` | Comma-separated list of allowed frontend origins. |
 | `USSD_WEBHOOK_SECRET` | No | — | Optional shared secret verified against the `x-ussd-secret` header on `POST /api/ussd/callback`. |
 | `ALLOW_PUBLIC_USSD_CALLBACK` | No | `true` | Set to `false` to strictly require `USSD_WEBHOOK_SECRET` on the USSD webhook callback. |
+| `GEMINI_API_KEY` | No (required for PADP AI) | — | Google Gemini API key used only by the backend AI service (`server/`). Never expose in `client/`. |
+| `GEMINI_MODEL` | No | `gemini-flash-latest` | Gemini model used by `POST /api/ai/assist`. |
+| `AI_RATE_LIMIT_MAX` | No | `20` | Max AI assist requests per IP per 15-minute window. |
 
 ```dotenv
 # server/.env (example placeholders)
@@ -179,6 +188,9 @@ JWT_EXPIRES_IN=8h
 CORS_ORIGIN=http://localhost:5173
 USSD_WEBHOOK_SECRET=<optional_ussd_gateway_shared_secret>
 ALLOW_PUBLIC_USSD_CALLBACK=true
+GEMINI_API_KEY=<your_gemini_api_key>
+GEMINI_MODEL=gemini-flash-latest
+AI_RATE_LIMIT_MAX=20
 ```
 
 #### `client/.env`
