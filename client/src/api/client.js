@@ -119,6 +119,9 @@ async function request(method, path, { body, params } = {}) {
     const err = new Error(formatErrorMessage(data, response.status));
     err.status = response.status;
     err.data = data;
+    if (data && typeof data === 'object' && data.errors && typeof data.errors === 'object') {
+      err.errors = data.errors;
+    }
     throw err;
   }
 
@@ -146,7 +149,13 @@ async function downloadCsv(path, filename = 'padp-export.csv', params) {
 
   if (!response.ok) {
     const errData = await response.json().catch(() => null);
-    throw new Error(formatErrorMessage(errData, response.status));
+    const err = new Error(formatErrorMessage(errData, response.status));
+    err.status = response.status;
+    err.data = errData;
+    if (errData && typeof errData === 'object' && errData.errors && typeof errData.errors === 'object') {
+      err.errors = errData.errors;
+    }
+    throw err;
   }
 
   const blob = await response.blob();

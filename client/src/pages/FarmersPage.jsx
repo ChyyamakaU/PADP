@@ -16,7 +16,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import {
-  NAME_PATTERN,
+  OFFICER_FIELD_LABELS,
+  OFFICER_FIELD_ORDER,
+  extractServerFieldErrors,
+  focusFirstInvalidField,
+  formatValidationBannerMessage,
+  getRegistrationInputClass,
+  hasImmediateInvalidInput,
   normalizePhoneForValidation,
   validateOfficerRegistrationField,
   validateOfficerRegistrationForm,
@@ -36,6 +42,20 @@ const INITIAL_REGISTER_FORM = {
   cell_id: '',
   village_id: '',
   village_name_text: '',
+};
+
+const OFFICER_REG_FIELD_IDS = {
+  full_name: 'officer-reg-full-name',
+  phone: 'officer-reg-phone',
+  gender: 'officer-reg-gender',
+  farm_size_hectares: 'officer-reg-farm-size',
+  primary_crops: 'officer-reg-crops',
+  farmer_group: 'officer-reg-group',
+  zone_id: 'officer-reg-zone',
+  block_id: 'officer-reg-block',
+  cell_id: 'officer-reg-cell',
+  village_id: 'officer-reg-village',
+  village_name_text: 'officer-reg-village-text',
 };
 
 export default function FarmersPage() {
@@ -60,6 +80,7 @@ export default function FarmersPage() {
   const [registerForm, setRegisterForm] = useState(INITIAL_REGISTER_FORM);
   const [registerError, setRegisterError] = useState('');
   const [registerFieldErrors, setRegisterFieldErrors] = useState({});
+  const [registerTouched, setRegisterTouched] = useState({});
   const [registerSubmitting, setRegisterSubmitting] = useState(false);
 
   // Verify Modal state
@@ -123,6 +144,7 @@ export default function FarmersPage() {
   const openRegisterModal = () => {
     setRegisterError('');
     setRegisterFieldErrors({});
+    setRegisterTouched({});
     setRegisterForm({
       ...INITIAL_REGISTER_FORM,
       zone_id: !isPm && user?.zone_id ? String(user.zone_id) : geo.zones[0] ? String(geo.zones[0].id) : '',
@@ -153,32 +175,48 @@ export default function FarmersPage() {
     villages: geo.villages.filter((v) => String(v.cell_id) === String(formSnapshot.cell_id)),
   });
 
-  const validateRegisterField = (fieldName, formSnapshot) => {
+  const validateRegisterField = (fieldName, formSnapshot, clearedFields = []) => {
     const message = validateOfficerRegistrationField(
       fieldName,
       formSnapshot,
       getOfficerValidationContext(formSnapshot),
     );
-    setRegisterFieldErrors((prev) => {
-      if (!message) {
-        if (!prev[fieldName]) return prev;
-        const next = { ...prev };
-        delete next[fieldName];
-        return next;
-      }
-      return { ...prev, [fieldName]: message };
-    });
+    setRegisterTouched((prev) => (prev[fieldName] ? prev : { ...prev, [fieldName]: true }));
+
+    const nextErrors = { ...registerFieldErrors };
+    for (const cleared of clearedFields) {
+      delete nextErrors[cleared];
+    }
+    if (!message) {
+      delete nextErrors[fieldName];
+    } else {
+      nextErrors[fieldName] = message;
+    }
+    setRegisterFieldErrors(nextErrors);
+
+    if (registerError) {
+      const remainingKeys = Object.keys(nextErrors);
+      setRegisterError(
+        remainingKeys.length === 0
+          ? ''
+          : formatValidationBannerMessage(nextErrors, OFFICER_FIELD_LABELS, OFFICER_FIELD_ORDER),
+      );
+    }
     return message;
   };
 
   const handleRegisterFieldChange = (fieldName, value) => {
     let nextForm;
+    let clearedFields = [];
     if (fieldName === 'zone_id') {
       nextForm = { ...registerForm, zone_id: value, block_id: '', cell_id: '', village_id: '' };
+      clearedFields = ['block_id', 'cell_id', 'village_id'];
     } else if (fieldName === 'block_id') {
       nextForm = { ...registerForm, block_id: value, cell_id: '', village_id: '' };
+      clearedFields = ['cell_id', 'village_id'];
     } else if (fieldName === 'cell_id') {
       nextForm = { ...registerForm, cell_id: value, village_id: '' };
+      clearedFields = ['village_id'];
     } else if (fieldName === 'village_id') {
       const selected = regVillages.find((v) => String(v.id) === value);
       nextForm = {
@@ -192,48 +230,43 @@ export default function FarmersPage() {
 
     setRegisterForm(nextForm);
 
-    if (fieldName === 'zone_id' || fieldName === 'block_id' || fieldName === 'cell_id') {
-      setRegisterFieldErrors((prev) => {
-        const next = { ...prev };
-        if (fieldName === 'zone_id') {
-          delete next.block_id;
-          delete next.cell_id;
-          delete next.village_id;
-        } else if (fieldName === 'block_id') {
-          delete next.cell_id;
-          delete next.village_id;
-        } else if (fieldName === 'cell_id') {
-          delete next.village_id;
-        }
-        return next;
-      });
-    }
+    const shouldValidateNow =
+      Boolean(registerTouched[fieldName]) ||
+      Boolean(registerFieldErrors[fieldName]) ||
+      hasImmediateInvalidInput(fieldName, value);
 
-    if (fieldName === 'full_name') {
-      if ((value && !NAME_PATTERN.test(value)) || registerFieldErrors.full_name) {
-        validateRegisterField('full_name', nextForm);
+    if (shouldValidateNow) {
+      validateRegisterField(fieldName, nextForm, clearedFields);
+    } else if (clearedFields.some((k) => registerFieldErrors[k])) {
+      const nextErrors = { ...registerFieldErrors };
+      for (const cleared of clearedFields) {
+        delete nextErrors[cleared];
       }
-      return;
+      setRegisterFieldErrors(nextErrors);
     }
 
-    if (registerFieldErrors[fieldName]) {
-      validateRegisterField(fieldName, nextForm);
-    }
-    if (fieldName === 'village_id' && registerFieldErrors.village_name_text) {
+    if (fieldName === 'village_id' && (registerTouched.village_name_text || registerFieldErrors.village_name_text)) {
       validateRegisterField('village_name_text', nextForm);
     }
   };
 
+  const getRegisterFieldError = (fieldName) =>
+    registerTouched[fieldName] && registerFieldErrors[fieldName]
+      ? registerFieldErrors[fieldName]
+      : '';
+
   const getRegisterInputClass = (fieldName) =>
-    `input-field mt-1${
-      registerFieldErrors[fieldName]
-        ? ' border-rose-600 focus:border-rose-600 focus:ring-rose-600/20'
-        : ''
-    }`;
+    getRegistrationInputClass(Boolean(getRegisterFieldError(fieldName)), 'mt-1');
 
   const handleRegisterSubmit = async (event) => {
     event.preventDefault();
     setRegisterError('');
+
+    const allTouched = OFFICER_FIELD_ORDER.reduce((acc, key) => {
+      acc[key] = true;
+      return acc;
+    }, {});
+    setRegisterTouched(allTouched);
 
     const validationErrors = validateOfficerRegistrationForm(
       registerForm,
@@ -242,7 +275,14 @@ export default function FarmersPage() {
 
     if (Object.keys(validationErrors).length > 0) {
       setRegisterFieldErrors(validationErrors);
-      setRegisterError('Please correct the highlighted registration fields.');
+      setRegisterError(
+        formatValidationBannerMessage(
+          validationErrors,
+          OFFICER_FIELD_LABELS,
+          OFFICER_FIELD_ORDER,
+        ),
+      );
+      focusFirstInvalidField(validationErrors, OFFICER_REG_FIELD_IDS, OFFICER_FIELD_ORDER);
       return;
     }
 
@@ -271,10 +311,28 @@ export default function FarmersPage() {
       setRegisterOpen(false);
       await loadFarmers();
     } catch (err) {
-      if (err?.data?.errors && typeof err.data.errors === 'object') {
-        setRegisterFieldErrors(err.data.errors);
+      const serverErrors = extractServerFieldErrors(err);
+      if (Object.keys(serverErrors).length > 0) {
+        setRegisterFieldErrors(serverErrors);
+        setRegisterTouched((prev) => {
+          const next = { ...prev };
+          for (const key of Object.keys(serverErrors)) {
+            next[key] = true;
+          }
+          return next;
+        });
+        setRegisterError(
+          formatValidationBannerMessage(
+            serverErrors,
+            OFFICER_FIELD_LABELS,
+            OFFICER_FIELD_ORDER,
+            err.message || 'Please correct the highlighted registration fields.',
+          ),
+        );
+        focusFirstInvalidField(serverErrors, OFFICER_REG_FIELD_IDS, OFFICER_FIELD_ORDER);
+      } else {
+        setRegisterError(err.message || 'Could not register farmer');
       }
-      setRegisterError(err.message || 'Could not register farmer');
     } finally {
       setRegisterSubmitting(false);
     }
@@ -576,10 +634,10 @@ export default function FarmersPage() {
         <form noValidate onSubmit={handleRegisterSubmit} className="space-y-4">
           {registerError && (
             <div
-              className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+              className="flex items-start gap-2.5 rounded-xl border-2 border-red-600 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
               role="alert"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
               <span>{registerError}</span>
             </div>
           )}
@@ -596,14 +654,14 @@ export default function FarmersPage() {
                 value={registerForm.full_name}
                 onChange={(e) => handleRegisterFieldChange('full_name', e.target.value)}
                 onBlur={() => validateRegisterField('full_name', registerForm)}
-                aria-invalid={Boolean(registerFieldErrors.full_name)}
-                aria-describedby={registerFieldErrors.full_name ? 'officer-reg-full-name-error' : undefined}
+                aria-invalid={Boolean(getRegisterFieldError('full_name'))}
+                aria-describedby={getRegisterFieldError('full_name') ? 'officer-reg-full-name-error' : undefined}
                 placeholder="e.g. Ngo Talatu Dung"
                 className={getRegisterInputClass('full_name')}
               />
-              {registerFieldErrors.full_name && (
-                <p id="officer-reg-full-name-error" className="mt-1 text-xs text-rose-700" role="alert">
-                  {registerFieldErrors.full_name}
+              {getRegisterFieldError('full_name') && (
+                <p id="officer-reg-full-name-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  {getRegisterFieldError('full_name')}
                 </p>
               )}
             </div>
@@ -619,14 +677,14 @@ export default function FarmersPage() {
                 value={registerForm.phone}
                 onChange={(e) => handleRegisterFieldChange('phone', e.target.value)}
                 onBlur={() => validateRegisterField('phone', registerForm)}
-                aria-invalid={Boolean(registerFieldErrors.phone)}
-                aria-describedby={registerFieldErrors.phone ? 'officer-reg-phone-error' : undefined}
+                aria-invalid={Boolean(getRegisterFieldError('phone'))}
+                aria-describedby={getRegisterFieldError('phone') ? 'officer-reg-phone-error' : undefined}
                 placeholder="08031234567 or +2348031234567"
                 className={getRegisterInputClass('phone')}
               />
-              {registerFieldErrors.phone && (
-                <p id="officer-reg-phone-error" className="mt-1 text-xs text-rose-700" role="alert">
-                  {registerFieldErrors.phone}
+              {getRegisterFieldError('phone') && (
+                <p id="officer-reg-phone-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  {getRegisterFieldError('phone')}
                 </p>
               )}
             </div>
@@ -640,17 +698,17 @@ export default function FarmersPage() {
                 value={registerForm.gender}
                 onChange={(e) => handleRegisterFieldChange('gender', e.target.value)}
                 onBlur={() => validateRegisterField('gender', registerForm)}
-                aria-invalid={Boolean(registerFieldErrors.gender)}
-                aria-describedby={registerFieldErrors.gender ? 'officer-reg-gender-error' : undefined}
+                aria-invalid={Boolean(getRegisterFieldError('gender'))}
+                aria-describedby={getRegisterFieldError('gender') ? 'officer-reg-gender-error' : undefined}
                 className={getRegisterInputClass('gender')}
               >
                 <option value="Not Specified">Not Specified</option>
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
               </select>
-              {registerFieldErrors.gender && (
-                <p id="officer-reg-gender-error" className="mt-1 text-xs text-rose-700" role="alert">
-                  {registerFieldErrors.gender}
+              {getRegisterFieldError('gender') && (
+                <p id="officer-reg-gender-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  {getRegisterFieldError('gender')}
                 </p>
               )}
             </div>
@@ -668,16 +726,16 @@ export default function FarmersPage() {
                 value={registerForm.farm_size_hectares}
                 onChange={(e) => handleRegisterFieldChange('farm_size_hectares', e.target.value)}
                 onBlur={() => validateRegisterField('farm_size_hectares', registerForm)}
-                aria-invalid={Boolean(registerFieldErrors.farm_size_hectares)}
+                aria-invalid={Boolean(getRegisterFieldError('farm_size_hectares'))}
                 aria-describedby={
-                  registerFieldErrors.farm_size_hectares ? 'officer-reg-farm-size-error' : undefined
+                  getRegisterFieldError('farm_size_hectares') ? 'officer-reg-farm-size-error' : undefined
                 }
                 placeholder="e.g. 2.5"
                 className={getRegisterInputClass('farm_size_hectares')}
               />
-              {registerFieldErrors.farm_size_hectares && (
-                <p id="officer-reg-farm-size-error" className="mt-1 text-xs text-rose-700" role="alert">
-                  {registerFieldErrors.farm_size_hectares}
+              {getRegisterFieldError('farm_size_hectares') && (
+                <p id="officer-reg-farm-size-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  {getRegisterFieldError('farm_size_hectares')}
                 </p>
               )}
             </div>
@@ -693,14 +751,14 @@ export default function FarmersPage() {
                 value={registerForm.primary_crops}
                 onChange={(e) => handleRegisterFieldChange('primary_crops', e.target.value)}
                 onBlur={() => validateRegisterField('primary_crops', registerForm)}
-                aria-invalid={Boolean(registerFieldErrors.primary_crops)}
-                aria-describedby={registerFieldErrors.primary_crops ? 'officer-reg-crops-error' : undefined}
+                aria-invalid={Boolean(getRegisterFieldError('primary_crops'))}
+                aria-describedby={getRegisterFieldError('primary_crops') ? 'officer-reg-crops-error' : undefined}
                 placeholder="e.g. Irish Potato, Maize, Acha, Vegetables"
                 className={getRegisterInputClass('primary_crops')}
               />
-              {registerFieldErrors.primary_crops && (
-                <p id="officer-reg-crops-error" className="mt-1 text-xs text-rose-700" role="alert">
-                  {registerFieldErrors.primary_crops}
+              {getRegisterFieldError('primary_crops') && (
+                <p id="officer-reg-crops-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  {getRegisterFieldError('primary_crops')}
                 </p>
               )}
             </div>
@@ -715,14 +773,14 @@ export default function FarmersPage() {
                 value={registerForm.farmer_group}
                 onChange={(e) => handleRegisterFieldChange('farmer_group', e.target.value)}
                 onBlur={() => validateRegisterField('farmer_group', registerForm)}
-                aria-invalid={Boolean(registerFieldErrors.farmer_group)}
-                aria-describedby={registerFieldErrors.farmer_group ? 'officer-reg-group-error' : undefined}
+                aria-invalid={Boolean(getRegisterFieldError('farmer_group'))}
+                aria-describedby={getRegisterFieldError('farmer_group') ? 'officer-reg-group-error' : undefined}
                 placeholder="e.g. Heipang Women Potato Growers"
                 className={getRegisterInputClass('farmer_group')}
               />
-              {registerFieldErrors.farmer_group && (
-                <p id="officer-reg-group-error" className="mt-1 text-xs text-rose-700" role="alert">
-                  {registerFieldErrors.farmer_group}
+              {getRegisterFieldError('farmer_group') && (
+                <p id="officer-reg-group-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  {getRegisterFieldError('farmer_group')}
                 </p>
               )}
             </div>
@@ -770,8 +828,8 @@ export default function FarmersPage() {
                   value={registerForm.zone_id}
                   onChange={(e) => handleRegisterFieldChange('zone_id', e.target.value)}
                   onBlur={() => validateRegisterField('zone_id', registerForm)}
-                  aria-invalid={Boolean(registerFieldErrors.zone_id)}
-                  aria-describedby={registerFieldErrors.zone_id ? 'officer-reg-zone-error' : undefined}
+                  aria-invalid={Boolean(getRegisterFieldError('zone_id'))}
+                  aria-describedby={getRegisterFieldError('zone_id') ? 'officer-reg-zone-error' : undefined}
                   className={getRegisterInputClass('zone_id')}
                 >
                   <option value="">Select zone</option>
@@ -781,9 +839,9 @@ export default function FarmersPage() {
                     </option>
                   ))}
                 </select>
-                {registerFieldErrors.zone_id && (
-                  <p id="officer-reg-zone-error" className="mt-1 text-xs text-rose-700" role="alert">
-                    {registerFieldErrors.zone_id}
+                {getRegisterFieldError('zone_id') && (
+                  <p id="officer-reg-zone-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                    {getRegisterFieldError('zone_id')}
                   </p>
                 )}
               </div>
@@ -798,8 +856,8 @@ export default function FarmersPage() {
                   value={registerForm.block_id}
                   onChange={(e) => handleRegisterFieldChange('block_id', e.target.value)}
                   onBlur={() => validateRegisterField('block_id', registerForm)}
-                  aria-invalid={Boolean(registerFieldErrors.block_id)}
-                  aria-describedby={registerFieldErrors.block_id ? 'officer-reg-block-error' : undefined}
+                  aria-invalid={Boolean(getRegisterFieldError('block_id'))}
+                  aria-describedby={getRegisterFieldError('block_id') ? 'officer-reg-block-error' : undefined}
                   className={getRegisterInputClass('block_id')}
                 >
                   <option value="">Select block</option>
@@ -809,9 +867,9 @@ export default function FarmersPage() {
                     </option>
                   ))}
                 </select>
-                {registerFieldErrors.block_id && (
-                  <p id="officer-reg-block-error" className="mt-1 text-xs text-rose-700" role="alert">
-                    {registerFieldErrors.block_id}
+                {getRegisterFieldError('block_id') && (
+                  <p id="officer-reg-block-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                    {getRegisterFieldError('block_id')}
                   </p>
                 )}
               </div>
@@ -826,8 +884,8 @@ export default function FarmersPage() {
                   value={registerForm.cell_id}
                   onChange={(e) => handleRegisterFieldChange('cell_id', e.target.value)}
                   onBlur={() => validateRegisterField('cell_id', registerForm)}
-                  aria-invalid={Boolean(registerFieldErrors.cell_id)}
-                  aria-describedby={registerFieldErrors.cell_id ? 'officer-reg-cell-error' : undefined}
+                  aria-invalid={Boolean(getRegisterFieldError('cell_id'))}
+                  aria-describedby={getRegisterFieldError('cell_id') ? 'officer-reg-cell-error' : undefined}
                   className={getRegisterInputClass('cell_id')}
                 >
                   <option value="">Select cell</option>
@@ -837,9 +895,9 @@ export default function FarmersPage() {
                     </option>
                   ))}
                 </select>
-                {registerFieldErrors.cell_id && (
-                  <p id="officer-reg-cell-error" className="mt-1 text-xs text-rose-700" role="alert">
-                    {registerFieldErrors.cell_id}
+                {getRegisterFieldError('cell_id') && (
+                  <p id="officer-reg-cell-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                    {getRegisterFieldError('cell_id')}
                   </p>
                 )}
               </div>
@@ -854,9 +912,9 @@ export default function FarmersPage() {
                   value={registerForm.village_id}
                   onChange={(e) => handleRegisterFieldChange('village_id', e.target.value)}
                   onBlur={() => validateRegisterField('village_id', registerForm)}
-                  aria-invalid={Boolean(registerFieldErrors.village_id)}
+                  aria-invalid={Boolean(getRegisterFieldError('village_id'))}
                   aria-describedby={
-                    registerFieldErrors.village_id ? 'officer-reg-village-error' : undefined
+                    getRegisterFieldError('village_id') ? 'officer-reg-village-error' : undefined
                   }
                   className={getRegisterInputClass('village_id')}
                 >
@@ -867,9 +925,9 @@ export default function FarmersPage() {
                     </option>
                   ))}
                 </select>
-                {registerFieldErrors.village_id && (
-                  <p id="officer-reg-village-error" className="mt-1 text-xs text-rose-700" role="alert">
-                    {registerFieldErrors.village_id}
+                {getRegisterFieldError('village_id') && (
+                  <p id="officer-reg-village-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                    {getRegisterFieldError('village_id')}
                   </p>
                 )}
               </div>
@@ -884,22 +942,22 @@ export default function FarmersPage() {
                   value={registerForm.village_name_text}
                   onChange={(e) => handleRegisterFieldChange('village_name_text', e.target.value)}
                   onBlur={() => validateRegisterField('village_name_text', registerForm)}
-                  aria-invalid={Boolean(registerFieldErrors.village_name_text)}
+                  aria-invalid={Boolean(getRegisterFieldError('village_name_text'))}
                   aria-describedby={
-                    registerFieldErrors.village_name_text
+                    getRegisterFieldError('village_name_text')
                       ? 'officer-reg-village-text-error'
                       : undefined
                   }
                   placeholder="Enter community name if not listed above"
                   className={getRegisterInputClass('village_name_text')}
                 />
-                {registerFieldErrors.village_name_text && (
+                {getRegisterFieldError('village_name_text') && (
                   <p
                     id="officer-reg-village-text-error"
-                    className="mt-1 text-xs text-rose-700"
+                    className="mt-1.5 text-xs font-medium text-red-600"
                     role="alert"
                   >
-                    {registerFieldErrors.village_name_text}
+                    {getRegisterFieldError('village_name_text')}
                   </p>
                 )}
               </div>
