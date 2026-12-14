@@ -1,3 +1,9 @@
+import {
+  findOtherLgaForVillage,
+  getVillagesForLga,
+  validateVillageForLga,
+} from '../data/plateauVillages.js';
+
 export const NAME_PATTERN = /^[A-Za-z\s'-]+$/;
 export const NIGERIAN_PHONE_PATTERN = /^(?:\+234|0)[789][01]\d{8}$/;
 export const PHONE_ALLOWED_CHARS_PATTERN = /^\+?[0-9\s-]*$/;
@@ -79,7 +85,7 @@ export function normalizePhoneForValidation(value) {
   return String(value ?? '').trim().replace(/[\s-]/g, '');
 }
 
-export function hasImmediateInvalidInput(field, value) {
+export function hasImmediateInvalidInput(field, value, context = {}) {
   const raw = String(value ?? '');
   const trimmed = raw.trim();
 
@@ -102,8 +108,34 @@ export function hasImmediateInvalidInput(field, value) {
       return false;
     }
     case 'village_name':
-    case 'village_name_text':
-      return !VILLAGE_ALLOWED_CHARS_PATTERN.test(raw) || /^\d{2,}$/.test(trimmed);
+    case 'village_name_text': {
+      if (!VILLAGE_ALLOWED_CHARS_PATTERN.test(raw) || /^\d{2,}$/.test(trimmed)) {
+        return true;
+      }
+      const selectedLgaName = context.selectedLgaName || '';
+      if (selectedLgaName) {
+        const allowedVillages = getVillagesForLga(
+          selectedLgaName,
+          context.extraAllowedVillages || [],
+        );
+        const lowered = trimmed.toLowerCase();
+        const hasPossibleMatch = allowedVillages.some((v) =>
+          v.toLowerCase().includes(lowered),
+        );
+        if (!hasPossibleMatch) {
+          return true;
+        }
+        if (findOtherLgaForVillage(trimmed, selectedLgaName)) {
+          const exactInSelected = allowedVillages.some(
+            (v) => v.toLowerCase() === lowered,
+          );
+          if (!exactInSelected) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
     case 'primary_crop':
     case 'primary_crops':
       return !CROPS_ALLOWED_CHARS_PATTERN.test(raw) || /^\d{2,}$/.test(trimmed);
@@ -171,6 +203,20 @@ export function validateZoneSelection(value, zones = []) {
   return '';
 }
 
+export function validateRequiredBlockSelection(value, blocks = []) {
+  if (value === '' || value === null || value === undefined) {
+    return 'Please select your LGA / extension block';
+  }
+  const num = Number(value);
+  if (!Number.isInteger(num) || num <= 0) {
+    return 'Select a valid LGA / extension block';
+  }
+  if (blocks.length > 0 && !blocks.some((b) => Number(b.id) === num)) {
+    return 'Select a valid LGA / extension block';
+  }
+  return '';
+}
+
 export function validateOptionalIdSelection(value, items = [], label = 'option') {
   if (value === '' || value === null || value === undefined) {
     return '';
@@ -185,7 +231,10 @@ export function validateOptionalIdSelection(value, items = [], label = 'option')
   return '';
 }
 
-export function validateVillageName(value, { required = true } = {}) {
+export function validateVillageName(
+  value,
+  { required = true, selectedLgaName = '', extraAllowedVillages = [] } = {},
+) {
   const trimmed = String(value ?? '').trim();
   if (!trimmed) {
     return required ? 'Village or community name is required' : '';
@@ -198,6 +247,12 @@ export function validateVillageName(value, { required = true } = {}) {
   }
   if (trimmed.length > 100) {
     return 'Village or community name cannot exceed 100 characters';
+  }
+  if (selectedLgaName) {
+    const lgaCheck = validateVillageForLga(trimmed, selectedLgaName, extraAllowedVillages);
+    if (!lgaCheck.valid) {
+      return lgaCheck.error;
+    }
   }
   return '';
 }
@@ -260,7 +315,11 @@ export function validateConsent(value) {
   return '';
 }
 
-export function validatePublicRegistrationField(field, form, { zones = [], blocks = [] } = {}) {
+export function validatePublicRegistrationField(
+  field,
+  form,
+  { zones = [], blocks = [], selectedLgaName = '', extraAllowedVillages = [] } = {},
+) {
   switch (field) {
     case 'full_name':
       return validateFullName(form.full_name);
@@ -271,9 +330,21 @@ export function validatePublicRegistrationField(field, form, { zones = [], block
     case 'zone_id':
       return validateZoneSelection(form.zone_id, zones);
     case 'block_id':
-      return validateOptionalIdSelection(form.block_id, blocks, 'LGA / extension block');
-    case 'village_name':
-      return validateVillageName(form.village_name, { required: true });
+      return validateRequiredBlockSelection(form.block_id, blocks);
+    case 'village_name': {
+      if (!form.block_id) {
+        return 'Please select an LGA / Block first';
+      }
+      const matchedBlock = blocks.find((b) => String(b.id) === String(form.block_id));
+      const lgaName = selectedLgaName || matchedBlock?.lga || matchedBlock?.name || '';
+      const dbVillages =
+        extraAllowedVillages.length > 0 ? extraAllowedVillages : matchedBlock?.villages || [];
+      return validateVillageName(form.village_name, {
+        required: true,
+        selectedLgaName: lgaName,
+        extraAllowedVillages: dbVillages,
+      });
+    }
     case 'primary_crop':
       return validatePrimaryCrops(form.primary_crop);
     case 'farm_size_hectares':
@@ -299,7 +370,14 @@ export function validatePublicRegistrationForm(form, context = {}) {
 export function validateOfficerRegistrationField(
   field,
   form,
-  { zones = [], blocks = [], cells = [], villages = [] } = {},
+  {
+    zones = [],
+    blocks = [],
+    cells = [],
+    villages = [],
+    selectedLgaName = '',
+    extraAllowedVillages = [],
+  } = {},
 ) {
   switch (field) {
     case 'full_name':
@@ -322,8 +400,22 @@ export function validateOfficerRegistrationField(
       return validateOptionalIdSelection(form.cell_id, cells, 'extension cell');
     case 'village_id':
       return validateOptionalIdSelection(form.village_id, villages, 'village');
-    case 'village_name_text':
-      return validateVillageName(form.village_name_text, { required: false });
+    case 'village_name_text': {
+      const trimmed = String(form.village_name_text ?? '').trim();
+      if (!trimmed) {
+        return '';
+      }
+      if (!form.block_id) {
+        return 'Please select an LGA / Block first';
+      }
+      const matchedBlock = blocks.find((b) => String(b.id) === String(form.block_id));
+      const lgaName = selectedLgaName || matchedBlock?.lga || matchedBlock?.name || '';
+      return validateVillageName(form.village_name_text, {
+        required: false,
+        selectedLgaName: lgaName,
+        extraAllowedVillages,
+      });
+    }
     default:
       return '';
   }

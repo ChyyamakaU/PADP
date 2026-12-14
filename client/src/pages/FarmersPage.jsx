@@ -15,6 +15,8 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import VillageCombobox from '../components/VillageCombobox.jsx';
+import { formatLgaDisplayName, getVillagesForLga } from '../data/plateauVillages.js';
 import {
   OFFICER_FIELD_LABELS,
   OFFICER_FIELD_ORDER,
@@ -168,12 +170,40 @@ export default function FarmersPage() {
     [geo.villages, registerForm.cell_id],
   );
 
-  const getOfficerValidationContext = (formSnapshot) => ({
-    zones: geo.zones,
-    blocks: geo.blocks.filter((b) => String(b.zone_id) === String(formSnapshot.zone_id)),
-    cells: geo.cells.filter((c) => String(c.block_id) === String(formSnapshot.block_id)),
-    villages: geo.villages.filter((v) => String(v.cell_id) === String(formSnapshot.cell_id)),
-  });
+  const selectedOfficerBlock = useMemo(
+    () => regBlocks.find((b) => String(b.id) === String(registerForm.block_id)) || null,
+    [regBlocks, registerForm.block_id],
+  );
+  const selectedOfficerLgaName = selectedOfficerBlock?.lga || selectedOfficerBlock?.name || '';
+  const selectedOfficerLgaLabel = selectedOfficerLgaName
+    ? formatLgaDisplayName(selectedOfficerLgaName)
+    : '';
+
+  const officerVillageOptions = useMemo(() => {
+    if (!selectedOfficerBlock) return [];
+    const blockDbVillages = geo.villages
+      .filter((v) => String(v.block_id) === String(selectedOfficerBlock.id))
+      .map((v) => v.name);
+    return getVillagesForLga(selectedOfficerLgaName, blockDbVillages);
+  }, [selectedOfficerBlock, selectedOfficerLgaName, geo.villages]);
+
+  const getOfficerValidationContext = (formSnapshot) => {
+    const blocks = geo.blocks.filter((b) => String(b.zone_id) === String(formSnapshot.zone_id));
+    const matchedBlock = blocks.find((b) => String(b.id) === String(formSnapshot.block_id)) || null;
+    const blockDbVillages = matchedBlock
+      ? geo.villages
+          .filter((v) => String(v.block_id) === String(matchedBlock.id))
+          .map((v) => v.name)
+      : [];
+    return {
+      zones: geo.zones,
+      blocks,
+      cells: geo.cells.filter((c) => String(c.block_id) === String(formSnapshot.block_id)),
+      villages: geo.villages.filter((v) => String(v.cell_id) === String(formSnapshot.cell_id)),
+      selectedLgaName: matchedBlock?.lga || matchedBlock?.name || '',
+      extraAllowedVillages: blockDbVillages,
+    };
+  };
 
   const validateRegisterField = (fieldName, formSnapshot, clearedFields = []) => {
     const message = validateOfficerRegistrationField(
@@ -209,8 +239,15 @@ export default function FarmersPage() {
     let nextForm;
     let clearedFields = [];
     if (fieldName === 'zone_id') {
-      nextForm = { ...registerForm, zone_id: value, block_id: '', cell_id: '', village_id: '' };
-      clearedFields = ['block_id', 'cell_id', 'village_id'];
+      nextForm = {
+        ...registerForm,
+        zone_id: value,
+        block_id: '',
+        cell_id: '',
+        village_id: '',
+        village_name_text: '',
+      };
+      clearedFields = ['block_id', 'cell_id', 'village_id', 'village_name_text'];
     } else if (fieldName === 'block_id') {
       nextForm = { ...registerForm, block_id: value, cell_id: '', village_id: '' };
       clearedFields = ['cell_id', 'village_id'];
@@ -230,10 +267,55 @@ export default function FarmersPage() {
 
     setRegisterForm(nextForm);
 
+    const context = getOfficerValidationContext(nextForm);
+
+    if (fieldName === 'block_id') {
+      const nextTouched = { ...registerTouched, block_id: true };
+      const nextErrors = { ...registerFieldErrors };
+      delete nextErrors.cell_id;
+      delete nextErrors.village_id;
+
+      const blockMsg = validateOfficerRegistrationField('block_id', nextForm, context);
+      if (blockMsg) {
+        nextErrors.block_id = blockMsg;
+      } else {
+        delete nextErrors.block_id;
+      }
+
+      if (nextForm.village_name_text.trim()) {
+        nextTouched.village_name_text = true;
+        const villageMsg = validateOfficerRegistrationField(
+          'village_name_text',
+          nextForm,
+          context,
+        );
+        if (villageMsg) {
+          nextErrors.village_name_text = villageMsg;
+        } else {
+          delete nextErrors.village_name_text;
+        }
+      } else {
+        delete nextErrors.village_name_text;
+      }
+
+      setRegisterTouched(nextTouched);
+      setRegisterFieldErrors(nextErrors);
+
+      if (registerError) {
+        const remainingKeys = Object.keys(nextErrors);
+        setRegisterError(
+          remainingKeys.length === 0
+            ? ''
+            : formatValidationBannerMessage(nextErrors, OFFICER_FIELD_LABELS, OFFICER_FIELD_ORDER),
+        );
+      }
+      return;
+    }
+
     const shouldValidateNow =
       Boolean(registerTouched[fieldName]) ||
       Boolean(registerFieldErrors[fieldName]) ||
-      hasImmediateInvalidInput(fieldName, value);
+      hasImmediateInvalidInput(fieldName, value, context);
 
     if (shouldValidateNow) {
       validateRegisterField(fieldName, nextForm, clearedFields);
@@ -245,7 +327,10 @@ export default function FarmersPage() {
       setRegisterFieldErrors(nextErrors);
     }
 
-    if (fieldName === 'village_id' && (registerTouched.village_name_text || registerFieldErrors.village_name_text)) {
+    if (
+      fieldName === 'village_id' &&
+      (registerTouched.village_name_text || registerFieldErrors.village_name_text)
+    ) {
       validateRegisterField('village_name_text', nextForm);
     }
   };
@@ -934,22 +1019,25 @@ export default function FarmersPage() {
 
               <div className="sm:col-span-2">
                 <label htmlFor="officer-reg-village-text" className="block text-sm font-semibold text-slate-700">
-                  Community / Village Name (Optional Free-Text)
+                  Community / Village Name (LGA-Scoped Search)
                 </label>
-                <input
+                <VillageCombobox
                   id="officer-reg-village-text"
-                  type="text"
+                  disabled={!registerForm.block_id}
                   value={registerForm.village_name_text}
-                  onChange={(e) => handleRegisterFieldChange('village_name_text', e.target.value)}
+                  onChange={(val) => handleRegisterFieldChange('village_name_text', val)}
                   onBlur={() => validateRegisterField('village_name_text', registerForm)}
-                  aria-invalid={Boolean(getRegisterFieldError('village_name_text'))}
-                  aria-describedby={
-                    getRegisterFieldError('village_name_text')
-                      ? 'officer-reg-village-text-error'
-                      : undefined
+                  options={officerVillageOptions}
+                  lgaLabel={selectedOfficerLgaLabel}
+                  disabledPlaceholder="Select an LGA / Block first"
+                  placeholder={
+                    selectedOfficerLgaLabel
+                      ? `Search or select community in ${selectedOfficerLgaLabel}`
+                      : 'Search or select village / community'
                   }
-                  placeholder="Enter community name if not listed above"
-                  className={getRegisterInputClass('village_name_text')}
+                  isInvalid={Boolean(getRegisterFieldError('village_name_text'))}
+                  errorId="officer-reg-village-text-error"
+                  marginClass="mt-1"
                 />
                 {getRegisterFieldError('village_name_text') && (
                   <p

@@ -101,7 +101,17 @@ export const publicFarmerRegistrationSchema = Joi.object({
       'number.positive': 'Please select a valid agricultural zone',
       'any.required': 'Please select your agricultural zone',
     }),
-  block_id: optionalPositiveId('LGA / extension block'),
+  block_id: Joi.number()
+    .integer()
+    .positive()
+    .empty('')
+    .required()
+    .messages({
+      'number.base': 'Please select your LGA / extension block',
+      'number.integer': 'Please select a valid LGA / extension block',
+      'number.positive': 'Please select a valid LGA / extension block',
+      'any.required': 'Please select your LGA / extension block',
+    }),
   village_name: Joi.string()
     .trim()
     .min(2)

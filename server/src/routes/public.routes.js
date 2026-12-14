@@ -4,6 +4,7 @@ import { query, withTransaction } from '../config/db.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { generateFarmerCode, normalizeNigerianPhone } from '../utils/codes.js';
 import { createHttpError } from '../utils/scope.js';
+import { validateVillageForLga } from '../data/plateauVillages.js';
 import { validatePublicFarmerRegistration } from '../validators/farmerRegistrationValidator.js';
 
 const router = Router();
@@ -30,6 +31,7 @@ router.get('/overview', async (_req, res, next) => {
       departmentsRes,
       zonesRes,
       blocksRes,
+      villagesRes,
       cellCountsRes,
       advisoriesRes,
       programmesRes,
@@ -61,6 +63,12 @@ router.get('/overview', async (_req, res, next) => {
         SELECT id, zone_id, name, lga
         FROM blocks
         ORDER BY zone_id ASC, name ASC
+      `),
+      query(`
+        SELECT c.block_id, v.name
+        FROM villages v
+        JOIN cells c ON c.id = v.cell_id
+        ORDER BY v.name ASC
       `),
       query(`
         SELECT b.zone_id, COUNT(c.id)::int AS cells_count
@@ -116,6 +124,15 @@ router.get('/overview', async (_req, res, next) => {
       cellCountsRes.rows.map((row) => [Number(row.zone_id), Number(row.cells_count)]),
     );
 
+    const villagesByBlock = new Map();
+    for (const row of villagesRes.rows) {
+      const bId = Number(row.block_id);
+      if (!villagesByBlock.has(bId)) {
+        villagesByBlock.set(bId, []);
+      }
+      villagesByBlock.get(bId).push(row.name);
+    }
+
     const blocksByZone = new Map();
     for (const block of blocksRes.rows) {
       const zId = Number(block.zone_id);
@@ -126,6 +143,7 @@ router.get('/overview', async (_req, res, next) => {
         id: block.id,
         name: block.name,
         lga: block.lga,
+        villages: villagesByBlock.get(Number(block.id)) || [],
       });
     }
 
@@ -224,24 +242,49 @@ router.post(
           throw err;
         }
 
-        if (blockId !== null) {
-          const blockRes = await client.query(
-            'SELECT id, zone_id FROM blocks WHERE id = $1 LIMIT 1',
-            [blockId],
-          );
-          if (blockRes.rowCount === 0) {
-            const err = createHttpError(400, 'Please correct the highlighted registration fields.');
-            err.fieldErrors = { block_id: 'Selected LGA / extension block does not exist' };
-            throw err;
-          }
-          if (Number(blockRes.rows[0].zone_id) !== Number(body.zone_id)) {
-            const err = createHttpError(400, 'Please correct the highlighted registration fields.');
-            err.fieldErrors = {
-              block_id: 'Selected LGA / extension block does not belong to the chosen zone',
-            };
-            throw err;
-          }
+        if (blockId === null) {
+          const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+          err.fieldErrors = { block_id: 'Please select your LGA / extension block' };
+          throw err;
         }
+
+        const blockRes = await client.query(
+          'SELECT id, zone_id, name, lga FROM blocks WHERE id = $1 LIMIT 1',
+          [blockId],
+        );
+        if (blockRes.rowCount === 0) {
+          const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+          err.fieldErrors = { block_id: 'Selected LGA / extension block does not exist' };
+          throw err;
+        }
+        const blockRow = blockRes.rows[0];
+        if (Number(blockRow.zone_id) !== Number(body.zone_id)) {
+          const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+          err.fieldErrors = {
+            block_id: 'Selected LGA / extension block does not belong to the chosen zone',
+          };
+          throw err;
+        }
+
+        const blockVillagesRes = await client.query(
+          `SELECT v.name
+           FROM villages v
+           JOIN cells c ON c.id = v.cell_id
+           WHERE c.block_id = $1`,
+          [blockId],
+        );
+        const dbVillageNames = blockVillagesRes.rows.map((r) => r.name);
+        const villageValidation = validateVillageForLga(
+          body.village_name,
+          blockRow.lga || blockRow.name,
+          dbVillageNames,
+        );
+        if (!villageValidation.valid) {
+          const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+          err.fieldErrors = { village_name: villageValidation.error };
+          throw err;
+        }
+        const canonicalVillageName = villageValidation.canonicalName;
 
         // Privacy-preserving duplicate check (never expose existing farmer name or code)
         const dupPhone = await client.query('SELECT 1 FROM farmers WHERE phone = $1 LIMIT 1', [
@@ -287,7 +330,7 @@ router.post(
             body.gender,
             body.zone_id,
             blockId,
-            body.village_name,
+            canonicalVillageName,
             body.primary_crop,
             farmSize,
           ],

@@ -11,6 +11,7 @@ import {
   createHttpError,
   validateHierarchyAndScope,
 } from '../utils/scope.js';
+import { validateVillageForLga } from '../data/plateauVillages.js';
 import { validateOfficerFarmerRegistration } from '../validators/farmerRegistrationValidator.js';
 
 const router = Router();
@@ -168,6 +169,32 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
     const targetVillageId = body.village_id ?? null;
 
     const createdFarmer = await withTransaction(async (client) => {
+      if (targetVillageId !== null && targetVillageId !== undefined) {
+        const villageCheckRes = await client.query(
+          `SELECT v.id, v.name, v.cell_id, c.block_id, b.zone_id
+           FROM villages v
+           JOIN cells c ON c.id = v.cell_id
+           JOIN blocks b ON b.id = c.block_id
+           WHERE v.id = $1
+           LIMIT 1`,
+          [targetVillageId],
+        );
+
+        const vRow = villageCheckRes.rows[0];
+        if (
+          !vRow ||
+          Number(vRow.zone_id) !== Number(targetZoneId) ||
+          (targetBlockId !== null && Number(vRow.block_id) !== Number(targetBlockId)) ||
+          (targetCellId !== null && Number(vRow.cell_id) !== Number(targetCellId))
+        ) {
+          const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+          err.fieldErrors = {
+            village_id: 'Selected village does not belong to the chosen LGA / Block.',
+          };
+          throw err;
+        }
+      }
+
       const geo = await validateHierarchyAndScope(client, req.user, {
         zone_id: targetZoneId,
         block_id: targetBlockId,
@@ -191,7 +218,42 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
       }
 
       let villageNameText = body.village_name_text ?? null;
-      if (!villageNameText && geo.village_id) {
+      if (villageNameText) {
+        if (!geo.block_id) {
+          const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+          err.fieldErrors = {
+            block_id: 'Please select an LGA / Block before entering a village or community.',
+            village_name_text: 'Please select an LGA / Block first',
+          };
+          throw err;
+        }
+
+        const blockRes = await client.query(
+          'SELECT id, name, lga FROM blocks WHERE id = $1 LIMIT 1',
+          [geo.block_id],
+        );
+        const blockRow = blockRes.rows[0];
+        const blockVillagesRes = await client.query(
+          `SELECT v.name
+           FROM villages v
+           JOIN cells c ON c.id = v.cell_id
+           WHERE c.block_id = $1`,
+          [geo.block_id],
+        );
+        const dbVillageNames = blockVillagesRes.rows.map((r) => r.name);
+        const villageValidation = validateVillageForLga(
+          villageNameText,
+          blockRow?.lga || blockRow?.name || '',
+          dbVillageNames,
+        );
+
+        if (!villageValidation.valid) {
+          const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+          err.fieldErrors = { village_name_text: villageValidation.error };
+          throw err;
+        }
+        villageNameText = villageValidation.canonicalName;
+      } else if (geo.village_id) {
         const vRes = await client.query('SELECT name FROM villages WHERE id = $1', [geo.village_id]);
         villageNameText = vRes.rows[0]?.name ?? null;
       }

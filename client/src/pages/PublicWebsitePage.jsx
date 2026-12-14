@@ -18,6 +18,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
+import VillageCombobox from '../components/VillageCombobox.jsx';
+import { formatLgaDisplayName, getVillagesForLga } from '../data/plateauVillages.js';
 import {
   PUBLIC_FIELD_LABELS,
   PUBLIC_FIELD_ORDER,
@@ -369,6 +371,24 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     [zones, regForm.zone_id],
   );
 
+  const selectedRegBlock = useMemo(
+    () =>
+      (selectedRegZone?.blocks || []).find((b) => String(b.id) === String(regForm.block_id)) ||
+      null,
+    [selectedRegZone, regForm.block_id],
+  );
+
+  const selectedRegLgaName = selectedRegBlock?.lga || selectedRegBlock?.name || '';
+  const selectedRegLgaLabel = selectedRegLgaName ? formatLgaDisplayName(selectedRegLgaName) : '';
+
+  const publicVillageOptions = useMemo(
+    () =>
+      selectedRegBlock
+        ? getVillagesForLga(selectedRegLgaName, selectedRegBlock.villages || [])
+        : [],
+    [selectedRegBlock, selectedRegLgaName],
+  );
+
   const openRegisterModal = () => {
     setRegError('');
     setRegFieldErrors({});
@@ -381,16 +401,21 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     setRegisterOpen(true);
   };
 
-  const getRegBlocksForZone = (zoneId) => {
-    const matchedZone = zones.find((z) => String(z.id) === String(zoneId));
-    return matchedZone?.blocks || [];
+  const getPublicValidationContext = (formSnapshot) => {
+    const matchedZone = zones.find((z) => String(z.id) === String(formSnapshot.zone_id));
+    const blocks = matchedZone?.blocks || [];
+    const matchedBlock = blocks.find((b) => String(b.id) === String(formSnapshot.block_id)) || null;
+    return {
+      zones,
+      blocks,
+      selectedLgaName: matchedBlock?.lga || matchedBlock?.name || '',
+      extraAllowedVillages: matchedBlock?.villages || [],
+    };
   };
 
   const validateRegField = (fieldName, formSnapshot, clearedFields = []) => {
-    const message = validatePublicRegistrationField(fieldName, formSnapshot, {
-      zones,
-      blocks: getRegBlocksForZone(formSnapshot.zone_id),
-    });
+    const context = getPublicValidationContext(formSnapshot);
+    const message = validatePublicRegistrationField(fieldName, formSnapshot, context);
     setRegTouched((prev) => (prev[fieldName] ? prev : { ...prev, [fieldName]: true }));
 
     const nextErrors = { ...regFieldErrors };
@@ -418,22 +443,63 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const handleRegFieldChange = (fieldName, value) => {
     const nextForm =
       fieldName === 'zone_id'
-        ? { ...regForm, zone_id: value, block_id: '' }
+        ? { ...regForm, zone_id: value, block_id: '', village_name: '' }
         : { ...regForm, [fieldName]: value };
 
     setRegForm(nextForm);
 
-    const clearedFields = fieldName === 'zone_id' ? ['block_id'] : [];
+    const context = getPublicValidationContext(nextForm);
+
+    if (fieldName === 'block_id') {
+      const nextTouched = { ...regTouched, block_id: true };
+      const nextErrors = { ...regFieldErrors };
+
+      const blockMsg = validatePublicRegistrationField('block_id', nextForm, context);
+      if (blockMsg) {
+        nextErrors.block_id = blockMsg;
+      } else {
+        delete nextErrors.block_id;
+      }
+
+      if (nextForm.village_name.trim()) {
+        nextTouched.village_name = true;
+        const villageMsg = validatePublicRegistrationField('village_name', nextForm, context);
+        if (villageMsg) {
+          nextErrors.village_name = villageMsg;
+        } else {
+          delete nextErrors.village_name;
+        }
+      } else {
+        delete nextErrors.village_name;
+      }
+
+      setRegTouched(nextTouched);
+      setRegFieldErrors(nextErrors);
+
+      if (regError) {
+        const remainingKeys = Object.keys(nextErrors);
+        setRegError(
+          remainingKeys.length === 0
+            ? ''
+            : formatValidationBannerMessage(nextErrors, PUBLIC_FIELD_LABELS, PUBLIC_FIELD_ORDER),
+        );
+      }
+      return;
+    }
+
+    const clearedFields = fieldName === 'zone_id' ? ['block_id', 'village_name'] : [];
     const shouldValidateNow =
       Boolean(regTouched[fieldName]) ||
       Boolean(regFieldErrors[fieldName]) ||
-      hasImmediateInvalidInput(fieldName, value);
+      hasImmediateInvalidInput(fieldName, value, context);
 
     if (shouldValidateNow) {
       validateRegField(fieldName, nextForm, clearedFields);
-    } else if (clearedFields.length > 0 && regFieldErrors.block_id) {
+    } else if (clearedFields.some((k) => regFieldErrors[k])) {
       const nextErrors = { ...regFieldErrors };
-      delete nextErrors.block_id;
+      for (const cleared of clearedFields) {
+        delete nextErrors[cleared];
+      }
       setRegFieldErrors(nextErrors);
     }
   };
@@ -454,10 +520,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     }, {});
     setRegTouched(allTouched);
 
-    const validationErrors = validatePublicRegistrationForm(regForm, {
-      zones,
-      blocks: selectedRegZone?.blocks || [],
-    });
+    const validationErrors = validatePublicRegistrationForm(
+      regForm,
+      getPublicValidationContext(regForm),
+    );
 
     if (Object.keys(validationErrors).length > 0) {
       setRegFieldErrors(validationErrors);
@@ -1597,10 +1663,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
               <div>
                 <label htmlFor="public-reg-block" className="block text-sm font-semibold text-slate-800">
-                  LGA / Extension Block
+                  LGA / Extension Block *
                 </label>
                 <select
                   id="public-reg-block"
+                  required
                   disabled={!selectedRegZone || !selectedRegZone.blocks?.length}
                   value={regForm.block_id}
                   onChange={(e) => handleRegFieldChange('block_id', e.target.value)}
@@ -1609,7 +1676,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   aria-describedby={getRegFieldError('block_id') ? 'public-reg-block-error' : undefined}
                   className={getRegInputClass('block_id')}
                 >
-                  <option value="">Select LGA / Block (Optional)</option>
+                  <option value="">Select your LGA / Block</option>
                   {(selectedRegZone?.blocks || []).map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name} {b.lga ? `(${b.lga} LGA)` : ''}
@@ -1627,17 +1694,24 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 <label htmlFor="public-reg-village" className="block text-sm font-semibold text-slate-800">
                   Village / Community *
                 </label>
-                <input
+                <VillageCombobox
                   id="public-reg-village"
-                  type="text"
                   required
+                  disabled={!regForm.block_id}
                   value={regForm.village_name}
-                  onChange={(e) => handleRegFieldChange('village_name', e.target.value)}
+                  onChange={(val) => handleRegFieldChange('village_name', val)}
                   onBlur={() => validateRegField('village_name', regForm)}
-                  aria-invalid={Boolean(getRegFieldError('village_name'))}
-                  aria-describedby={getRegFieldError('village_name') ? 'public-reg-village-error' : undefined}
-                  placeholder="e.g. Heipang, Mangu Halle, Yelwa"
-                  className={getRegInputClass('village_name')}
+                  options={publicVillageOptions}
+                  lgaLabel={selectedRegLgaLabel}
+                  disabledPlaceholder="Select an LGA / Block first"
+                  placeholder={
+                    selectedRegLgaLabel
+                      ? `Search or select community in ${selectedRegLgaLabel}`
+                      : 'Search or select village / community'
+                  }
+                  isInvalid={Boolean(getRegFieldError('village_name'))}
+                  errorId="public-reg-village-error"
+                  marginClass="mt-1.5"
                 />
                 {getRegFieldError('village_name') && (
                   <p id="public-reg-village-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
