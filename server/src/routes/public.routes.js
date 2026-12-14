@@ -1,11 +1,10 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { z } from 'zod';
 import { query, withTransaction } from '../config/db.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
-import { validateBody } from '../middleware/validate.js';
 import { generateFarmerCode, normalizeNigerianPhone } from '../utils/codes.js';
 import { createHttpError } from '../utils/scope.js';
+import { validatePublicFarmerRegistration } from '../validators/farmerRegistrationValidator.js';
 
 const router = Router();
 
@@ -15,22 +14,6 @@ const publicRegisterRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many registration submissions from this network. Please try again later.' },
-});
-
-const publicRegisterSchema = z.object({
-  full_name: z.string().trim().min(2, 'Full name is required').max(150),
-  phone_number: z.string().trim().min(7, 'Valid phone number is required').max(30),
-  gender: z.enum(['Male', 'Female', 'Not Specified']).optional().default('Not Specified'),
-  zone_id: z.coerce.number().int().positive('Please select your agricultural zone'),
-  block_id: z.union([z.coerce.number().int().positive(), z.null(), z.literal('')]).optional(),
-  village_name: z.string().trim().min(2, 'Village or community name is required').max(150),
-  primary_crop: z.string().trim().min(2, 'Primary crop is required').max(300),
-  farm_size_hectares: z
-    .union([z.coerce.number().min(0).max(10000), z.null(), z.literal('')])
-    .optional(),
-  consent_given: z.literal(true, {
-    errorMap: () => ({ message: 'You must confirm NDPA 2023 consent to register with PADP' }),
-  }),
 });
 
 /**
@@ -204,14 +187,20 @@ async function ensureWebPublicSourceConstraint() {
 router.post(
   '/register',
   publicRegisterRateLimiter,
-  validateBody(publicRegisterSchema),
+  validatePublicFarmerRegistration,
   async (req, res, next) => {
     try {
       await ensureWebPublicSourceConstraint();
       const body = req.body;
       const normalizedPhone = normalizeNigerianPhone(body.phone_number);
       if (!normalizedPhone || normalizedPhone.length < 10) {
-        return res.status(400).json({ error: 'Please provide a valid Nigerian phone number' });
+        return res.status(400).json({
+          message: 'Please correct the highlighted registration fields.',
+          errors: {
+            phone_number:
+              'Enter a valid Nigerian phone number (e.g., 08031234567 or +2348031234567)',
+          },
+        });
       }
 
       const blockId =
@@ -230,7 +219,9 @@ router.post(
           body.zone_id,
         ]);
         if (zoneRes.rowCount === 0) {
-          throw createHttpError(400, 'Selected agricultural zone does not exist');
+          const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+          err.fieldErrors = { zone_id: 'Selected agricultural zone does not exist' };
+          throw err;
         }
 
         if (blockId !== null) {
@@ -239,10 +230,16 @@ router.post(
             [blockId],
           );
           if (blockRes.rowCount === 0) {
-            throw createHttpError(400, 'Selected LGA / extension block does not exist');
+            const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+            err.fieldErrors = { block_id: 'Selected LGA / extension block does not exist' };
+            throw err;
           }
           if (Number(blockRes.rows[0].zone_id) !== Number(body.zone_id)) {
-            throw createHttpError(400, 'Selected LGA / block does not belong to the chosen zone');
+            const err = createHttpError(400, 'Please correct the highlighted registration fields.');
+            err.fieldErrors = {
+              block_id: 'Selected LGA / extension block does not belong to the chosen zone',
+            };
+            throw err;
           }
         }
 
@@ -251,10 +248,14 @@ router.post(
           normalizedPhone,
         ]);
         if (dupPhone.rowCount > 0) {
-          throw createHttpError(
+          const err = createHttpError(
             409,
             'This phone number is already registered with PADP. Please contact your nearest Zonal Office or Village Extension Agent for assistance.',
           );
+          err.fieldErrors = {
+            phone_number: 'This phone number is already registered with PADP',
+          };
+          throw err;
         }
 
         let farmerCode = generateFarmerCode();
@@ -320,6 +321,12 @@ router.post(
         verification_status: created.verification_status,
       });
     } catch (error) {
+      if (error?.fieldErrors) {
+        return res.status(error.status || 400).json({
+          message: error.message,
+          errors: error.fieldErrors,
+        });
+      }
       return next(error);
     }
   },

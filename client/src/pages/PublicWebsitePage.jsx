@@ -18,6 +18,12 @@ import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
+import {
+  NAME_PATTERN,
+  normalizePhoneForValidation,
+  validatePublicRegistrationField,
+  validatePublicRegistrationForm,
+} from '../utils/farmerRegistrationValidation.js';
 
 const NAV_LINKS = [
   { href: '#top', label: 'Home' },
@@ -296,6 +302,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const [regForm, setRegForm] = useState(INITIAL_REG_FORM);
   const [regSubmitting, setRegSubmitting] = useState(false);
   const [regError, setRegError] = useState('');
+  const [regFieldErrors, setRegFieldErrors] = useState({});
   const [regReceipt, setRegReceipt] = useState(null);
 
   const loadOverview = useCallback(async () => {
@@ -345,6 +352,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
   const openRegisterModal = () => {
     setRegError('');
+    setRegFieldErrors({});
     setRegReceipt(null);
     setRegForm({
       ...INITIAL_REG_FORM,
@@ -353,14 +361,85 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     setRegisterOpen(true);
   };
 
+  const getRegBlocksForZone = (zoneId) => {
+    const matchedZone = zones.find((z) => String(z.id) === String(zoneId));
+    return matchedZone?.blocks || [];
+  };
+
+  const validateRegField = (fieldName, formSnapshot) => {
+    const message = validatePublicRegistrationField(fieldName, formSnapshot, {
+      zones,
+      blocks: getRegBlocksForZone(formSnapshot.zone_id),
+    });
+    setRegFieldErrors((prev) => {
+      if (!message) {
+        if (!prev[fieldName]) return prev;
+        const next = { ...prev };
+        delete next[fieldName];
+        return next;
+      }
+      return { ...prev, [fieldName]: message };
+    });
+    return message;
+  };
+
+  const handleRegFieldChange = (fieldName, value) => {
+    const nextForm =
+      fieldName === 'zone_id'
+        ? { ...regForm, zone_id: value, block_id: '' }
+        : { ...regForm, [fieldName]: value };
+
+    setRegForm(nextForm);
+
+    if (fieldName === 'zone_id') {
+      setRegFieldErrors((prev) => {
+        if (!prev.block_id) return prev;
+        const next = { ...prev };
+        delete next.block_id;
+        return next;
+      });
+    }
+
+    if (fieldName === 'full_name') {
+      if ((value && !NAME_PATTERN.test(value)) || regFieldErrors.full_name) {
+        validateRegField('full_name', nextForm);
+      }
+      return;
+    }
+
+    if (regFieldErrors[fieldName]) {
+      validateRegField(fieldName, nextForm);
+    }
+  };
+
+  const getRegInputClass = (fieldName) =>
+    `input-field mt-1.5${
+      regFieldErrors[fieldName]
+        ? ' border-rose-600 focus:border-rose-600 focus:ring-rose-600/20'
+        : ''
+    }`;
+
   const handlePublicRegister = async (event) => {
     event.preventDefault();
     setRegError('');
+
+    const validationErrors = validatePublicRegistrationForm(regForm, {
+      zones,
+      blocks: selectedRegZone?.blocks || [],
+    });
+
+    if (Object.keys(validationErrors).length > 0) {
+      setRegFieldErrors(validationErrors);
+      setRegError('Please correct the highlighted registration fields.');
+      return;
+    }
+
+    setRegFieldErrors({});
     setRegSubmitting(true);
     try {
       const res = await api.post('/public/register', {
         full_name: regForm.full_name.trim(),
-        phone_number: regForm.phone_number.trim(),
+        phone_number: normalizePhoneForValidation(regForm.phone_number),
         gender: regForm.gender,
         zone_id: Number(regForm.zone_id),
         block_id: regForm.block_id ? Number(regForm.block_id) : null,
@@ -373,6 +452,9 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       setRegReceipt(res);
       await loadOverview();
     } catch (err) {
+      if (err?.data?.errors && typeof err.data.errors === 'object') {
+        setRegFieldErrors(err.data.errors);
+      }
       setRegError(err.message || 'Could not complete registration. Please check your details.');
     } finally {
       setRegSubmitting(false);
@@ -1375,9 +1457,12 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </div>
           </div>
         ) : (
-          <form onSubmit={handlePublicRegister} className="space-y-4">
+          <form noValidate onSubmit={handlePublicRegister} className="space-y-4">
             {regError && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              <div
+                className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+                role="alert"
+              >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <span>{regError}</span>
               </div>
@@ -1385,42 +1470,64 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-semibold text-slate-800">Full Name *</label>
+                <label htmlFor="public-reg-full-name" className="block text-sm font-semibold text-slate-800">
+                  Full Name *
+                </label>
                 <input
+                  id="public-reg-full-name"
                   type="text"
                   required
                   value={regForm.full_name}
-                  onChange={(e) => setRegForm((f) => ({ ...f, full_name: e.target.value }))}
+                  onChange={(e) => handleRegFieldChange('full_name', e.target.value)}
+                  onBlur={() => validateRegField('full_name', regForm)}
+                  aria-invalid={Boolean(regFieldErrors.full_name)}
+                  aria-describedby={regFieldErrors.full_name ? 'public-reg-full-name-error' : undefined}
                   placeholder="e.g. Musa Gyang"
-                  className="input-field mt-1.5"
+                  className={getRegInputClass('full_name')}
                 />
+                {regFieldErrors.full_name && (
+                  <p id="public-reg-full-name-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {regFieldErrors.full_name}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800">
+                <label htmlFor="public-reg-phone" className="block text-sm font-semibold text-slate-800">
                   Phone Number *
                 </label>
                 <input
+                  id="public-reg-phone"
                   type="tel"
                   required
                   value={regForm.phone_number}
-                  onChange={(e) => setRegForm((f) => ({ ...f, phone_number: e.target.value }))}
-                  placeholder="0803... or +234..."
-                  className="input-field mt-1.5"
+                  onChange={(e) => handleRegFieldChange('phone_number', e.target.value)}
+                  onBlur={() => validateRegField('phone_number', regForm)}
+                  aria-invalid={Boolean(regFieldErrors.phone_number)}
+                  aria-describedby={regFieldErrors.phone_number ? 'public-reg-phone-error' : undefined}
+                  placeholder="08031234567 or +2348031234567"
+                  className={getRegInputClass('phone_number')}
                 />
+                {regFieldErrors.phone_number && (
+                  <p id="public-reg-phone-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {regFieldErrors.phone_number}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800">
+                <label htmlFor="public-reg-zone" className="block text-sm font-semibold text-slate-800">
                   Agricultural Zone *
                 </label>
                 <select
+                  id="public-reg-zone"
                   required
                   value={regForm.zone_id}
-                  onChange={(e) =>
-                    setRegForm((f) => ({ ...f, zone_id: e.target.value, block_id: '' }))
-                  }
-                  className="input-field mt-1.5"
+                  onChange={(e) => handleRegFieldChange('zone_id', e.target.value)}
+                  onBlur={() => validateRegField('zone_id', regForm)}
+                  aria-invalid={Boolean(regFieldErrors.zone_id)}
+                  aria-describedby={regFieldErrors.zone_id ? 'public-reg-zone-error' : undefined}
+                  className={getRegInputClass('zone_id')}
                 >
                   <option value="">Select your zone</option>
                   {zones.map((z) => (
@@ -1429,17 +1536,26 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     </option>
                   ))}
                 </select>
+                {regFieldErrors.zone_id && (
+                  <p id="public-reg-zone-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {regFieldErrors.zone_id}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800">
+                <label htmlFor="public-reg-block" className="block text-sm font-semibold text-slate-800">
                   LGA / Extension Block
                 </label>
                 <select
+                  id="public-reg-block"
                   disabled={!selectedRegZone || !selectedRegZone.blocks?.length}
                   value={regForm.block_id}
-                  onChange={(e) => setRegForm((f) => ({ ...f, block_id: e.target.value }))}
-                  className="input-field mt-1.5"
+                  onChange={(e) => handleRegFieldChange('block_id', e.target.value)}
+                  onBlur={() => validateRegField('block_id', regForm)}
+                  aria-invalid={Boolean(regFieldErrors.block_id)}
+                  aria-describedby={regFieldErrors.block_id ? 'public-reg-block-error' : undefined}
+                  className={getRegInputClass('block_id')}
                 >
                   <option value="">Select LGA / Block (Optional)</option>
                   {(selectedRegZone?.blocks || []).map((b) => (
@@ -1448,87 +1564,150 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     </option>
                   ))}
                 </select>
+                {regFieldErrors.block_id && (
+                  <p id="public-reg-block-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {regFieldErrors.block_id}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800">
+                <label htmlFor="public-reg-village" className="block text-sm font-semibold text-slate-800">
                   Village / Community *
                 </label>
                 <input
+                  id="public-reg-village"
                   type="text"
                   required
                   value={regForm.village_name}
-                  onChange={(e) => setRegForm((f) => ({ ...f, village_name: e.target.value }))}
+                  onChange={(e) => handleRegFieldChange('village_name', e.target.value)}
+                  onBlur={() => validateRegField('village_name', regForm)}
+                  aria-invalid={Boolean(regFieldErrors.village_name)}
+                  aria-describedby={regFieldErrors.village_name ? 'public-reg-village-error' : undefined}
                   placeholder="e.g. Heipang, Mangu Halle, Yelwa"
-                  className="input-field mt-1.5"
+                  className={getRegInputClass('village_name')}
                 />
+                {regFieldErrors.village_name && (
+                  <p id="public-reg-village-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {regFieldErrors.village_name}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800">Gender</label>
+                <label htmlFor="public-reg-gender" className="block text-sm font-semibold text-slate-800">
+                  Gender
+                </label>
                 <select
+                  id="public-reg-gender"
                   value={regForm.gender}
-                  onChange={(e) => setRegForm((f) => ({ ...f, gender: e.target.value }))}
-                  className="input-field mt-1.5"
+                  onChange={(e) => handleRegFieldChange('gender', e.target.value)}
+                  onBlur={() => validateRegField('gender', regForm)}
+                  aria-invalid={Boolean(regFieldErrors.gender)}
+                  aria-describedby={regFieldErrors.gender ? 'public-reg-gender-error' : undefined}
+                  className={getRegInputClass('gender')}
                 >
                   <option value="Not Specified">Not Specified</option>
                   <option value="Female">Female</option>
                   <option value="Male">Male</option>
                 </select>
+                {regFieldErrors.gender && (
+                  <p id="public-reg-gender-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {regFieldErrors.gender}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800">
+                <label htmlFor="public-reg-crops" className="block text-sm font-semibold text-slate-800">
                   Primary Crop(s) *
                 </label>
                 <input
+                  id="public-reg-crops"
                   type="text"
                   required
                   value={regForm.primary_crop}
-                  onChange={(e) => setRegForm((f) => ({ ...f, primary_crop: e.target.value }))}
+                  onChange={(e) => handleRegFieldChange('primary_crop', e.target.value)}
+                  onBlur={() => validateRegField('primary_crop', regForm)}
+                  aria-invalid={Boolean(regFieldErrors.primary_crop)}
+                  aria-describedby={regFieldErrors.primary_crop ? 'public-reg-crops-error' : undefined}
                   placeholder="e.g. Irish Potato, Maize, Acha"
-                  className="input-field mt-1.5"
+                  className={getRegInputClass('primary_crop')}
                 />
+                {regFieldErrors.primary_crop && (
+                  <p id="public-reg-crops-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {regFieldErrors.primary_crop}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-800">
+                <label htmlFor="public-reg-farm-size" className="block text-sm font-semibold text-slate-800">
                   Farm Size (Hectares, Optional)
                 </label>
                 <input
+                  id="public-reg-farm-size"
                   type="number"
                   step="0.1"
-                  min="0"
+                  min="0.1"
+                  max="10000"
                   value={regForm.farm_size_hectares}
-                  onChange={(e) =>
-                    setRegForm((f) => ({ ...f, farm_size_hectares: e.target.value }))
+                  onChange={(e) => handleRegFieldChange('farm_size_hectares', e.target.value)}
+                  onBlur={() => validateRegField('farm_size_hectares', regForm)}
+                  aria-invalid={Boolean(regFieldErrors.farm_size_hectares)}
+                  aria-describedby={
+                    regFieldErrors.farm_size_hectares ? 'public-reg-farm-size-error' : undefined
                   }
                   placeholder="e.g. 2.0"
-                  className="input-field mt-1.5"
+                  className={getRegInputClass('farm_size_hectares')}
                 />
+                {regFieldErrors.farm_size_hectares && (
+                  <p id="public-reg-farm-size-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {regFieldErrors.farm_size_hectares}
+                  </p>
+                )}
               </div>
             </div>
 
             {/* NDPA 2023 Explicit Consent Checkbox */}
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-              <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
-                <input
-                  type="checkbox"
-                  required
-                  checked={regForm.consent_given}
-                  onChange={(e) => setRegForm((f) => ({ ...f, consent_given: e.target.checked }))}
-                  className="mt-1 h-4 w-4 shrink-0 rounded border-stone-300 text-emerald-700 focus:ring-emerald-700"
-                />
-                <span>
-                  <strong className="inline-flex items-center gap-1 text-slate-900">
-                    <ShieldCheck className="h-4 w-4 text-emerald-700" />
-                    NDPA 2023 Data Consent:
-                  </strong>{' '}
-                  I consent to PADP securely storing my registration details solely for agricultural
-                  extension visits, verification by my local Zonal Office, and programme outreach.
-                  My personal details will never be published publicly.
-                </span>
-              </label>
+            <div>
+              <div
+                className={`rounded-xl border p-4 ${
+                  regFieldErrors.consent_given
+                    ? 'border-rose-600 bg-rose-50/40'
+                    : 'border-stone-200 bg-stone-50'
+                }`}
+              >
+                <label className="flex cursor-pointer items-start gap-3 text-sm leading-relaxed text-slate-700">
+                  <input
+                    id="public-reg-consent"
+                    type="checkbox"
+                    required
+                    checked={regForm.consent_given}
+                    onChange={(e) => handleRegFieldChange('consent_given', e.target.checked)}
+                    onBlur={() => validateRegField('consent_given', regForm)}
+                    aria-invalid={Boolean(regFieldErrors.consent_given)}
+                    aria-describedby={
+                      regFieldErrors.consent_given ? 'public-reg-consent-error' : undefined
+                    }
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-stone-300 text-emerald-700 focus:ring-emerald-700"
+                  />
+                  <span>
+                    <strong className="inline-flex items-center gap-1 text-slate-900">
+                      <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                      NDPA 2023 Data Consent:
+                    </strong>{' '}
+                    I consent to PADP securely storing my registration details solely for agricultural
+                    extension visits, verification by my local Zonal Office, and programme outreach.
+                    My personal details will never be published publicly.
+                  </span>
+                </label>
+              </div>
+              {regFieldErrors.consent_given && (
+                <p id="public-reg-consent-error" className="mt-1 text-xs text-rose-700" role="alert">
+                  {regFieldErrors.consent_given}
+                </p>
+              )}
             </div>
 
             <div className="flex justify-end gap-3 pt-4">
@@ -1541,7 +1720,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               </button>
               <button
                 type="submit"
-                disabled={regSubmitting || !regForm.consent_given}
+                disabled={regSubmitting}
                 className="btn-primary min-h-[44px] px-6 py-2 text-sm"
               >
                 {regSubmitting ? 'Submitting...' : 'Submit Registration'}

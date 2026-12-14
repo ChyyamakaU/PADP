@@ -11,27 +11,12 @@ import {
   createHttpError,
   validateHierarchyAndScope,
 } from '../utils/scope.js';
+import { validateOfficerFarmerRegistration } from '../validators/farmerRegistrationValidator.js';
 
 const router = Router();
 
 const uuidSchema = z.string().uuid();
 const optionalId = z.union([z.coerce.number().int().positive(), z.null()]).optional();
-
-const createFarmerSchema = z.object({
-  full_name: z.string().trim().min(2, 'Full name is required').max(150),
-  phone: z.string().trim().min(7, 'Valid phone number is required').max(30),
-  gender: z.enum(['Male', 'Female', 'Not Specified']).optional().default('Not Specified'),
-  is_wia_member: z.boolean().optional().default(false),
-  farmer_group: z.string().trim().max(150).optional().nullable(),
-  is_contact_farmer: z.boolean().optional().default(false),
-  zone_id: optionalId,
-  block_id: optionalId,
-  cell_id: optionalId,
-  village_id: optionalId,
-  village_name_text: z.string().trim().max(150).optional().nullable(),
-  primary_crops: z.string().trim().min(2, 'Primary crops are required').max(500),
-  farm_size_hectares: z.union([z.coerce.number().min(0).max(10000), z.null()]).optional(),
-});
 
 const verifyFarmerSchema = z.object({
   verification_status: z.enum(['VERIFIED', 'REJECTED']),
@@ -155,17 +140,27 @@ router.get('/', authenticate, async (req, res, next) => {
   }
 });
 
-router.post('/', authenticate, validateBody(createFarmerSchema), async (req, res, next) => {
+router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, res, next) => {
   try {
     const body = req.body;
     const normalizedPhone = normalizeNigerianPhone(body.phone);
     if (!normalizedPhone || normalizedPhone.length < 10) {
-      return res.status(400).json({ error: 'Please provide a valid Nigerian phone number' });
+      return res.status(400).json({
+        message: 'Please correct the highlighted registration fields.',
+        errors: {
+          phone: 'Enter a valid Nigerian phone number (e.g., 08031234567 or +2348031234567)',
+        },
+      });
     }
 
     const targetZoneId = body.zone_id ?? (req.user.role !== 'PM' ? req.user.zone_id : null);
     if (!targetZoneId) {
-      return res.status(400).json({ error: 'zone_id is required' });
+      return res.status(400).json({
+        message: 'Please correct the highlighted registration fields.',
+        errors: {
+          zone_id: 'Please select an agricultural zone',
+        },
+      });
     }
 
     const targetBlockId = body.block_id ?? (req.user.role === 'FIELD_OFFICER' ? req.user.block_id : null);
@@ -185,10 +180,14 @@ router.post('/', authenticate, validateBody(createFarmerSchema), async (req, res
         [normalizedPhone],
       );
       if (dupPhone.rowCount > 0) {
-        throw createHttpError(
+        const err = createHttpError(
           409,
           `A farmer with phone ${normalizedPhone} is already registered (${dupPhone.rows[0].farmer_code})`,
         );
+        err.fieldErrors = {
+          phone: `Phone ${normalizedPhone} is already registered (${dupPhone.rows[0].farmer_code})`,
+        };
+        throw err;
       }
 
       let villageNameText = body.village_name_text ?? null;
@@ -278,6 +277,12 @@ router.post('/', authenticate, validateBody(createFarmerSchema), async (req, res
 
     return res.status(201).json({ farmer: createdFarmer });
   } catch (error) {
+    if (error?.fieldErrors) {
+      return res.status(error.status || 400).json({
+        message: error.message,
+        errors: error.fieldErrors,
+      });
+    }
     return next(error);
   }
 });

@@ -15,6 +15,12 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+import {
+  NAME_PATTERN,
+  normalizePhoneForValidation,
+  validateOfficerRegistrationField,
+  validateOfficerRegistrationForm,
+} from '../utils/farmerRegistrationValidation.js';
 
 const INITIAL_REGISTER_FORM = {
   full_name: '',
@@ -53,6 +59,7 @@ export default function FarmersPage() {
   const [registerOpen, setRegisterOpen] = useState(false);
   const [registerForm, setRegisterForm] = useState(INITIAL_REGISTER_FORM);
   const [registerError, setRegisterError] = useState('');
+  const [registerFieldErrors, setRegisterFieldErrors] = useState({});
   const [registerSubmitting, setRegisterSubmitting] = useState(false);
 
   // Verify Modal state
@@ -115,6 +122,7 @@ export default function FarmersPage() {
   // Open Register modal with locked defaults for non-PM users
   const openRegisterModal = () => {
     setRegisterError('');
+    setRegisterFieldErrors({});
     setRegisterForm({
       ...INITIAL_REGISTER_FORM,
       zone_id: !isPm && user?.zone_id ? String(user.zone_id) : geo.zones[0] ? String(geo.zones[0].id) : '',
@@ -138,15 +146,113 @@ export default function FarmersPage() {
     [geo.villages, registerForm.cell_id],
   );
 
+  const getOfficerValidationContext = (formSnapshot) => ({
+    zones: geo.zones,
+    blocks: geo.blocks.filter((b) => String(b.zone_id) === String(formSnapshot.zone_id)),
+    cells: geo.cells.filter((c) => String(c.block_id) === String(formSnapshot.block_id)),
+    villages: geo.villages.filter((v) => String(v.cell_id) === String(formSnapshot.cell_id)),
+  });
+
+  const validateRegisterField = (fieldName, formSnapshot) => {
+    const message = validateOfficerRegistrationField(
+      fieldName,
+      formSnapshot,
+      getOfficerValidationContext(formSnapshot),
+    );
+    setRegisterFieldErrors((prev) => {
+      if (!message) {
+        if (!prev[fieldName]) return prev;
+        const next = { ...prev };
+        delete next[fieldName];
+        return next;
+      }
+      return { ...prev, [fieldName]: message };
+    });
+    return message;
+  };
+
+  const handleRegisterFieldChange = (fieldName, value) => {
+    let nextForm;
+    if (fieldName === 'zone_id') {
+      nextForm = { ...registerForm, zone_id: value, block_id: '', cell_id: '', village_id: '' };
+    } else if (fieldName === 'block_id') {
+      nextForm = { ...registerForm, block_id: value, cell_id: '', village_id: '' };
+    } else if (fieldName === 'cell_id') {
+      nextForm = { ...registerForm, cell_id: value, village_id: '' };
+    } else if (fieldName === 'village_id') {
+      const selected = regVillages.find((v) => String(v.id) === value);
+      nextForm = {
+        ...registerForm,
+        village_id: value,
+        village_name_text: selected ? selected.name : registerForm.village_name_text,
+      };
+    } else {
+      nextForm = { ...registerForm, [fieldName]: value };
+    }
+
+    setRegisterForm(nextForm);
+
+    if (fieldName === 'zone_id' || fieldName === 'block_id' || fieldName === 'cell_id') {
+      setRegisterFieldErrors((prev) => {
+        const next = { ...prev };
+        if (fieldName === 'zone_id') {
+          delete next.block_id;
+          delete next.cell_id;
+          delete next.village_id;
+        } else if (fieldName === 'block_id') {
+          delete next.cell_id;
+          delete next.village_id;
+        } else if (fieldName === 'cell_id') {
+          delete next.village_id;
+        }
+        return next;
+      });
+    }
+
+    if (fieldName === 'full_name') {
+      if ((value && !NAME_PATTERN.test(value)) || registerFieldErrors.full_name) {
+        validateRegisterField('full_name', nextForm);
+      }
+      return;
+    }
+
+    if (registerFieldErrors[fieldName]) {
+      validateRegisterField(fieldName, nextForm);
+    }
+    if (fieldName === 'village_id' && registerFieldErrors.village_name_text) {
+      validateRegisterField('village_name_text', nextForm);
+    }
+  };
+
+  const getRegisterInputClass = (fieldName) =>
+    `input-field mt-1${
+      registerFieldErrors[fieldName]
+        ? ' border-rose-600 focus:border-rose-600 focus:ring-rose-600/20'
+        : ''
+    }`;
+
   const handleRegisterSubmit = async (event) => {
     event.preventDefault();
     setRegisterError('');
+
+    const validationErrors = validateOfficerRegistrationForm(
+      registerForm,
+      getOfficerValidationContext(registerForm),
+    );
+
+    if (Object.keys(validationErrors).length > 0) {
+      setRegisterFieldErrors(validationErrors);
+      setRegisterError('Please correct the highlighted registration fields.');
+      return;
+    }
+
+    setRegisterFieldErrors({});
     setRegisterSubmitting(true);
 
     try {
       const payload = {
         full_name: registerForm.full_name.trim(),
-        phone: registerForm.phone.trim(),
+        phone: normalizePhoneForValidation(registerForm.phone),
         gender: registerForm.gender,
         primary_crops: registerForm.primary_crops.trim(),
         farm_size_hectares:
@@ -165,6 +271,9 @@ export default function FarmersPage() {
       setRegisterOpen(false);
       await loadFarmers();
     } catch (err) {
+      if (err?.data?.errors && typeof err.data.errors === 'object') {
+        setRegisterFieldErrors(err.data.errors);
+      }
       setRegisterError(err.message || 'Could not register farmer');
     } finally {
       setRegisterSubmitting(false);
@@ -464,9 +573,12 @@ export default function FarmersPage() {
             : 'Registrations submitted by Field Officers enter the verification queue as PENDING.'
         }
       >
-        <form onSubmit={handleRegisterSubmit} className="space-y-4">
+        <form noValidate onSubmit={handleRegisterSubmit} className="space-y-4">
           {registerError && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
+            <div
+              className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+              role="alert"
+            >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
               <span>{registerError}</span>
             </div>
@@ -474,84 +586,145 @@ export default function FarmersPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-semibold text-slate-700">Full Name *</label>
+              <label htmlFor="officer-reg-full-name" className="block text-sm font-semibold text-slate-700">
+                Full Name *
+              </label>
               <input
+                id="officer-reg-full-name"
                 type="text"
                 required
                 value={registerForm.full_name}
-                onChange={(e) => setRegisterForm((f) => ({ ...f, full_name: e.target.value }))}
+                onChange={(e) => handleRegisterFieldChange('full_name', e.target.value)}
+                onBlur={() => validateRegisterField('full_name', registerForm)}
+                aria-invalid={Boolean(registerFieldErrors.full_name)}
+                aria-describedby={registerFieldErrors.full_name ? 'officer-reg-full-name-error' : undefined}
                 placeholder="e.g. Ngo Talatu Dung"
-                className="input-field mt-1"
+                className={getRegisterInputClass('full_name')}
               />
+              {registerFieldErrors.full_name && (
+                <p id="officer-reg-full-name-error" className="mt-1 text-xs text-rose-700" role="alert">
+                  {registerFieldErrors.full_name}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700">
+              <label htmlFor="officer-reg-phone" className="block text-sm font-semibold text-slate-700">
                 Phone Number * (Nigerian format)
               </label>
               <input
+                id="officer-reg-phone"
                 type="tel"
                 required
                 value={registerForm.phone}
-                onChange={(e) => setRegisterForm((f) => ({ ...f, phone: e.target.value }))}
-                placeholder="0803... or +234803..."
-                className="input-field mt-1"
+                onChange={(e) => handleRegisterFieldChange('phone', e.target.value)}
+                onBlur={() => validateRegisterField('phone', registerForm)}
+                aria-invalid={Boolean(registerFieldErrors.phone)}
+                aria-describedby={registerFieldErrors.phone ? 'officer-reg-phone-error' : undefined}
+                placeholder="08031234567 or +2348031234567"
+                className={getRegisterInputClass('phone')}
               />
+              {registerFieldErrors.phone && (
+                <p id="officer-reg-phone-error" className="mt-1 text-xs text-rose-700" role="alert">
+                  {registerFieldErrors.phone}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700">Gender</label>
+              <label htmlFor="officer-reg-gender" className="block text-sm font-semibold text-slate-700">
+                Gender
+              </label>
               <select
+                id="officer-reg-gender"
                 value={registerForm.gender}
-                onChange={(e) => setRegisterForm((f) => ({ ...f, gender: e.target.value }))}
-                className="input-field mt-1"
+                onChange={(e) => handleRegisterFieldChange('gender', e.target.value)}
+                onBlur={() => validateRegisterField('gender', registerForm)}
+                aria-invalid={Boolean(registerFieldErrors.gender)}
+                aria-describedby={registerFieldErrors.gender ? 'officer-reg-gender-error' : undefined}
+                className={getRegisterInputClass('gender')}
               >
                 <option value="Not Specified">Not Specified</option>
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
               </select>
+              {registerFieldErrors.gender && (
+                <p id="officer-reg-gender-error" className="mt-1 text-xs text-rose-700" role="alert">
+                  {registerFieldErrors.gender}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700">
+              <label htmlFor="officer-reg-farm-size" className="block text-sm font-semibold text-slate-700">
                 Farm Size (Hectares)
               </label>
               <input
+                id="officer-reg-farm-size"
                 type="number"
                 step="0.05"
-                min="0"
+                min="0.05"
+                max="10000"
                 value={registerForm.farm_size_hectares}
-                onChange={(e) =>
-                  setRegisterForm((f) => ({ ...f, farm_size_hectares: e.target.value }))
+                onChange={(e) => handleRegisterFieldChange('farm_size_hectares', e.target.value)}
+                onBlur={() => validateRegisterField('farm_size_hectares', registerForm)}
+                aria-invalid={Boolean(registerFieldErrors.farm_size_hectares)}
+                aria-describedby={
+                  registerFieldErrors.farm_size_hectares ? 'officer-reg-farm-size-error' : undefined
                 }
                 placeholder="e.g. 2.5"
-                className="input-field mt-1"
+                className={getRegisterInputClass('farm_size_hectares')}
               />
+              {registerFieldErrors.farm_size_hectares && (
+                <p id="officer-reg-farm-size-error" className="mt-1 text-xs text-rose-700" role="alert">
+                  {registerFieldErrors.farm_size_hectares}
+                </p>
+              )}
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold text-slate-700">Primary Crops *</label>
+              <label htmlFor="officer-reg-crops" className="block text-sm font-semibold text-slate-700">
+                Primary Crops *
+              </label>
               <input
+                id="officer-reg-crops"
                 type="text"
                 required
                 value={registerForm.primary_crops}
-                onChange={(e) => setRegisterForm((f) => ({ ...f, primary_crops: e.target.value }))}
+                onChange={(e) => handleRegisterFieldChange('primary_crops', e.target.value)}
+                onBlur={() => validateRegisterField('primary_crops', registerForm)}
+                aria-invalid={Boolean(registerFieldErrors.primary_crops)}
+                aria-describedby={registerFieldErrors.primary_crops ? 'officer-reg-crops-error' : undefined}
                 placeholder="e.g. Irish Potato, Maize, Acha, Vegetables"
-                className="input-field mt-1"
+                className={getRegisterInputClass('primary_crops')}
               />
+              {registerFieldErrors.primary_crops && (
+                <p id="officer-reg-crops-error" className="mt-1 text-xs text-rose-700" role="alert">
+                  {registerFieldErrors.primary_crops}
+                </p>
+              )}
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-sm font-semibold text-slate-700">
+              <label htmlFor="officer-reg-group" className="block text-sm font-semibold text-slate-700">
                 Farmer Group / Cooperative
               </label>
               <input
+                id="officer-reg-group"
                 type="text"
                 value={registerForm.farmer_group}
-                onChange={(e) => setRegisterForm((f) => ({ ...f, farmer_group: e.target.value }))}
+                onChange={(e) => handleRegisterFieldChange('farmer_group', e.target.value)}
+                onBlur={() => validateRegisterField('farmer_group', registerForm)}
+                aria-invalid={Boolean(registerFieldErrors.farmer_group)}
+                aria-describedby={registerFieldErrors.farmer_group ? 'officer-reg-group-error' : undefined}
                 placeholder="e.g. Heipang Women Potato Growers"
-                className="input-field mt-1"
+                className={getRegisterInputClass('farmer_group')}
               />
+              {registerFieldErrors.farmer_group && (
+                <p id="officer-reg-group-error" className="mt-1 text-xs text-rose-700" role="alert">
+                  {registerFieldErrors.farmer_group}
+                </p>
+              )}
             </div>
           </div>
 
@@ -587,21 +760,19 @@ export default function FarmersPage() {
             </p>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-semibold text-slate-700">Zone *</label>
+                <label htmlFor="officer-reg-zone" className="block text-sm font-semibold text-slate-700">
+                  Zone *
+                </label>
                 <select
+                  id="officer-reg-zone"
                   required
                   disabled={zoneLocked}
                   value={registerForm.zone_id}
-                  onChange={(e) =>
-                    setRegisterForm((f) => ({
-                      ...f,
-                      zone_id: e.target.value,
-                      block_id: '',
-                      cell_id: '',
-                      village_id: '',
-                    }))
-                  }
-                  className="input-field mt-1"
+                  onChange={(e) => handleRegisterFieldChange('zone_id', e.target.value)}
+                  onBlur={() => validateRegisterField('zone_id', registerForm)}
+                  aria-invalid={Boolean(registerFieldErrors.zone_id)}
+                  aria-describedby={registerFieldErrors.zone_id ? 'officer-reg-zone-error' : undefined}
+                  className={getRegisterInputClass('zone_id')}
                 >
                   <option value="">Select zone</option>
                   {geo.zones.map((z) => (
@@ -610,22 +781,26 @@ export default function FarmersPage() {
                     </option>
                   ))}
                 </select>
+                {registerFieldErrors.zone_id && (
+                  <p id="officer-reg-zone-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {registerFieldErrors.zone_id}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700">Block</label>
+                <label htmlFor="officer-reg-block" className="block text-sm font-semibold text-slate-700">
+                  Block
+                </label>
                 <select
+                  id="officer-reg-block"
                   disabled={blockLocked || !registerForm.zone_id}
                   value={registerForm.block_id}
-                  onChange={(e) =>
-                    setRegisterForm((f) => ({
-                      ...f,
-                      block_id: e.target.value,
-                      cell_id: '',
-                      village_id: '',
-                    }))
-                  }
-                  className="input-field mt-1"
+                  onChange={(e) => handleRegisterFieldChange('block_id', e.target.value)}
+                  onBlur={() => validateRegisterField('block_id', registerForm)}
+                  aria-invalid={Boolean(registerFieldErrors.block_id)}
+                  aria-describedby={registerFieldErrors.block_id ? 'officer-reg-block-error' : undefined}
+                  className={getRegisterInputClass('block_id')}
                 >
                   <option value="">Select block</option>
                   {regBlocks.map((b) => (
@@ -634,21 +809,26 @@ export default function FarmersPage() {
                     </option>
                   ))}
                 </select>
+                {registerFieldErrors.block_id && (
+                  <p id="officer-reg-block-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {registerFieldErrors.block_id}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700">Cell</label>
+                <label htmlFor="officer-reg-cell" className="block text-sm font-semibold text-slate-700">
+                  Cell
+                </label>
                 <select
+                  id="officer-reg-cell"
                   disabled={cellLocked || !registerForm.block_id}
                   value={registerForm.cell_id}
-                  onChange={(e) =>
-                    setRegisterForm((f) => ({
-                      ...f,
-                      cell_id: e.target.value,
-                      village_id: '',
-                    }))
-                  }
-                  className="input-field mt-1"
+                  onChange={(e) => handleRegisterFieldChange('cell_id', e.target.value)}
+                  onBlur={() => validateRegisterField('cell_id', registerForm)}
+                  aria-invalid={Boolean(registerFieldErrors.cell_id)}
+                  aria-describedby={registerFieldErrors.cell_id ? 'officer-reg-cell-error' : undefined}
+                  className={getRegisterInputClass('cell_id')}
                 >
                   <option value="">Select cell</option>
                   {regCells.map((c) => (
@@ -657,22 +837,28 @@ export default function FarmersPage() {
                     </option>
                   ))}
                 </select>
+                {registerFieldErrors.cell_id && (
+                  <p id="officer-reg-cell-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {registerFieldErrors.cell_id}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-700">Village</label>
+                <label htmlFor="officer-reg-village" className="block text-sm font-semibold text-slate-700">
+                  Village
+                </label>
                 <select
+                  id="officer-reg-village"
                   disabled={!registerForm.cell_id}
                   value={registerForm.village_id}
-                  onChange={(e) => {
-                    const selected = regVillages.find((v) => String(v.id) === e.target.value);
-                    setRegisterForm((f) => ({
-                      ...f,
-                      village_id: e.target.value,
-                      village_name_text: selected ? selected.name : f.village_name_text,
-                    }));
-                  }}
-                  className="input-field mt-1"
+                  onChange={(e) => handleRegisterFieldChange('village_id', e.target.value)}
+                  onBlur={() => validateRegisterField('village_id', registerForm)}
+                  aria-invalid={Boolean(registerFieldErrors.village_id)}
+                  aria-describedby={
+                    registerFieldErrors.village_id ? 'officer-reg-village-error' : undefined
+                  }
+                  className={getRegisterInputClass('village_id')}
                 >
                   <option value="">Select village</option>
                   {regVillages.map((v) => (
@@ -681,26 +867,46 @@ export default function FarmersPage() {
                     </option>
                   ))}
                 </select>
+                {registerFieldErrors.village_id && (
+                  <p id="officer-reg-village-error" className="mt-1 text-xs text-rose-700" role="alert">
+                    {registerFieldErrors.village_id}
+                  </p>
+                )}
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-sm font-semibold text-slate-700">
+                <label htmlFor="officer-reg-village-text" className="block text-sm font-semibold text-slate-700">
                   Community / Village Name (Optional Free-Text)
                 </label>
                 <input
+                  id="officer-reg-village-text"
                   type="text"
                   value={registerForm.village_name_text}
-                  onChange={(e) =>
-                    setRegisterForm((f) => ({ ...f, village_name_text: e.target.value }))
+                  onChange={(e) => handleRegisterFieldChange('village_name_text', e.target.value)}
+                  onBlur={() => validateRegisterField('village_name_text', registerForm)}
+                  aria-invalid={Boolean(registerFieldErrors.village_name_text)}
+                  aria-describedby={
+                    registerFieldErrors.village_name_text
+                      ? 'officer-reg-village-text-error'
+                      : undefined
                   }
                   placeholder="Enter community name if not listed above"
-                  className="input-field mt-1"
+                  className={getRegisterInputClass('village_name_text')}
                 />
+                {registerFieldErrors.village_name_text && (
+                  <p
+                    id="officer-reg-village-text-error"
+                    className="mt-1 text-xs text-rose-700"
+                    role="alert"
+                  >
+                    {registerFieldErrors.village_name_text}
+                  </p>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex items-center justify-end gap-2.5 pt-4">
             <button
               type="button"
               onClick={() => setRegisterOpen(false)}
