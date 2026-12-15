@@ -5,9 +5,9 @@ import {
   MapPin,
   Sprout,
   Users,
+  X,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import Modal from '../components/Modal.jsx';
 import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
 
 const HERO_SLIDES = [
@@ -48,10 +48,50 @@ const INSTITUTIONAL_PARTNERS = [
 ];
 
 const CATEGORY_BADGE_STYLES = {
-  CROP_ADVISORIES: 'bg-emerald-50 text-emerald-800',
-  ANNOUNCEMENTS: 'bg-sky-50 text-sky-900',
-  FIELD_REPORTS: 'bg-stone-200 text-slate-800',
+  CROP_ADVISORIES: 'bg-emerald-100 text-emerald-800',
+  ANNOUNCEMENTS: 'bg-sky-100 text-sky-800',
+  FIELD_REPORTS: 'bg-indigo-100 text-indigo-800',
 };
+
+const ADVISORY_FALLBACK_IMAGES = [
+  '/news/crop-advisory-highland.jpg',
+  '/news/demo-farm-field-day.jpg',
+  '/news/southern-rice-bunding.jpg',
+  '/news/plateau-harvest-produce.jpg',
+  '/news/extension-field-walk.jpg',
+  '/news/wia-processing-workshop.jpg',
+];
+
+function resolveNewsImage(item, fallbackIndex = 0) {
+  if (item?.imageUrl) return item.imageUrl;
+  if (item?.image_url) return item.image_url;
+
+  const haystack = `${item?.crop_focus || ''} ${item?.topic || ''} ${item?.title || ''}`.toLowerCase();
+  if (/rice|shinkafa|bund|water|irrigat/.test(haystack)) {
+    return '/news/southern-rice-bunding.jpg';
+  }
+  if (/wia|women|mata|process|solar|dry|tomato|tumatir/.test(haystack)) {
+    return '/news/wia-processing-workshop.jpg';
+  }
+  if (/harvest|girbi|storage|sort|post-harvest/.test(haystack)) {
+    return '/news/plateau-harvest-produce.jpg';
+  }
+  if (/demo|ridge|maize|masara|calendar|plant/.test(haystack)) {
+    return '/news/demo-farm-field-day.jpg';
+  }
+  if (/potato|dankali|blight|pest|scout/.test(haystack)) {
+    return '/news/crop-advisory-highland.jpg';
+  }
+  return ADVISORY_FALLBACK_IMAGES[fallbackIndex % ADVISORY_FALLBACK_IMAGES.length];
+}
+
+function parseCropList(cropFocus) {
+  if (!cropFocus) return [];
+  return String(cropFocus)
+    .split(/[,;&]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
 
 const ABOUT_SUMMARY_ICONS = {
   disciplines: Layers,
@@ -152,6 +192,7 @@ export default function PublicWebsitePage({
   const statusLabels = t('programmes.statuses');
   const newsTabs = t('advisories.tabs');
   const newsCategoryBadges = t('advisories.categoryBadges');
+  const newsReadLinks = t('advisories.readLinks');
   const localizedAnnouncements = t('advisories.announcements');
   const localizedFieldReports = t('advisories.fieldReports');
 
@@ -163,6 +204,7 @@ export default function PublicWebsitePage({
   const statsSectionRef = useRef(null);
   const [activeQuickAction, setActiveQuickAction] = useState(0);
   const [selectedNewsCategory, setSelectedNewsCategory] = useState('ALL');
+  const [showAllNews, setShowAllNews] = useState(false);
   const [readingUpdate, setReadingUpdate] = useState(null);
   const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
   const [programmeScrollPct, setProgrammeScrollPct] = useState(0);
@@ -212,15 +254,43 @@ export default function PublicWebsitePage({
   const zones = overview?.zones || [];
   const stats = overview?.stats || null;
 
+  // Escape-key & body scroll lock for full article modal
+  useEffect(() => {
+    if (!readingUpdate) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setReadingUpdate(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [readingUpdate]);
+
   // Combine live Crop Advisories from /api/public/overview with bilingual Announcements & Field Reports
   const allNewsItems = useMemo(() => {
-    const mappedAdvisories = liveAdvisories.map((adv) => ({
+    const mappedAdvisories = liveAdvisories.map((adv, idx) => ({
       ...adv,
       id: `adv-${adv.id}`,
       category: 'CROP_ADVISORIES',
+      imageUrl: resolveNewsImage(adv, idx),
     }));
-    const announcements = Array.isArray(localizedAnnouncements) ? localizedAnnouncements : [];
-    const fieldReports = Array.isArray(localizedFieldReports) ? localizedFieldReports : [];
+    const announcements = (Array.isArray(localizedAnnouncements) ? localizedAnnouncements : []).map(
+      (item, idx) => ({
+        ...item,
+        imageUrl: resolveNewsImage(item, idx),
+      }),
+    );
+    const fieldReports = (Array.isArray(localizedFieldReports) ? localizedFieldReports : []).map(
+      (item, idx) => ({
+        ...item,
+        imageUrl: resolveNewsImage(item, idx),
+      }),
+    );
     return [...mappedAdvisories, ...announcements, ...fieldReports].sort(
       (a, b) => parseSortableTime(b.published_at) - parseSortableTime(a.published_at),
     );
@@ -231,9 +301,20 @@ export default function PublicWebsitePage({
     return allNewsItems.filter((item) => item.category === selectedNewsCategory);
   }, [allNewsItems, selectedNewsCategory]);
 
+  const visibleNewsItems = useMemo(
+    () => (showAllNews ? filteredNewsItems : filteredNewsItems.slice(0, 3)),
+    [filteredNewsItems, showAllNews],
+  );
+
+  const handleSelectNewsCategory = (categoryId) => {
+    setSelectedNewsCategory(categoryId);
+    setShowAllNews(false);
+  };
+
   const scrollToCropAdvisories = (event) => {
     if (event) event.preventDefault();
     setSelectedNewsCategory('CROP_ADVISORIES');
+    setShowAllNews(false);
     if (typeof window !== 'undefined') {
       window.history.replaceState({}, '', '/#news');
       const target = document.getElementById('news');
@@ -657,25 +738,25 @@ export default function PublicWebsitePage({
         </div>
       </section>
 
-      {/* FILTERABLE NEWS & UPDATES (SUPPORTS BOTH #news AND #advisories) */}
-      <section id="news" className="scroll-mt-24 bg-white py-14 sm:py-16">
+      {/* FILTERABLE NEWS & UPDATES — CLEAN 3-CARD IMAGE PREVIEW (SUPPORTS #news & #advisories) */}
+      <section id="news" className="scroll-mt-24 bg-white">
         <span id="advisories" className="scroll-mt-24" aria-hidden="true" />
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
+            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700">
               {t('advisories.eyebrow')}
             </p>
-            <h2 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
               {t('advisories.heading')}
             </h2>
-            <p className="mt-2 text-base leading-relaxed text-slate-600">
+            <p className="mt-3 text-base text-slate-600">
               {t('advisories.description')}
             </p>
           </div>
 
           {/* 4 Flat Pill Filter Tabs */}
           <div
-            className="mt-6 flex flex-wrap items-center gap-2.5"
+            className="mt-7 flex flex-wrap items-center gap-2.5"
             role="tablist"
             aria-label={t('advisories.tabsAria')}
           >
@@ -687,7 +768,7 @@ export default function PublicWebsitePage({
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  onClick={() => setSelectedNewsCategory(tab.id)}
+                  onClick={() => handleSelectNewsCategory(tab.id)}
                   className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm transition ${
                     isActive
                       ? 'border-emerald-800 bg-emerald-800 font-semibold text-white'
@@ -700,88 +781,105 @@ export default function PublicWebsitePage({
             })}
           </div>
 
-          <div className="mt-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+          {/* 3-Card Image Preview Grid */}
+          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
             {loading && selectedNewsCategory === 'CROP_ADVISORIES' && liveAdvisories.length === 0 ? (
-              Array.from({ length: 2 }).map((_, idx) => (
+              Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-64 animate-pulse rounded-2xl border border-stone-200 bg-stone-50 p-6"
-                />
+                  className="overflow-hidden rounded-2xl border border-slate-200/80 bg-stone-50"
+                >
+                  <div className="aspect-[16/10] w-full animate-pulse bg-emerald-950/10" />
+                  <div className="space-y-3 p-6">
+                    <div className="h-4 w-32 animate-pulse rounded-full bg-stone-200" />
+                    <div className="h-5 w-full animate-pulse rounded bg-stone-200" />
+                    <div className="h-4 w-5/6 animate-pulse rounded bg-stone-200" />
+                  </div>
+                </div>
               ))
-            ) : filteredNewsItems.length === 0 ? (
+            ) : visibleNewsItems.length === 0 ? (
               <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-stone-50 p-10 text-center text-base text-slate-500">
                 {t('advisories.empty')}
               </div>
             ) : (
-              filteredNewsItems.map((item) => {
+              visibleNewsItems.map((item) => {
                 const badgeClass =
-                  CATEGORY_BADGE_STYLES[item.category] || 'bg-emerald-50 text-emerald-800';
+                  CATEGORY_BADGE_STYLES[item.category] || 'bg-emerald-100 text-emerald-800';
                 const badgeLabel =
-                  newsCategoryBadges[item.category] || item.topic || t('advisories.modalFallbackTitle');
+                  newsCategoryBadges[item.category] ||
+                  item.topic ||
+                  t('advisories.modalFallbackTitle');
+                const readLinkLabel =
+                  newsReadLinks[item.category] || t('advisories.readFull');
+
                 return (
                   <article
                     key={item.id}
-                    className="flex h-full flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setReadingUpdate(item)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setReadingUpdate(item);
+                      }
+                    }}
+                    className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-stone-50 transition-colors hover:bg-stone-100/80 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
                   >
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
+                    {/* Top Card Image */}
+                    <div className="aspect-[16/10] w-full overflow-hidden bg-emerald-950/10">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    </div>
+
+                    {/* Card Content */}
+                    <div className="flex flex-1 flex-col justify-between p-6">
+                      <div>
+                        <div className="flex items-center gap-2.5 text-xs">
                           <span
-                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${badgeClass}`}
+                            className={`rounded-full px-2.5 py-1 font-semibold ${badgeClass}`}
                           >
                             {badgeLabel}
                           </span>
-                          {item.topic && item.topic !== badgeLabel && (
-                            <span className="inline-flex rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                              {item.topic}
-                            </span>
-                          )}
+                          <span className="text-slate-500">
+                            • {formatDate(item.published_at, t('advisories.upcoming'))}
+                          </span>
                         </div>
-                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
-                          <MapPin className="h-4 w-4 text-slate-400" />
-                          {cleanZoneName(item.zone_name, t('advisories.stateWide'))}
-                        </span>
+
+                        <h3 className="mt-3.5 line-clamp-2 text-lg font-bold leading-snug text-slate-900">
+                          {item.title}
+                        </h3>
+
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
+                          {item.body}
+                        </p>
                       </div>
 
-                      <h3 className="mt-4 text-xl font-bold leading-snug text-slate-900">
-                        {item.title}
-                      </h3>
-
-                      {item.crop_focus && (
-                        <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
-                          <Sprout className="h-4 w-4 shrink-0" />
-                          <span>
-                            {t('advisories.cropsPrefix')} {item.crop_focus}
-                          </span>
-                        </p>
-                      )}
-
-                      <p className="mt-3 line-clamp-3 text-base leading-relaxed text-slate-600">
-                        {item.body}
-                      </p>
-                    </div>
-
-                    <div className="mt-5 flex items-center justify-between gap-4 pt-4">
-                      <p className="min-w-0 truncate text-sm text-slate-500">
-                        <span className="font-semibold text-slate-800">{item.author_title}</span>
-                        <span className="mx-1.5" aria-hidden="true">
-                          •
-                        </span>
-                        <span>{formatDate(item.published_at, t('advisories.upcoming'))}</span>
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setReadingUpdate(item)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-700 hover:bg-emerald-50"
-                      >
-                        {t('advisories.readFull')}
-                      </button>
+                      <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
+                        {readLinkLabel}
+                      </span>
                     </div>
                   </article>
                 );
               })
             )}
           </div>
+
+          {filteredNewsItems.length > 3 && (
+            <div className="mt-10 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setShowAllNews((prev) => !prev)}
+                className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 transition-colors hover:bg-stone-50"
+              >
+                {showAllNews ? t('advisories.showLessCta') : t('advisories.viewAllCta')}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -951,53 +1049,120 @@ export default function PublicWebsitePage({
         </div>
       </section>
 
-      {/* Read Full News / Advisory Modal */}
-      <Modal
-        isOpen={Boolean(readingUpdate)}
-        onClose={() => setReadingUpdate(null)}
-        title={readingUpdate?.title || t('advisories.modalFallbackTitle')}
-        subtitle={
-          readingUpdate
-            ? `${newsCategoryBadges[readingUpdate.category] || readingUpdate.topic} • ${cleanZoneName(
-                readingUpdate.zone_name,
-                t('advisories.stateWide'),
-              )} • ${t('advisories.publishedLabel')} ${formatDate(
-                readingUpdate.published_at,
-                t('advisories.upcoming'),
-              )}`
-            : ''
-        }
-        size="lg"
-      >
-        {readingUpdate && (
-          <div className="space-y-5">
-            {readingUpdate.crop_focus && (
-              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
-                <Sprout className="h-4 w-4" />
-                {t('advisories.cropFocusLabel')} {readingUpdate.crop_focus}
-              </div>
-            )}
-
-            <div className="whitespace-pre-line text-[17px] leading-relaxed text-slate-700">
-              {readingUpdate.body}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-slate-500">
-              <span>
-                {t('advisories.issuedByLabel')}{' '}
-                <strong className="text-slate-800">{readingUpdate.author_title}</strong>
-              </span>
+      {/* Click-to-Read Full Article Modal (Zero Horizontal Divider Lines) */}
+      {readingUpdate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="news-article-modal-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setReadingUpdate(null);
+            }
+          }}
+        >
+          <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+            {/* Full-Width Top Photograph with Floating Close Button */}
+            <div className="relative h-56 w-full shrink-0 bg-emerald-950/10 sm:h-64">
+              <img
+                src={readingUpdate.imageUrl}
+                alt={readingUpdate.title}
+                className="h-full w-full object-cover"
+              />
               <button
                 type="button"
                 onClick={() => setReadingUpdate(null)}
-                className="btn-secondary min-h-[44px] px-5 py-2 text-base"
+                aria-label={t('advisories.closeModalAria')}
+                className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-800 shadow-sm transition-colors hover:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
               >
-                {t('advisories.closeAdvisory')}
+                <X className="h-5 w-5" />
               </button>
             </div>
+
+            {/* Scrollable Article Content */}
+            <div className="overflow-y-auto p-6 sm:p-8">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                <span
+                  className={`rounded-full px-2.5 py-1 font-semibold ${
+                    CATEGORY_BADGE_STYLES[readingUpdate.category] ||
+                    'bg-emerald-100 text-emerald-800'
+                  }`}
+                >
+                  {newsCategoryBadges[readingUpdate.category] ||
+                    readingUpdate.topic ||
+                    t('advisories.modalFallbackTitle')}
+                </span>
+                <span className="text-slate-500">
+                  • {formatDate(readingUpdate.published_at, t('advisories.upcoming'))}
+                </span>
+              </div>
+
+              <h3
+                id="news-article-modal-title"
+                className="mt-4 text-2xl font-bold leading-snug tracking-tight text-slate-900 sm:text-3xl"
+              >
+                {readingUpdate.title}
+              </h3>
+
+              {/* Issuing Desk & Zone Metadata Block */}
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-stone-50 px-4 py-3 text-sm text-slate-600">
+                <span>
+                  {t('advisories.issuedByLabel')}:{' '}
+                  <strong className="font-semibold text-slate-900">
+                    {readingUpdate.author_title}
+                  </strong>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 shrink-0 text-emerald-700" />
+                  <strong className="font-semibold text-slate-900">
+                    {cleanZoneName(readingUpdate.zone_name, t('advisories.stateWide'))}
+                  </strong>
+                </span>
+              </div>
+
+              {/* Affected Crops as Soft bg-stone-100 Pills */}
+              {parseCropList(readingUpdate.crop_focus).length > 0 && (
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {t('advisories.cropFocusLabel')}:
+                  </span>
+                  {parseCropList(readingUpdate.crop_focus).map((crop) => (
+                    <span
+                      key={crop}
+                      className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-slate-800"
+                    >
+                      {crop}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Full Multi-Paragraph Article Text */}
+              <div className="mt-6 space-y-4 text-base leading-relaxed text-slate-700">
+                {String(readingUpdate.body || '')
+                  .split(/\n\s*\n/)
+                  .filter(Boolean)
+                  .map((paragraph, idx) => (
+                    <p key={idx} className="whitespace-pre-line">
+                      {paragraph}
+                    </p>
+                  ))}
+              </div>
+
+              <div className="mt-8 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setReadingUpdate(null)}
+                  className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                >
+                  {t('advisories.closeAdvisory')}
+                </button>
+              </div>
+            </div>
           </div>
-        )}
-      </Modal>
+        </div>
+      )}
     </div>
   );
 }
