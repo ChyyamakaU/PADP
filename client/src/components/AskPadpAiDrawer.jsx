@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client.js';
-import amaAvatar from '../assets/ama-avatar.svg';
 import { useOptionalLanguage } from '../context/LanguageContext.jsx';
 
 const UI_TEXT = {
@@ -1330,9 +1329,9 @@ export default function AskPadpAiDrawer({
         <div className="flex items-center justify-between gap-3 bg-emerald-800 px-5 py-4 text-white">
           <div className="flex min-w-0 items-center gap-3">
             <img
-              src={amaAvatar}
+              src="/ama-avatar.jpg"
               alt={t.name}
-              className="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-600 bg-emerald-100 object-cover"
+              className="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-600 bg-stone-100 object-cover object-top"
             />
             <div className="min-w-0">
               <h2 className="truncate text-base font-bold leading-tight text-white">{t.name}</h2>

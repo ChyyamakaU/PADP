@@ -10,7 +10,6 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client.js';
-import amaAvatar from '../assets/ama-avatar.svg';
 import AskPadpAiDrawer from './AskPadpAiDrawer.jsx';
 import Modal from './Modal.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -1063,20 +1062,29 @@ export default function PublicLayout({
         )}
       </Modal>
 
-      {/* Floating Ask Ama Button */}
+      {/* Ultra-Compact Floating Ask Ama Pill Launcher */}
       <button
         type="button"
         onClick={onOpenAskAi}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 rounded-full bg-emerald-800 py-2 pl-2 pr-4 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
+        className="fixed bottom-5 right-5 z-40 inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-emerald-400/30 bg-emerald-900 py-1.5 pl-2 pr-4 text-white shadow-lg shadow-emerald-950/35 transition-all duration-200 hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2"
         aria-label={t('floatingAi.ariaLabel')}
       >
-        <img
-          src={amaAvatar}
-          alt=""
-          aria-hidden="true"
-          className="h-8 w-8 rounded-full border border-emerald-600 bg-emerald-100 object-cover"
-        />
-        <span>{t('floatingAi.label')}</span>
+        <span className="relative shrink-0">
+          <img
+            src="/ama-avatar.jpg"
+            alt=""
+            aria-hidden="true"
+            className="h-8 w-8 rounded-full bg-stone-100 object-cover object-top ring-2 ring-emerald-400/30"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-400 ring-[1.5px] ring-emerald-900"
+          />
+        </span>
+
+        <span className="shrink-0 select-none text-sm font-semibold leading-none tracking-tight text-white">
+          {t('floatingAi.label')}
+        </span>
       </button>
 
       <AskPadpAiDrawer

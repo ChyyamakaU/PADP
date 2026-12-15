@@ -131,6 +131,12 @@ function AppShell() {
     return null;
   });
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [tabIntent, setTabIntent] = useState(null);
+
+  const handlePortalNavigate = useCallback((tabId, intent = null) => {
+    setActiveTab(tabId);
+    setTabIntent(intent ? { ...intent, tab: tabId, seq: Date.now() } : null);
+  }, []);
 
   const canAccessAdmin = hasRole('PM', 'ZONAL_SUPERVISOR');
 
@@ -264,12 +270,16 @@ function AppShell() {
   }
 
   return (
-    <Layout activeTab={activeTab} onTabChange={setActiveTab} onViewPublic={openPublic}>
-      {activeTab === 'dashboard' && <DashboardPage onNavigate={setActiveTab} />}
-      {activeTab === 'farmers' && <FarmersPage />}
-      {activeTab === 'extension' && <ExtensionPage />}
+    <Layout activeTab={activeTab} onTabChange={(tabId) => handlePortalNavigate(tabId, null)} onViewPublic={openPublic}>
+      {activeTab === 'dashboard' && <DashboardPage onNavigate={handlePortalNavigate} />}
+      {activeTab === 'farmers' && (
+        <FarmersPage initialStatusFilter={tabIntent?.tab === 'farmers' ? tabIntent.status || '' : ''} />
+      )}
+      {activeTab === 'extension' && (
+        <ExtensionPage initialSubTab={tabIntent?.tab === 'extension' ? tabIntent.subTab || 'visits' : 'visits'} />
+      )}
       {activeTab === 'programmes' && <ProgrammesPage />}
-      {activeTab === 'ussd' && <UssdSimulatorPage onNavigate={setActiveTab} />}
+      {activeTab === 'ussd' && <UssdSimulatorPage onNavigate={handlePortalNavigate} />}
       {activeTab === 'admin' && canAccessAdmin && <AdminPage />}
     </Layout>
   );

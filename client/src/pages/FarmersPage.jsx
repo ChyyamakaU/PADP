@@ -60,7 +60,7 @@ const OFFICER_REG_FIELD_IDS = {
   village_name_text: 'officer-reg-village-text',
 };
 
-export default function FarmersPage() {
+export default function FarmersPage({ initialStatusFilter = '' }) {
   const { user, hasRole } = useAuth();
   const isPm = hasRole('PM');
   const canVerify = hasRole('PM', 'ZONAL_SUPERVISOR');
@@ -73,9 +73,15 @@ export default function FarmersPage() {
 
   // Filter state
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
   const [sourceFilter, setSourceFilter] = useState('');
   const [wiaOnly, setWiaOnly] = useState(false);
+
+  useEffect(() => {
+    if (initialStatusFilter) {
+      setStatusFilter(initialStatusFilter);
+    }
+  }, [initialStatusFilter]);
 
   // Register Modal state
   const [registerOpen, setRegisterOpen] = useState(false);

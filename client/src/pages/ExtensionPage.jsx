@@ -50,12 +50,18 @@ function formatDate(value) {
   return d.toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function ExtensionPage() {
+export default function ExtensionPage({ initialSubTab = 'visits' }) {
   const { user, hasRole } = useAuth();
   const isPm = hasRole('PM');
   const canPublishAdvisory = hasRole('PM', 'ZONAL_SUPERVISOR');
 
-  const [subTab, setSubTab] = useState('visits');
+  const [subTab, setSubTab] = useState(initialSubTab || 'visits');
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
   const [aiCases, setAiCases] = useState([]);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');

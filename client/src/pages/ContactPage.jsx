@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   Smartphone,
 } from 'lucide-react';
-import amaAvatar from '../assets/ama-avatar.svg';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { PLATEAU_ZONES_LGAS } from '../data/plateauVillages.js';
 
@@ -588,10 +587,10 @@ export default function ContactPage({ onOpenAskAi }) {
             <aside className="rounded-2xl bg-emerald-950 p-6 text-white sm:p-8 lg:col-span-4">
               <div className="flex items-center gap-3">
                 <img
-                  src={amaAvatar}
+                  src="/ama-avatar.jpg"
                   alt=""
                   aria-hidden="true"
-                  className="h-12 w-12 rounded-full border border-emerald-700 bg-emerald-100 object-cover"
+                  className="h-12 w-12 rounded-full border border-emerald-700 bg-stone-100 object-cover object-top"
                 />
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-300">
                   {t('contactPage.amaCard.eyebrow')}

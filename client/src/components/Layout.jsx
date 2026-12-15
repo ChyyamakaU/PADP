@@ -32,7 +32,7 @@ const NAV_ITEMS = [
 const ROLE_HIERARCHY_META = {
   PM: {
     badge: 'Level 1 • HQ Admin',
-    badgeClass: 'bg-padp-100 text-padp-900 ring-1 ring-inset ring-padp-600/25',
+    badgeClass: 'bg-emerald-100 text-emerald-800',
     canDo: [
       'View and filter M&E analytics across all Plateau State zones',
       'Register, verify, reject, and export farmers across all zones (CSV)',
@@ -47,7 +47,7 @@ const ROLE_HIERARCHY_META = {
   },
   ZONAL_SUPERVISOR: {
     badge: 'Level 2 • Zonal Supervisor',
-    badgeClass: 'bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-600/25',
+    badgeClass: 'bg-sky-100 text-sky-800',
     canDo: [
       'View M&E metrics and export farmers CSV strictly for your assigned zone',
       'Verify or reject pending farmers and assign Block/Cell/Village in your zone',
@@ -64,7 +64,7 @@ const ROLE_HIERARCHY_META = {
   },
   FIELD_OFFICER: {
     badge: 'Level 3 • Field Operations',
-    badgeClass: 'bg-stone-100 text-slate-800 ring-1 ring-inset ring-stone-500/25',
+    badgeClass: 'bg-stone-200 text-slate-800',
     canDo: [
       'View farmers, visits, and queries strictly within your assigned Block / Cell',
       'Register new farmers (submitted as PENDING for supervisor verification)',
@@ -104,6 +104,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
   const currentNav = visibleNavItems.find((item) => item.id === activeTab) || visibleNavItems[0];
   const geoScope = formatUserGeoScope(user);
   const hierarchyMeta = ROLE_HIERARCHY_META[user?.role] || ROLE_HIERARCHY_META.FIELD_OFFICER;
+  const isDashboard = activeTab === 'dashboard';
 
   const handleSelectTab = (tabId) => {
     onTabChange(tabId);
@@ -111,25 +112,25 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col border-r border-[#E7E5DF] bg-white text-slate-800">
-      {/* Brand Header */}
-      <div className="border-b border-stone-200 px-5 py-5">
+    <div className="flex h-full flex-col border-r border-stone-200/80 bg-white text-slate-800">
+      {/* Brand Header (Zero Horizontal Dividers) */}
+      <div className="px-5 pb-4 pt-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-padp-600 text-white">
-              <Sprout className="h-6 w-6" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-800 text-white">
+              <Sprout className="h-5 w-5" />
             </div>
             <div>
               <p className="text-lg font-bold leading-tight tracking-tight text-slate-900">
                 PADP
               </p>
-              <p className="text-[13px] font-medium text-slate-500">Plateau State • Staff Portal</p>
+              <p className="text-xs font-medium text-slate-500">Plateau State • Staff Portal</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-[#FAF9F5] hover:text-slate-900 lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-stone-100 hover:text-slate-900 lg:hidden"
             aria-label="Close navigation"
           >
             <X className="h-5 w-5" />
@@ -137,8 +138,8 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
         </div>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3.5 py-4" aria-label="Main navigation">
+      {/* Calm, Lighter Navigation */}
+      <nav className="flex-1 space-y-1.5 overflow-y-auto px-3.5 py-3" aria-label="Main navigation">
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -147,89 +148,94 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
               key={item.id}
               type="button"
               onClick={() => handleSelectTab(item.id)}
-              className={`flex min-h-[46px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[15px] font-semibold transition ${
+              aria-current={isActive ? 'page' : undefined}
+              className={`group flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${
                 isActive
-                  ? 'bg-padp-600 text-white'
-                  : 'text-slate-700 hover:bg-stone-100 hover:text-slate-900'
+                  ? 'border border-emerald-200/80 bg-emerald-50 font-semibold text-emerald-900'
+                  : 'border border-transparent font-medium text-slate-600 hover:bg-stone-100 hover:text-slate-900'
               }`}
             >
-              <Icon className={`h-5 w-5 shrink-0 ${isActive ? 'text-white' : 'text-padp-600'}`} />
+              <Icon
+                className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                  isActive ? 'text-emerald-700' : 'text-slate-400 group-hover:text-slate-700'
+                }`}
+              />
               <span>{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* User Footer with Clear Hierarchy Level Badge & Permissions Button */}
-      <div className="border-t border-[#E7E5DF] bg-[#FAF9F5] p-4">
-        <div className="space-y-2.5">
+      {/* Bottom Staff Profile Section — Flat Card, Zero Horizontal Dividers */}
+      <div className="p-3.5">
+        <div className="space-y-2.5 rounded-2xl bg-stone-50 p-3.5">
           <div>
             <span
-              className={`inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-bold ${hierarchyMeta.badgeClass}`}
+              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${hierarchyMeta.badgeClass}`}
             >
               {hierarchyMeta.badge}
             </span>
-            <p className="mt-1.5 truncate text-[15px] font-bold text-slate-900">
+            <p className="mt-2 truncate text-sm font-bold text-slate-900">
               {user?.full_name}
             </p>
-            <p className="truncate text-[13px] font-medium text-slate-600">
+            <p className="truncate text-xs font-medium text-slate-500">
               {user?.job_title || user?.role}
             </p>
           </div>
 
-          <div className="flex items-start gap-2 rounded-xl border border-[#E7E5DF] bg-white px-3 py-2 text-[13px] text-slate-700">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-padp-600" />
+          <div className="flex items-start gap-1.5 rounded-xl bg-white px-2.5 py-2 text-xs text-slate-600">
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
             <span className="leading-snug">{geoScope}</span>
           </div>
-        </div>
 
-        <div className="mt-3 space-y-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              setPermissionsOpen(true);
-            }}
-            className="btn-secondary min-h-[40px] w-full px-3 py-1.5 text-sm"
-          >
-            <KeyRound className="h-4 w-4 text-emerald-700" />
-            My Permissions
-          </button>
-
-          {onViewPublic && (
+          <div className="space-y-1.5 pt-0.5">
             <button
               type="button"
               onClick={() => {
                 setMobileOpen(false);
-                onViewPublic();
+                setPermissionsOpen(true);
               }}
-              className="btn-secondary min-h-[40px] w-full px-3 py-1.5 text-sm"
+              className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-stone-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 hover:text-slate-900"
             >
-              <Globe className="h-4 w-4 text-padp-600" />
-              Public Website
+              <KeyRound className="h-3.5 w-3.5 text-emerald-700" />
+              My Permissions
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={logout}
-            className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100"
-          >
-            <LogOut className="h-4 w-4" />
-            Sign Out
-          </button>
+            {onViewPublic && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  onViewPublic();
+                }}
+                className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-stone-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 hover:text-slate-900"
+              >
+                <Globe className="h-3.5 w-3.5 text-emerald-700" />
+                Public Website
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={logout}
+              className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl bg-rose-50/80 px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5]">
+    <div className="min-h-screen bg-stone-50">
       {/* Mobile Sidebar Overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/50"
             onClick={() => setMobileOpen(false)}
           />
           <div className="relative z-50 w-72 max-w-[85vw] shadow-2xl">{sidebarContent}</div>
@@ -241,13 +247,17 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
 
       {/* Main Content Shell */}
       <div className="flex min-h-screen flex-col lg:pl-72">
-        {/* Top Context Header */}
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[#E7E5DF] bg-white/95 px-4 py-3.5 backdrop-blur-sm sm:px-6 lg:px-8">
+        {/* Compact Top Bar: Mobile-only on Dashboard (since Dashboard renders its unified header), clean context header on other tabs */}
+        <header
+          className={`sticky top-0 z-20 items-center justify-between gap-4 bg-stone-50/95 px-4 py-3.5 backdrop-blur-sm sm:px-6 lg:px-8 ${
+            isDashboard ? 'flex lg:hidden' : 'flex'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#D6D3CB] bg-white text-slate-700 hover:bg-[#FAF9F5] lg:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 hover:bg-stone-100 lg:hidden"
               aria-label="Open navigation menu"
             >
               <Menu className="h-5 w-5" />
@@ -256,37 +266,18 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
               <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
                 {currentNav?.label || 'PADP'}
               </h1>
-              <p className="hidden text-sm text-slate-500 sm:block">
-                PADP — Plateau Agricultural Development Programme
+              <p className="hidden text-xs text-slate-500 sm:block">
+                Plateau Agricultural Development Programme
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setPermissionsOpen(true)}
-              className="btn-secondary hidden min-h-[40px] px-3.5 py-1.5 text-sm md:inline-flex"
-            >
-              <KeyRound className="h-4 w-4 text-emerald-700" />
-              My Permissions
-            </button>
-
-            {onViewPublic && (
-              <button
-                type="button"
-                onClick={onViewPublic}
-                className="btn-secondary hidden min-h-[40px] px-3.5 py-1.5 text-sm sm:inline-flex"
-              >
-                <Globe className="h-4 w-4 text-padp-600" />
-                Public Website
-              </button>
-            )}
+          <div className="flex items-center gap-2">
             <StatusBadge value={user?.role} />
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>
@@ -300,28 +291,28 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
         size="lg"
       >
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-4">
             <div className="flex items-center gap-2.5">
               <span
-                className={`inline-flex rounded-full px-3 py-1 text-sm font-bold ${hierarchyMeta.badgeClass}`}
+                className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${hierarchyMeta.badgeClass}`}
               >
                 {hierarchyMeta.badge}
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
-              <MapPin className="h-4 w-4 text-padp-600" />
+              <MapPin className="h-4 w-4 text-emerald-700" />
               <span>{geoScope}</span>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-padp-200 bg-padp-50/50 p-5">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-padp-800">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
+            <h3 className="text-sm font-bold uppercase tracking-wide text-emerald-800">
               What This Account Can Do
             </h3>
             <ul className="mt-3 space-y-2.5 text-[15px] text-slate-800">
               {hierarchyMeta.canDo.map((item) => (
                 <li key={item} className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-padp-600" />
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -342,7 +333,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
             </ul>
           </div>
 
-          <div className="flex justify-end border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end pt-2">
             <button
               type="button"
               onClick={() => setPermissionsOpen(false)}
