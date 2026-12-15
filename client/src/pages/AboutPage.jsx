@@ -33,7 +33,7 @@ const FALLBACK_ZONES = [
   {
     id: 'northern',
     name: 'Northern Zone',
-    headquarters_town: 'Jos',
+    headquarters_town: 'Barkin Ladi',
     lgas: PLATEAU_ZONES_LGAS['Northern Zone'],
   },
   {
@@ -60,6 +60,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
   const [activeDisciplineId, setActiveDisciplineId] = useState('crops');
 
   const disciplines = t('mission.disciplines');
+  const serviceChain = t('coverage.steps');
   const heroStats = t('aboutPage.heroStats');
   const coreMandateItems = t('aboutPage.coreMandateItems');
   const structureMetrics = t('aboutPage.structureMetrics');
@@ -325,21 +326,37 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
         </div>
       </section>
 
-      {/* ZONAL & LGA STRUCTURE + 8 DEMO FARMS + CTA */}
-      <section className="bg-white py-14 sm:py-16">
+      {/* ZONAL & LGA STRUCTURE + 4-TIER FIELD EXTENSION DELIVERY + 8 DEMO FARMS + CTA */}
+      <section id="coverage" className="scroll-mt-24 bg-white py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-              {t('aboutPage.structureEyebrow')}
+              {t('coverage.eyebrow')}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              {t('aboutPage.structureHeading')}
+              {t('coverage.heading')}
             </h2>
             <p className="mt-3 text-base leading-relaxed text-slate-600">
-              {t('aboutPage.structureSubheading')}
+              {t('coverage.description')}
             </p>
           </div>
 
+          {/* 4-Tier Field Extension Delivery Pipeline */}
+          <div className="mt-8 rounded-2xl border border-stone-200 bg-stone-50 p-6 sm:p-8">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {serviceChain.map((node) => (
+                <div key={node.step} className="flex flex-col">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-800 font-mono text-xs font-bold text-white">
+                    {node.step}
+                  </span>
+                  <h3 className="mt-4 text-base font-bold text-slate-900">{node.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">{node.subtitle}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3 Zones • 17 LGAs • 8 Demo Farms Metrics */}
           <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
             {structureMetrics.map((metric) => (
               <div
@@ -353,43 +370,52 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
             ))}
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
-            {displayZones.map((zone) => (
-              <div
-                key={zone.id}
-                className="rounded-2xl border border-stone-200 bg-white p-6"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-lg font-bold text-slate-900">{zone.name}</h3>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                    {zone.lgas.length} LGAs
-                  </span>
-                </div>
-
-                {zone.headquarters_town && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600">
-                    <MapPin className="h-4 w-4 shrink-0 text-emerald-700" />
-                    <span>
-                      <strong className="font-semibold text-slate-800">
-                        {t('coverage.headquartersLabel')}
-                      </strong>{' '}
-                      {zone.headquarters_town}
+          {/* 3 Agricultural Zones & Local Government Areas */}
+          <div className="mt-10">
+            <h3 className="mb-4 text-xl font-bold text-slate-900">
+              {t('coverage.directoryHeading')}
+            </h3>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+              {displayZones.map((zone) => (
+                <div
+                  key={zone.id}
+                  className="rounded-2xl border border-stone-200 bg-white p-6"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="text-lg font-bold text-slate-900">{zone.name}</h4>
+                    <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                      {zone.blocks_count} {t('coverage.blocksLabel')}
                     </span>
+                  </div>
+
+                  {zone.headquarters_town && (
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600">
+                      <MapPin className="h-4 w-4 shrink-0 text-emerald-700" />
+                      <span>
+                        <strong className="font-semibold text-slate-800">
+                          {t('coverage.headquartersLabel')}
+                        </strong>{' '}
+                        {zone.headquarters_town}
+                      </span>
+                    </p>
+                  )}
+
+                  <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    {t('coverage.lgasLabel')}
                   </p>
-                )}
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {zone.lgas.map((lga) => (
-                    <span
-                      key={lga}
-                      className="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-medium text-slate-700"
-                    >
-                      {lga}
-                    </span>
-                  ))}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {zone.lgas.map((lga) => (
+                      <span
+                        key={lga}
+                        className="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                      >
+                        {lga}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           {/* 8 Demonstration Farms highlight */}

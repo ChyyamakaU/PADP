@@ -234,12 +234,12 @@ export const TRANSLATIONS = {
           summary:
             'Locate your agricultural zone, zonal headquarters, and local Village Extension Agent coverage across Northern, Central, and Southern Plateau.',
           highlights: [
-            'Northern Zone (Jos), Central Zone (Pankshin), and Southern Zone (Shendam)',
+            'Northern Zone (Barkin Ladi), Central Zone (Pankshin), and Southern Zone (Shendam)',
             'Full directory of all 17 Local Government Areas',
             'Direct connection to zonal extension coordination offices',
           ],
           ctaLabel: 'Explore coverage',
-          href: '/#coverage',
+          href: '/about',
         },
         {
           number: '05',
@@ -266,7 +266,7 @@ export const TRANSLATIONS = {
         {
           step: '01',
           title: 'Zonal Coordination',
-          subtitle: 'Northern Zone — Jos • Central Zone — Pankshin • Southern Zone — Shendam',
+          subtitle: 'Northern Zone — Barkin Ladi • Central Zone — Pankshin • Southern Zone — Shendam',
         },
         { step: '02', title: 'Block Supervision', subtitle: 'LGA-level Field Oversight' },
         { step: '03', title: 'Extension Cell', subtitle: 'Village Extension Agent (VEA)' },
@@ -550,7 +550,7 @@ export const TRANSLATIONS = {
         {
           value: '3',
           title: 'Agricultural Zones',
-          detail: 'Northern (Jos), Central (Pankshin), and Southern (Shendam) zonal coordination hubs.',
+          detail: 'Northern (Barkin Ladi), Central (Pankshin), and Southern (Shendam) zonal coordination hubs.',
         },
         {
           value: '17',
@@ -601,7 +601,7 @@ export const TRANSLATIONS = {
         {
           id: 'northern',
           name: 'Northern Zone Extension Office',
-          hq: 'Jos (Dogon Dutse Axis)',
+          hq: 'Barkin Ladi Zonal Station',
           hours: 'Mon – Fri, 8:00 AM – 4:00 PM WAT',
           lgas: ['Jos North', 'Jos South', 'Jos East', 'Bassa', 'Riyom', 'Barkin Ladi'],
           focus: 'Highland Irish potato, vegetables, dairy & smallholder livestock extension.',
@@ -918,12 +918,12 @@ export const TRANSLATIONS = {
           summary:
             'Gano yankin nomanka, hedikwatar yanki, da inda Jami’in Tallafin Noma (VEA) ke aiki a Arewaci, Tsakiya, da Kudancin Filato.',
           highlights: [
-            'Yankin Arewa (Jos), Yankin Tsakiya (Pankshin), da Yankin Kudu (Shendam)',
+            'Yankin Arewa (Barkin Ladi), Yankin Tsakiya (Pankshin), da Yankin Kudu (Shendam)',
             'Cikakken jerin dukkan Kananan Hukumomi 17 na Jihar Filato',
             'Hanyar sadarwa kai tsaye zuwa ofisoshin tallafin noma na yankuna',
           ],
           ctaLabel: 'Duba yankunan aiki',
-          href: '/#coverage',
+          href: '/about',
         },
         {
           number: '05',
@@ -950,7 +950,7 @@ export const TRANSLATIONS = {
         {
           step: '01',
           title: 'Gudanarwar Yanki',
-          subtitle: 'Yankin Arewa — Jos • Yankin Tsakiya — Pankshin • Yankin Kudu — Shendam',
+          subtitle: 'Yankin Arewa — Barkin Ladi • Yankin Tsakiya — Pankshin • Yankin Kudu — Shendam',
         },
         { step: '02', title: 'Kulawar Block', subtitle: 'Sa-ido a matakin Karamar Hukuma (LGA)' },
         { step: '03', title: 'Sashin Kauye (Cell)', subtitle: 'Jami’in Tallafin Noma (VEA)' },
@@ -1234,7 +1234,7 @@ export const TRANSLATIONS = {
         {
           value: '3',
           title: 'Yankunan Noma',
-          detail: 'Cibiyoyin gudanarwa na Arewa (Jos), Tsakiya (Pankshin), da Kudu (Shendam).',
+          detail: 'Cibiyoyin gudanarwa na Arewa (Barkin Ladi), Tsakiya (Pankshin), da Kudu (Shendam).',
         },
         {
           value: '17',
@@ -1285,7 +1285,7 @@ export const TRANSLATIONS = {
         {
           id: 'northern',
           name: 'Ofishin Fadada Noma na Yankin Arewa',
-          hq: 'Jos (Yankin Dogon Dutse)',
+          hq: 'Tashar Yanki ta Barkin Ladi',
           hours: 'Litinin – Juma’a, 8:00 na safe – 4:00 na yamma WAT',
           lgas: ['Jos North', 'Jos South', 'Jos East', 'Bassa', 'Riyom', 'Barkin Ladi'],
           focus: 'Dankalin turawa na tsauni, kayan lambu, kiwon shanu da dabbobi.',

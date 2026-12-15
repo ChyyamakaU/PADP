@@ -147,7 +147,6 @@ export default function PublicWebsitePage({
   const { t } = useLanguage();
 
   const aboutSummaryCards = t('mission.summaryCards');
-  const serviceChain = t('coverage.steps');
   const quickActions = t('quickAccess.items');
   const categoryLabels = t('programmes.categories');
   const statusLabels = t('programmes.statuses');
@@ -658,81 +657,8 @@ export default function PublicWebsitePage({
         </div>
       </section>
 
-      {/* COVERAGE & FIELD DELIVERY PIPELINE */}
-      <section id="coverage" className="scroll-mt-24 bg-white py-14 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-              {t('coverage.eyebrow')}
-            </p>
-            <h2 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              {t('coverage.heading')}
-            </h2>
-            <p className="mt-2 max-w-2xl text-base text-slate-600">
-              {t('coverage.description')}
-            </p>
-          </div>
-
-          {/* Connected 4-Step Field Delivery Pipeline */}
-          <div className="mt-6 rounded-2xl border border-stone-200 bg-white p-6 sm:p-8">
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {serviceChain.map((node) => (
-                <div key={node.step} className="flex flex-col">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-800 font-mono text-xs font-bold text-white">
-                    {node.step}
-                  </span>
-                  <h3 className="mt-4 text-base font-bold text-slate-900">{node.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-600">{node.subtitle}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {zones.length > 0 && (
-            <div className="mt-6">
-              <h3 className="mb-4 text-base font-bold text-slate-900">
-                {t('coverage.directoryHeading')}
-              </h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                {zones.map((zone) => (
-                  <div
-                    key={zone.id}
-                    className="rounded-2xl border border-stone-200 bg-stone-50 p-5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-base font-bold text-slate-900">
-                        {cleanZoneName(zone.name, t('advisories.stateWide'))}
-                      </h4>
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                        {zone.blocks_count ?? zone.blocks?.length ?? 0} {t('coverage.blocksLabel')}
-                      </span>
-                    </div>
-                    {zone.headquarters_town && (
-                      <p className="mt-1.5 text-sm text-slate-600">
-                        <span className="font-semibold text-slate-800">
-                          {t('coverage.headquartersLabel')}
-                        </span>{' '}
-                        {zone.headquarters_town}
-                      </p>
-                    )}
-                    {Array.isArray(zone.lgas) && zone.lgas.length > 0 && (
-                      <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                        <span className="font-semibold text-slate-800">
-                          {t('coverage.lgasLabel')}
-                        </span>{' '}
-                        {zone.lgas.join(', ')}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
       {/* FILTERABLE NEWS & UPDATES (SUPPORTS BOTH #news AND #advisories) */}
-      <section id="news" className="scroll-mt-24 bg-stone-50 py-14 sm:py-16">
+      <section id="news" className="scroll-mt-24 bg-white py-14 sm:py-16">
         <span id="advisories" className="scroll-mt-24" aria-hidden="true" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
@@ -765,7 +691,7 @@ export default function PublicWebsitePage({
                   className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm transition ${
                     isActive
                       ? 'border-emerald-800 bg-emerald-800 font-semibold text-white'
-                      : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300 hover:text-emerald-800'
+                      : 'border-stone-200 bg-stone-50 font-medium text-slate-700 hover:border-stone-300 hover:text-emerald-800'
                   }`}
                 >
                   {tab.label}
@@ -779,11 +705,11 @@ export default function PublicWebsitePage({
               Array.from({ length: 2 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-64 animate-pulse rounded-2xl border border-stone-200 bg-white p-6"
+                  className="h-64 animate-pulse rounded-2xl border border-stone-200 bg-stone-50 p-6"
                 />
               ))
             ) : filteredNewsItems.length === 0 ? (
-              <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
+              <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-stone-50 p-10 text-center text-base text-slate-500">
                 {t('advisories.empty')}
               </div>
             ) : (
@@ -860,7 +786,7 @@ export default function PublicWebsitePage({
       </section>
 
       {/* ACTIVE & UPCOMING PROGRAMMES */}
-      <section id="programmes" className="scroll-mt-24 bg-white py-14 sm:py-16">
+      <section id="programmes" className="scroll-mt-24 bg-stone-50 py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="max-w-2xl">
@@ -889,12 +815,12 @@ export default function PublicWebsitePage({
               {Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-56 w-[340px] shrink-0 animate-pulse rounded-2xl border border-stone-200 bg-stone-50 p-6 sm:w-[400px] lg:w-[420px]"
+                  className="h-56 w-[340px] shrink-0 animate-pulse rounded-2xl border border-stone-200 bg-white p-6 sm:w-[400px] lg:w-[420px]"
                 />
               ))}
             </div>
           ) : programmes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50 p-10 text-center text-base text-slate-500">
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
               {t('programmes.empty')}
             </div>
           ) : (
@@ -906,14 +832,14 @@ export default function PublicWebsitePage({
                 {programmes.map((prog) => (
                   <article
                     key={prog.id}
-                    className="flex w-[340px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-stone-200 bg-stone-50 p-6 sm:w-[400px] lg:w-[420px]"
+                    className="flex w-[340px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 sm:w-[400px] lg:w-[420px]"
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                           {categoryLabels[prog.category] || prog.category}
                         </span>
-                        <span className="inline-flex rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                           {formatStatusLabel(prog.status, statusLabels)}
                         </span>
                       </div>
@@ -969,7 +895,7 @@ export default function PublicWebsitePage({
       </section>
 
       {/* COMPACT, FLAT SOLID-COLOR USSD SECTION FOR BASIC NON-INTERNET PHONES */}
-      <section id="ussd" className="scroll-mt-20 bg-stone-50 px-4 py-14 sm:px-6 lg:py-16">
+      <section id="ussd" className="scroll-mt-20 bg-white px-4 py-14 sm:px-6 lg:py-16">
         <div className="mx-auto max-w-5xl rounded-3xl bg-emerald-950 px-6 py-10 text-white sm:px-10 lg:px-12 lg:py-12">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
             {/* Left Column */}
