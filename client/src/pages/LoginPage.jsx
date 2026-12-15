@@ -15,45 +15,63 @@ import { useAuth } from '../context/AuthContext.jsx';
 
 const HIERARCHY_DEMO_GROUPS = [
   {
-    level: 'Level 1 — Programme Manager (State-wide Admin)',
+    level: 'Level 1 (HQ) — HQ Admin / Programme Manager (Statewide)',
     summary:
-      'Full state oversight, staff management, geography setup, CSV export, and audit trail.',
-    badgeClass: 'bg-padp-100 text-padp-900',
+      'Statewide read/write across all zones, Org & Audit administration, CSV export, and statewide farmer verification.',
+    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/20',
     accounts: [
       {
-        label: 'Programme Manager (HQ)',
+        label: 'Dr. Bitrus Gyang Pam • Programme Manager (HQ)',
         scope: 'All Plateau State Zones',
         email: 'pm@padp.demo',
       },
     ],
   },
   {
-    level: 'Level 2 — Zonal Supervisor (Assigned Zone Only)',
+    level: 'Level 2 (Zone) — Zonal Manager / Supervisor (Zone-Scoped)',
     summary:
-      'Verify farmers in zone, publish zone advisories, create zone programmes, zone CSV export (no staff creation or other zones).',
-    badgeClass: 'bg-sky-100 text-sky-900',
+      'Zone-scoped farmer registration & verification/escalation, zonal programmes, zonal advisories, and zone CSV export.',
+    badgeClass: 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-700/20',
     accounts: [
       {
-        label: 'Zonal Supervisor — Northern Zone',
-        scope: 'Northern Zone (Demo)',
+        label: 'Engr. Hauwa Danjuma • Zonal Manager (Northern)',
+        scope: 'Northern Zone',
         email: 'zonal.north@padp.demo',
       },
       {
-        label: 'Zonal Supervisor — Central Zone',
-        scope: 'Central Zone (Demo)',
+        label: 'Engr. Nankpak Goar • Zonal Supervisor (Central)',
+        scope: 'Central Zone',
         email: 'zonal.central@padp.demo',
       },
     ],
   },
   {
-    level: 'Level 3 — Field Extension Officer (Assigned Block/Cell Only)',
+    level: 'Level 3 (Block / LGA) — Block Extension Supervisor / BES (Block-Scoped)',
     summary:
-      'Assisted farmer registration (pending review), field visits, query responses, programme enrollment (no verification, publishing, exports, or admin/logs).',
-    badgeClass: 'bg-stone-100 text-slate-800',
+      'Primary frontline farmer verifier (Pending → Verified) for assigned Block/LGA; reviews visits, follow-ups, queries, AI cases, and participants.',
+    badgeClass: 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-700/20',
     accounts: [
       {
-        label: 'Field Officer — Heipang Cell',
-        scope: 'Northern › Barkin Ladi › Heipang',
+        label: 'Mr. Dung Pam Gyang • BES-BLD (Block Supervisor)',
+        scope: 'Northern › Barkin Ladi Block',
+        email: 'bes.barkinladi@padp.demo',
+      },
+    ],
+  },
+  {
+    level: 'Level 4 (Field / VEA) — Field Officer / VEA (Cell & Village-Scoped)',
+    summary:
+      'Cell-scoped farmer registration (submitted as Pending), field visits, follow-ups, queries, VEA AI cases, and attendance (cannot self-verify).',
+    badgeClass: 'bg-stone-100 text-slate-800 ring-1 ring-inset ring-stone-500/20',
+    accounts: [
+      {
+        label: 'Mrs. Talatu Dalyop • VEA-GSH (Field Officer)',
+        scope: 'Northern › Barkin Ladi › Gashish Cell',
+        email: 'vea.gashish@padp.demo',
+      },
+      {
+        label: 'Chuwang Davou Dalyop • VEA-HPG (Field Officer)',
+        scope: 'Northern › Barkin Ladi › Heipang Cell',
         email: 'officer.heipang@padp.demo',
       },
     ],
@@ -105,7 +123,7 @@ export default function LoginPage({ onBackToPublic }) {
 
         <div className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
           {/* Top Brand Banner */}
-          <div className="border-b border-[#E7E5DF] bg-padp-700 px-7 py-6 text-white sm:px-9">
+          <div className="bg-padp-700 px-7 py-6 text-white sm:px-9">
             <div className="flex items-center gap-3.5">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25">
                 <Sprout className="h-6 w-6" />
@@ -193,7 +211,7 @@ export default function LoginPage({ onBackToPublic }) {
             </form>
 
             {/* Collapsed-by-Default Team Testing Credentials */}
-            <div className="mt-7 border-t border-[#E7E5DF] pt-5">
+            <div className="mt-7 pt-2">
               <button
                 type="button"
                 onClick={() => setShowDemoCredentials((open) => !open)}
@@ -263,7 +281,7 @@ export default function LoginPage({ onBackToPublic }) {
 
               <div className="mt-4 flex items-center gap-2 text-[13px] text-slate-500">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-padp-600" />
-                <span>3-tier hierarchical RBAC &amp; geographic isolation enforced server-side.</span>
+                <span>4-tier hierarchical RBAC (HQ → Zone → Block → Field/VEA) &amp; geographic isolation enforced server-side.</span>
               </div>
             </div>
           </div>

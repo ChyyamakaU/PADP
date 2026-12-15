@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { formatUserGeoScope } from '../components/Layout.jsx';
+import { formatTerritoryBadge } from '../utils/roles.js';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 
@@ -61,9 +61,9 @@ function getProgrammeStatusPill(status) {
 }
 
 export default function ProgrammesPage() {
-  const { user, hasRole } = useAuth();
-  const isPm = hasRole('PM');
-  const canCreate = hasRole('PM', 'ZONAL_SUPERVISOR');
+  const { user, hasLevel } = useAuth();
+  const isPm = hasLevel(1);
+  const canCreate = hasLevel(1, 2);
 
   const [programmes, setProgrammes] = useState([]);
   const [farmers, setFarmers] = useState([]);
@@ -133,16 +133,7 @@ export default function ProgrammesPage() {
     loadData();
   }, [loadData]);
 
-  const territoryPillLabel = useMemo(() => {
-    if (user?.role === 'FIELD_OFFICER') {
-      const parts = [
-        user.block_name ? `${user.block_name} Block` : null,
-        user.cell_name ? `${user.cell_name} Cell` : null,
-      ].filter(Boolean);
-      return parts.length > 0 ? parts.join(' › ') : formatUserGeoScope(user);
-    }
-    return cleanZoneName(user?.zone_name) || formatUserGeoScope(user);
-  }, [user]);
+  const territoryPillLabel = useMemo(() => formatTerritoryBadge(user), [user]);
 
   const scopedProgrammes = useMemo(() => {
     const term = searchQuery.trim().toLowerCase();

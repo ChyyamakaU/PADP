@@ -3,10 +3,11 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { query, withTransaction } from '../config/db.js';
-import { authenticate, requireRoles } from '../middleware/auth.js';
+import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateCaseRef, normalizeNigerianPhone } from '../utils/codes.js';
+import { getRoleLevel, isLevel } from '../utils/roles.js';
 import { createHttpError } from '../utils/scope.js';
 import {
   MISSING_API_KEY_ERROR,
@@ -229,14 +230,15 @@ async function validateAiGeoScope(user, { zone_id = null, block_id = null } = {}
     }
   }
 
-  if (user && user.role !== 'PM') {
+  const userLevel = user ? getRoleLevel(user.role) : null;
+  if (user && userLevel !== 1) {
     if (!user.zone_id) {
       throw createHttpError(403, 'Your account is not assigned to an operational zone');
     }
     if (zoneId !== null && zoneId !== Number(user.zone_id)) {
       throw createHttpError(403, 'Access denied: cannot access outside your assigned zone');
     }
-    if (user.role === 'FIELD_OFFICER' && user.block_id) {
+    if ((userLevel === 3 || userLevel === 4) && user.block_id) {
       if (blockId !== null && blockId !== Number(user.block_id)) {
         throw createHttpError(403, 'Access denied: cannot access outside your assigned block');
       }
@@ -250,7 +252,8 @@ function assertEscalationAccess(user, existing) {
   if (!user) {
     throw createHttpError(401, 'Authentication required');
   }
-  if (user.role === 'PM') {
+  const userLevel = getRoleLevel(user.role);
+  if (userLevel === 1) {
     return;
   }
 
@@ -259,14 +262,14 @@ function assertEscalationAccess(user, existing) {
   const userZoneId = user.zone_id != null ? Number(user.zone_id) : null;
   const userBlockId = user.block_id != null ? Number(user.block_id) : null;
 
-  if (user.role === 'ZONAL_SUPERVISOR') {
+  if (userLevel === 2) {
     if (userZoneId !== null && (existingZoneId === userZoneId || existingZoneId === null)) {
       return;
     }
     throw createHttpError(403, 'Access denied: escalation case is outside your assigned zone');
   }
 
-  if (user.role === 'FIELD_OFFICER') {
+  if (userLevel === 3 || userLevel === 4) {
     if (userBlockId !== null) {
       const inAssignedBlock = existingBlockId !== null && existingBlockId === userBlockId;
       const unassignedBlockInScope =
@@ -276,10 +279,10 @@ function assertEscalationAccess(user, existing) {
       }
       throw createHttpError(403, 'Access denied: escalation case is outside your assigned block');
     }
-    if (userZoneId !== null && (existingZoneId === userZoneId || existingZoneId === null)) {
+    if (userLevel === 4 && userZoneId !== null && (existingZoneId === userZoneId || existingZoneId === null)) {
       return;
     }
-    throw createHttpError(403, 'Access denied: escalation case is outside your assigned zone');
+    throw createHttpError(403, 'Access denied: escalation case is outside your assigned block');
   }
 
   throw createHttpError(403, 'Insufficient permissions for this escalation case');
@@ -513,14 +516,14 @@ router.post('/escalate', aiEscalateRateLimiter, optionalAuthenticate, validateBo
   }
 });
 
-router.get('/escalations', authenticate, requireRoles('PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'), async (req, res, next) => {
+router.get('/escalations', authenticate, requireLevels(1, 2, 3, 4), async (req, res, next) => {
   try {
     await ensureAiTablesOnce();
     const params = [];
     const conditions = [];
     const includeUnassigned = String(req.query.include_unassigned ?? 'true').toLowerCase() !== 'false';
 
-    if (req.user.role === 'ZONAL_SUPERVISOR') {
+    if (isLevel(req.user, 2)) {
       if (!req.user.zone_id) {
         conditions.push('1 = 0');
       } else {
@@ -528,7 +531,7 @@ router.get('/escalations', authenticate, requireRoles('PM', 'ZONAL_SUPERVISOR', 
         const zIdx = params.length;
         conditions.push(includeUnassigned ? `(e.zone_id = $${zIdx} OR e.zone_id IS NULL)` : `e.zone_id = $${zIdx}`);
       }
-    } else if (req.user.role === 'FIELD_OFFICER') {
+    } else if (isLevel(req.user, 3, 4)) {
       if (!req.user.zone_id) {
         conditions.push('1 = 0');
       } else if (req.user.block_id) {
@@ -541,6 +544,8 @@ router.get('/escalations', authenticate, requireRoles('PM', 'ZONAL_SUPERVISOR', 
             ? `((e.zone_id = $${zIdx} AND (e.block_id = $${bIdx} OR e.block_id IS NULL)) OR e.zone_id IS NULL)`
             : `(e.zone_id = $${zIdx} AND e.block_id = $${bIdx})`,
         );
+      } else if (isLevel(req.user, 3)) {
+        conditions.push('1 = 0');
       } else {
         params.push(Number(req.user.zone_id));
         const zIdx = params.length;
@@ -579,7 +584,7 @@ router.get('/escalations', authenticate, requireRoles('PM', 'ZONAL_SUPERVISOR', 
   }
 });
 
-router.patch('/escalations/:id', authenticate, requireRoles('PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'), validateBody(updateEscalationSchema), async (req, res, next) => {
+router.patch('/escalations/:id', authenticate, requireLevels(1, 2, 3, 4), validateBody(updateEscalationSchema), async (req, res, next) => {
   try {
     await ensureAiTablesOnce();
     const idCheck = uuidSchema.safeParse(req.params.id);

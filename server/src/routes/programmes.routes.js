@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../config/db.js';
-import { authenticate, requireRoles } from '../middleware/auth.js';
+import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateProgrammeCode } from '../utils/codes.js';
+import { isLevel } from '../utils/roles.js';
 import {
   applyGeoScope,
   assertRecordInGeoScope,
@@ -52,10 +53,19 @@ router.get('/', authenticate, async (req, res, next) => {
     const progConditions = [];
     const farmerScopeConditions = [];
 
-    if (req.user.role !== 'PM') {
+    if (!isLevel(req.user, 1)) {
       if (req.user.zone_id) {
         params.push(req.user.zone_id);
-        progConditions.push(`(p.zone_id IS NULL OR p.zone_id = $${params.length})`);
+        const zIdx = `$${params.length}`;
+        if (isLevel(req.user, 3, 4) && req.user.block_id) {
+          params.push(req.user.block_id);
+          const bIdx = `$${params.length}`;
+          progConditions.push(
+            `(p.zone_id IS NULL OR (p.zone_id = ${zIdx} AND (p.block_id IS NULL OR p.block_id = ${bIdx})))`,
+          );
+        } else {
+          progConditions.push(`(p.zone_id IS NULL OR p.zone_id = ${zIdx})`);
+        }
       } else {
         progConditions.push('p.zone_id IS NULL');
       }
@@ -127,20 +137,20 @@ router.get('/', authenticate, async (req, res, next) => {
 router.post(
   '/',
   authenticate,
-  requireRoles('PM', 'ZONAL_SUPERVISOR'),
+  requireLevels(1, 2),
   validateBody(createProgrammeSchema),
   async (req, res, next) => {
     try {
       const body = req.body;
 
       let targetZoneId = body.zone_id ?? null;
-      if (req.user.role === 'ZONAL_SUPERVISOR') {
+      if (isLevel(req.user, 2)) {
         if (!req.user.zone_id) {
           return res.status(403).json({ error: 'Your account is not assigned to a zone' });
         }
         if (body.zone_id !== undefined && body.zone_id !== null && Number(body.zone_id) !== Number(req.user.zone_id)) {
           return res.status(403).json({
-            error: 'Access denied: Zonal Supervisors can only create programmes in their assigned zone',
+            error: 'Access denied: Zonal Managers can only create programmes in their assigned zone',
           });
         }
         targetZoneId = req.user.zone_id;
@@ -241,11 +251,18 @@ router.get('/:id/enrollments', authenticate, async (req, res, next) => {
 
     const programme = progRes.rows[0];
     if (
-      req.user.role !== 'PM' &&
+      !isLevel(req.user, 1) &&
       programme.zone_id !== null &&
       Number(programme.zone_id) !== Number(req.user.zone_id)
     ) {
       return res.status(403).json({ error: 'Access denied: programme is outside your assigned zone' });
+    }
+    if (
+      isLevel(req.user, 3, 4) &&
+      programme.block_id !== null &&
+      Number(programme.block_id) !== Number(req.user.block_id)
+    ) {
+      return res.status(403).json({ error: 'Access denied: programme is outside your assigned block' });
     }
 
     const params = [programmeId];
@@ -309,7 +326,7 @@ router.post(
 
       const enrollment = await withTransaction(async (client) => {
         const progRes = await client.query(
-          'SELECT id, code, title, zone_id, status FROM programmes WHERE id = $1 LIMIT 1',
+          'SELECT id, code, title, zone_id, block_id, status FROM programmes WHERE id = $1 LIMIT 1',
           [programmeId],
         );
         if (progRes.rowCount === 0) {
@@ -318,11 +335,18 @@ router.post(
         const programme = progRes.rows[0];
 
         if (
-          req.user.role !== 'PM' &&
+          !isLevel(req.user, 1) &&
           programme.zone_id !== null &&
           Number(programme.zone_id) !== Number(req.user.zone_id)
         ) {
           throw createHttpError(403, 'Access denied: programme is outside your assigned zone');
+        }
+        if (
+          isLevel(req.user, 3, 4) &&
+          programme.block_id !== null &&
+          Number(programme.block_id) !== Number(req.user.block_id)
+        ) {
+          throw createHttpError(403, 'Access denied: programme is outside your assigned block');
         }
 
         const farmerRes = await client.query(

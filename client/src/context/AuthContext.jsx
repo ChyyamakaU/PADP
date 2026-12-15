@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, clearToken, getToken, setToken } from '../api/client.js';
+import { getRoleLevel } from '../utils/roles.js';
 
 const AuthContext = createContext(null);
 
@@ -51,23 +52,34 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const roleLevel = useMemo(() => getRoleLevel(user), [user]);
+
   const hasRole = useCallback(
     (...roles) => {
       if (!user) return false;
-      return roles.includes(user.role);
+      if (roles.includes(user.role)) return true;
+      const targetLevels = roles.map((r) => getRoleLevel(r)).filter((l) => l !== null);
+      return roleLevel !== null && targetLevels.includes(roleLevel);
     },
-    [user],
+    [user, roleLevel],
+  );
+
+  const hasLevel = useCallback(
+    (...levels) => roleLevel !== null && levels.includes(roleLevel),
+    [roleLevel],
   );
 
   const value = useMemo(
     () => ({
       user,
+      roleLevel,
       loading,
       login,
       logout,
       hasRole,
+      hasLevel,
     }),
-    [user, loading, login, logout, hasRole],
+    [user, roleLevel, loading, login, logout, hasRole, hasLevel],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

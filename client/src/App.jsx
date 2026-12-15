@@ -151,7 +151,7 @@ function PublicSiteShell({ publicRoute, onNavigatePublic, onOpenPortal, pendingS
 }
 
 function AppShell() {
-  const { user, loading, hasRole } = useAuth();
+  const { user, loading, hasLevel } = useAuth();
   const [viewMode, setViewMode] = useState(() => (isStaffRoute() ? 'portal' : 'public'));
   const [publicRoute, setPublicRoute] = useState(() => getPublicRoute());
   const [pendingScroll, setPendingScroll] = useState(() => {
@@ -166,7 +166,7 @@ function AppShell() {
   );
   const [tabIntent, setTabIntent] = useState(null);
 
-  const canAccessAdmin = hasRole('PM');
+  const canAccessAdmin = hasLevel(1);
 
   const handlePortalNavigate = useCallback(
     (tabId, intent = null) => {

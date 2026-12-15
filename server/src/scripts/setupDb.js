@@ -212,7 +212,7 @@ async function seedDemoData() {
       villageByKey[`${village.cellCode}:${village.name}`] = res.rows[0].id;
     }
 
-    // 6. Seed 4 Demo Accounts (password: PadpDemo2026!)
+    // 6. Seed 4-Tier Demo Accounts (password: PadpDemo2026!)
     const usersData = [
       {
         full_name: 'Dr. Bitrus Gyang Pam',
@@ -226,11 +226,11 @@ async function seedDemoData() {
         cell_id: null,
       },
       {
-        full_name: 'Hajiya Amina Danjuma',
+        full_name: 'Engr. Hauwa Danjuma',
         email: 'zonal.north@padp.demo',
         phone: '+2348031001002',
-        role: 'ZONAL_SUPERVISOR',
-        job_title: 'Zonal Programme Manager (Northern)',
+        role: 'ZONAL_MANAGER',
+        job_title: 'Zonal Manager (Northern Zone)',
         department_id: deptByCode.EXT,
         zone_id: zoneByCode['ZN-NORTH'],
         block_id: null,
@@ -241,18 +241,40 @@ async function seedDemoData() {
         email: 'zonal.central@padp.demo',
         phone: '+2348031001003',
         role: 'ZONAL_SUPERVISOR',
-        job_title: 'Zonal Extension Officer (Central)',
+        job_title: 'Zonal Supervisor (Central Zone)',
         department_id: deptByCode.EXT,
         zone_id: zoneByCode['ZN-CENTRAL'],
         block_id: null,
         cell_id: null,
       },
       {
+        full_name: 'Mr. Dung Pam Gyang',
+        email: 'bes.barkinladi@padp.demo',
+        phone: '+2348031001005',
+        role: 'BLOCK_SUPERVISOR',
+        job_title: 'Block Supervisor (Barkin Ladi)',
+        department_id: deptByCode.EXT,
+        zone_id: zoneByCode['ZN-NORTH'],
+        block_id: blockByCode['BLK-BLD'],
+        cell_id: null,
+      },
+      {
+        full_name: 'Mrs. Talatu Dalyop',
+        email: 'vea.gashish@padp.demo',
+        phone: '+2348031001006',
+        role: 'FIELD_OFFICER',
+        job_title: 'Field Officer / VEA (Gashish Cell)',
+        department_id: deptByCode.EXT,
+        zone_id: zoneByCode['ZN-NORTH'],
+        block_id: blockByCode['BLK-BLD'],
+        cell_id: cellByCode['CELL-GSH'],
+      },
+      {
         full_name: 'Chuwang Davou Dalyop',
         email: 'officer.heipang@padp.demo',
         phone: '+2348031001004',
         role: 'FIELD_OFFICER',
-        job_title: 'Village Extension Agent (VEA)',
+        job_title: 'Field Officer / VEA (Heipang Cell)',
         department_id: deptByCode.EXT,
         zone_id: zoneByCode['ZN-NORTH'],
         block_id: blockByCode['BLK-BLD'],
@@ -288,6 +310,8 @@ async function seedDemoData() {
     const pmId = userByEmail['pm@padp.demo'];
     const northSupId = userByEmail['zonal.north@padp.demo'];
     const centralSupId = userByEmail['zonal.central@padp.demo'];
+    const besBarkinLadiId = userByEmail['bes.barkinladi@padp.demo'];
+    const gashishOfficerId = userByEmail['vea.gashish@padp.demo'];
     const heipangOfficerId = userByEmail['officer.heipang@padp.demo'];
 
     // 7. Seed 8 Demo Farmers across all 3 zones
@@ -468,6 +492,28 @@ async function seedDemoData() {
         verified_at: null,
         registered_by: null,
       },
+      {
+        farmer_code: 'PADP-N-0009',
+        full_name: 'Rwang Bulus Gwom',
+        phone: '+2348062000109',
+        gender: 'Male',
+        is_wia_member: false,
+        farmer_group: 'Ropp Terrace Potato Farmers',
+        is_contact_farmer: true,
+        zone_id: zoneByCode['ZN-NORTH'],
+        block_id: blockByCode['BLK-BLD'],
+        cell_id: cellByCode['CELL-GSH'],
+        village_id: villageByKey['CELL-GSH:Ropp'],
+        village_name_text: 'Ropp',
+        primary_crops: 'Irish Potato, Maize, Cabbage',
+        farm_size_hectares: 2.8,
+        registration_source: 'OFFICER_ASSISTED',
+        verification_status: 'VERIFIED',
+        verification_notes: 'Field boundary and crop plot verified by Barkin Ladi Block Extension Supervisor.',
+        verified_by: besBarkinLadiId,
+        verified_at: '2026-04-20T10:15:00Z',
+        registered_by: gashishOfficerId,
+      },
     ];
 
     const farmerByCode = {};
@@ -556,6 +602,21 @@ async function seedDemoData() {
         recommendations: 'Maintain clear boundary markers and invite neighboring Halle cluster farmers for next week’s field observation walk.',
         follow_up_required: false,
         follow_up_date: null,
+        follow_up_completed: false,
+        follow_up_notes: null,
+      },
+      {
+        farmer_id: farmerByCode['PADP-N-0009'],
+        officer_id: gashishOfficerId,
+        zone_id: zoneByCode['ZN-NORTH'],
+        block_id: blockByCode['BLK-BLD'],
+        cell_id: cellByCode['CELL-GSH'],
+        visit_date: '2026-05-07',
+        topic: 'Ropp Highland Contour Ridge & Potato Tuber Inspection',
+        observations: 'Good uniform tuber germination across Ropp terrace plots; perimeter bunds intact ahead of peak rains.',
+        recommendations: 'Continue weekly early-morning blight scouting and reinforce grassed waterway borders.',
+        follow_up_required: true,
+        follow_up_date: '2026-05-21',
         follow_up_completed: false,
         follow_up_notes: null,
       },
@@ -814,6 +875,13 @@ async function seedDemoData() {
       },
       {
         programme_id: programmeByCode['PRG-2026-WIA01'],
+        farmer_id: farmerByCode['PADP-N-0009'],
+        attendance_status: 'ENROLLED',
+        enrolled_by: gashishOfficerId,
+        notes: 'Ropp contact farmer scheduled for post-harvest solar drying clinic.',
+      },
+      {
+        programme_id: programmeByCode['PRG-2026-WIA01'],
         farmer_id: farmerByCode['PADP-N-0003'],
         attendance_status: 'COMPLETED',
         enrolled_by: northSupId,
@@ -894,6 +962,69 @@ async function seedDemoData() {
   return true;
 }
 
+async function ensureFourTierDemoAccounts() {
+  await query(
+    `ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+     ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (
+       role IN ('PM', 'HQ_ADMIN', 'PROGRAMME_MANAGER', 'ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'FIELD_OFFICER', 'VEA')
+     );`,
+  );
+  const passwordHash = await bcrypt.hash('PadpDemo2026!', 12);
+  const deptRes = await query("SELECT id FROM departments WHERE code = 'EXT' LIMIT 1");
+  const zoneRes = await query("SELECT id FROM zones WHERE code = 'ZN-NORTH' LIMIT 1");
+  const blockRes = await query("SELECT id FROM blocks WHERE code = 'BLK-BLD' LIMIT 1");
+  const cellRes = await query("SELECT id FROM cells WHERE code = 'CELL-GSH' LIMIT 1");
+
+  const extDeptId = deptRes.rows[0]?.id ?? null;
+  const northZoneId = zoneRes.rows[0]?.id ?? null;
+  const bldBlockId = blockRes.rows[0]?.id ?? null;
+  const gshCellId = cellRes.rows[0]?.id ?? null;
+
+  if (!northZoneId || !bldBlockId || !gshCellId) return;
+
+  await query(
+    `INSERT INTO users (
+       full_name, email, phone, password_hash, role, job_title,
+       department_id, zone_id, block_id, cell_id, is_active
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
+     ON CONFLICT (email) DO NOTHING;`,
+    [
+      'Mr. Dung Pam Gyang',
+      'bes.barkinladi@padp.demo',
+      '+2348031001005',
+      passwordHash,
+      'BLOCK_SUPERVISOR',
+      'Block Supervisor (Barkin Ladi)',
+      extDeptId,
+      northZoneId,
+      bldBlockId,
+      null,
+    ],
+  );
+
+  await query(
+    `INSERT INTO users (
+       full_name, email, phone, password_hash, role, job_title,
+       department_id, zone_id, block_id, cell_id, is_active
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
+     ON CONFLICT (email) DO NOTHING;`,
+    [
+      'Mrs. Talatu Dalyop',
+      'vea.gashish@padp.demo',
+      '+2348031001006',
+      passwordHash,
+      'FIELD_OFFICER',
+      'Field Officer / VEA (Gashish Cell)',
+      extDeptId,
+      northZoneId,
+      bldBlockId,
+      gshCellId,
+    ],
+  );
+}
+
 async function main() {
   const shouldReset = process.argv.includes('--reset');
   try {
@@ -901,7 +1032,10 @@ async function main() {
       await dropAllTables();
     }
     await applySchema();
-    await seedDemoData();
+    const seeded = await seedDemoData();
+    if (!seeded) {
+      await ensureFourTierDemoAccounts();
+    }
   } finally {
     await pool.end();
   }

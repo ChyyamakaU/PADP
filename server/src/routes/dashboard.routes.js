@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { query } from '../config/db.js';
-import { authenticate, requireRoles } from '../middleware/auth.js';
+import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { toCsv } from '../utils/csv.js';
+import { getRoleLevel, isLevel } from '../utils/roles.js';
 import { applyGeoScope } from '../utils/scope.js';
 
 const router = Router();
@@ -14,8 +15,9 @@ function calcPct(numerator, denominator) {
 
 router.get('/metrics', authenticate, async (req, res, next) => {
   try {
+    const userLevel = getRoleLevel(req.user.role);
     const pmZoneFilter =
-      req.user.role === 'PM' && req.query.zone_id !== undefined && req.query.zone_id !== ''
+      userLevel === 1 && req.query.zone_id !== undefined && req.query.zone_id !== ''
         ? Number(req.query.zone_id)
         : null;
     const activePmZoneId =
@@ -85,13 +87,20 @@ router.get('/metrics', authenticate, async (req, res, next) => {
       qParams,
     );
 
-    // 4. Programmes aggregate (state-wide + user's zone for non-PM, or filtered zone for PM)
+    // 4. Programmes aggregate (state-wide + user's zone/block for non-Level-1, or filtered zone for Level 1)
     const pParams = [];
     const pConds = [];
-    if (req.user.role !== 'PM') {
+    if (userLevel !== 1) {
       if (req.user.zone_id) {
         pParams.push(req.user.zone_id);
-        pConds.push(`(p.zone_id IS NULL OR p.zone_id = $${pParams.length})`);
+        const zIdx = `$${pParams.length}`;
+        if ((userLevel === 3 || userLevel === 4) && req.user.block_id) {
+          pParams.push(req.user.block_id);
+          const bIdx = `$${pParams.length}`;
+          pConds.push(`(p.zone_id IS NULL OR (p.zone_id = ${zIdx} AND (p.block_id IS NULL OR p.block_id = ${bIdx})))`);
+        } else {
+          pConds.push(`(p.zone_id IS NULL OR p.zone_id = ${zIdx})`);
+        }
       } else {
         pConds.push('p.zone_id IS NULL');
       }
@@ -110,14 +119,14 @@ router.get('/metrics', authenticate, async (req, res, next) => {
       pParams,
     );
 
-    // 5. Zone breakdown
+    // 5. Zone / Territory breakdown
     const zbParams = [];
     const zbZoneConds = [];
     const zbFarmerJoinConds = [];
     const zbVisitJoinConds = [];
     const zbQueryJoinConds = [];
 
-    if (req.user.role !== 'PM') {
+    if (userLevel !== 1) {
       if (req.user.zone_id) {
         zbParams.push(req.user.zone_id);
         zbZoneConds.push(`z.id = $${zbParams.length}`);
@@ -125,15 +134,17 @@ router.get('/metrics', authenticate, async (req, res, next) => {
         zbZoneConds.push('1 = 0');
       }
 
-      if (req.user.role === 'FIELD_OFFICER') {
+      if (userLevel === 3 || userLevel === 4) {
         if (req.user.block_id) {
           zbParams.push(req.user.block_id);
           const p = `$${zbParams.length}`;
           zbFarmerJoinConds.push(`f.block_id = ${p}`);
           zbVisitJoinConds.push(`ev.block_id = ${p}`);
           zbQueryJoinConds.push(`fq.block_id = ${p}`);
+        } else if (userLevel === 3) {
+          zbZoneConds.push('1 = 0');
         }
-        if (req.user.cell_id) {
+        if (userLevel === 4 && req.user.cell_id) {
           zbParams.push(req.user.cell_id);
           const p = `$${zbParams.length}`;
           zbFarmerJoinConds.push(`f.cell_id = ${p}`);
@@ -205,12 +216,12 @@ router.get('/metrics', authenticate, async (req, res, next) => {
     const totalFollowUps = vAgg.follow_ups_due + vAgg.follow_ups_completed;
 
     const breakdownRows =
-      req.user.role === 'FIELD_OFFICER'
+      userLevel === 3 || userLevel === 4
         ? zoneBreakdownRes.rows.map((row) => {
             const scopeParts = [
               row.zone_name,
               req.user.block_name ? `${req.user.block_name} Block` : null,
-              req.user.cell_name ? `${req.user.cell_name} Cell` : null,
+              userLevel === 4 && req.user.cell_name ? `${req.user.cell_name} Cell` : null,
             ].filter(Boolean);
             return {
               ...row,
@@ -248,13 +259,13 @@ router.get('/metrics', authenticate, async (req, res, next) => {
 router.get(
   '/export/farmers.csv',
   authenticate,
-  requireRoles('PM', 'ZONAL_SUPERVISOR'),
+  requireLevels(1, 2),
   async (req, res, next) => {
     try {
       const params = [];
       const conditions = [];
       applyGeoScope(req.user, 'f', params, conditions);
-      if (req.user.role === 'PM' && req.query.zone_id !== undefined && req.query.zone_id !== '') {
+      if (isLevel(req.user, 1) && req.query.zone_id !== undefined && req.query.zone_id !== '') {
         const parsedZone = Number(req.query.zone_id);
         if (Number.isInteger(parsedZone) && parsedZone > 0) {
           params.push(parsedZone);
@@ -335,7 +346,7 @@ router.get(
 router.get(
   '/audit-logs',
   authenticate,
-  requireRoles('PM', 'ZONAL_SUPERVISOR'),
+  requireLevels(1),
   async (req, res, next) => {
     try {
       const limitRaw = Number(req.query.limit ?? 100);
@@ -344,7 +355,7 @@ router.get(
       const params = [];
       const conditions = [];
 
-      if (req.user.role === 'ZONAL_SUPERVISOR') {
+      if (isLevel(req.user, 2)) {
         if (!req.user.zone_id) {
           return res.json({ audit_logs: [], total: 0 });
         }

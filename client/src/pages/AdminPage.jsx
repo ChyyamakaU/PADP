@@ -21,6 +21,7 @@ import {
   resolveStaffAvatar,
   ROLE_HIERARCHY_META,
 } from '../components/Layout.jsx';
+import { getRoleLevel } from '../utils/roles.js';
 import Modal from '../components/Modal.jsx';
 
 function cleanZoneName(name) {
@@ -52,25 +53,32 @@ function formatAuditAction(action) {
 }
 
 function getLevelMeta(role) {
-  const key = String(role || '').toUpperCase();
-  if (key === 'PM') {
+  const level = getRoleLevel(role);
+  if (level === 1) {
     return {
       levelLabel: 'Level 1',
       pillClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
-      roleLabel: 'HQ Programme Manager',
+      roleLabel: 'HQ Admin / Programme Manager',
     };
   }
-  if (key === 'ZONAL_SUPERVISOR') {
+  if (level === 2) {
     return {
       levelLabel: 'Level 2',
       pillClass: 'bg-sky-50 text-sky-800 border border-sky-200/80',
-      roleLabel: 'Zonal Supervisor',
+      roleLabel: 'Zonal Manager',
+    };
+  }
+  if (level === 3) {
+    return {
+      levelLabel: 'Level 3',
+      pillClass: 'bg-teal-50 text-teal-800 border border-teal-200/80',
+      roleLabel: 'Block Supervisor (BES)',
     };
   }
   return {
-    levelLabel: 'Level 3',
+    levelLabel: 'Level 4',
     pillClass: 'bg-stone-100 text-slate-700 border border-slate-200',
-    roleLabel: 'Extension Officer',
+    roleLabel: 'Field Officer (VEA)',
   };
 }
 
@@ -103,8 +111,8 @@ function StaffAvatar({ member, index }) {
 }
 
 export default function AdminPage({ onNavigate }) {
-  const { user, hasRole } = useAuth();
-  const isPm = hasRole('PM');
+  const { user, hasLevel } = useAuth();
+  const isPm = hasLevel(1);
 
   const [subTab, setSubTab] = useState('geography');
   const [searchQuery, setSearchQuery] = useState('');
@@ -293,6 +301,7 @@ export default function AdminPage({ onNavigate }) {
     setStaffError('');
     setStaffSubmitting(true);
     try {
+      const targetLevel = getRoleLevel(staffForm.role) || 4;
       const payload = {
         full_name: staffForm.full_name.trim(),
         email: staffForm.email.trim(),
@@ -301,13 +310,13 @@ export default function AdminPage({ onNavigate }) {
         role: staffForm.role,
         job_title: staffForm.job_title.trim() || null,
         department_id: staffForm.department_id ? Number(staffForm.department_id) : null,
-        zone_id: staffForm.role === 'PM' ? null : staffForm.zone_id ? Number(staffForm.zone_id) : null,
+        zone_id: targetLevel === 1 ? null : staffForm.zone_id ? Number(staffForm.zone_id) : null,
         block_id:
-          staffForm.role === 'FIELD_OFFICER' && staffForm.block_id
+          (targetLevel === 3 || targetLevel === 4) && staffForm.block_id
             ? Number(staffForm.block_id)
             : null,
         cell_id:
-          staffForm.role === 'FIELD_OFFICER' && staffForm.cell_id
+          targetLevel === 4 && staffForm.cell_id
             ? Number(staffForm.cell_id)
             : null,
       };
@@ -809,7 +818,7 @@ export default function AdminPage({ onNavigate }) {
               const levelMeta = getLevelMeta(member.role);
               const rolePermissions = ROLE_HIERARCHY_META[member.role] || ROLE_HIERARCHY_META.FIELD_OFFICER;
               const scopeLabel =
-                member.role === 'PM'
+                getRoleLevel(member.role) === 1
                   ? 'All Plateau Zones'
                   : [cleanZoneName(member.zone_name), member.block_name, member.cell_name]
                       .filter(Boolean)
@@ -1416,7 +1425,7 @@ export default function AdminPage({ onNavigate }) {
         isOpen={staffModalOpen}
         onClose={() => setStaffModalOpen(false)}
         title="Create PADP Staff Account"
-        subtitle="Provision a role-scoped account for HQ, Zonal Supervisors, or Field Extension Officers."
+        subtitle="Provision a role-scoped account across Levels 1–4 (HQ, Zone, Block, or Field/VEA)."
       >
         <form onSubmit={handleCreateStaff} className="space-y-4">
           {staffError && (
@@ -1489,9 +1498,10 @@ export default function AdminPage({ onNavigate }) {
                 }
                 className="input-field mt-1"
               >
-                <option value="FIELD_OFFICER">FIELD_OFFICER (VEA)</option>
-                <option value="ZONAL_SUPERVISOR">ZONAL_SUPERVISOR</option>
-                <option value="PM">PM (HQ Programme Manager)</option>
+                <option value="FIELD_OFFICER">Level 4 — FIELD_OFFICER (VEA)</option>
+                <option value="BLOCK_SUPERVISOR">Level 3 — BLOCK_SUPERVISOR (BES)</option>
+                <option value="ZONAL_MANAGER">Level 2 — ZONAL_MANAGER</option>
+                <option value="PM">Level 1 — PM (HQ Admin)</option>
               </select>
             </div>
 
@@ -1523,7 +1533,7 @@ export default function AdminPage({ onNavigate }) {
             </div>
           </div>
 
-          {staffForm.role !== 'PM' && (
+          {getRoleLevel(staffForm.role) !== 1 && (
             <div className="rounded-xl border border-slate-200/80 bg-stone-50 p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Geographic Scope Assignment
@@ -1553,50 +1563,52 @@ export default function AdminPage({ onNavigate }) {
                   </select>
                 </div>
 
-                {staffForm.role === 'FIELD_OFFICER' && (
-                  <>
-                    <div>
-                      <label className="block text-sm font-semibold text-slate-700">Block</label>
-                      <select
-                        disabled={!staffForm.zone_id}
-                        value={staffForm.block_id}
-                        onChange={(e) =>
-                          setStaffForm((f) => ({
-                            ...f,
-                            block_id: e.target.value,
-                            cell_id: '',
-                          }))
-                        }
-                        className="input-field mt-1"
-                      >
-                        <option value="">All blocks in zone</option>
-                        {staffBlocks.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                {(getRoleLevel(staffForm.role) === 3 || getRoleLevel(staffForm.role) === 4) && (
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700">Block *</label>
+                    <select
+                      required
+                      disabled={!staffForm.zone_id}
+                      value={staffForm.block_id}
+                      onChange={(e) =>
+                        setStaffForm((f) => ({
+                          ...f,
+                          block_id: e.target.value,
+                          cell_id: '',
+                        }))
+                      }
+                      className="input-field mt-1"
+                    >
+                      <option value="">Select block</option>
+                      {staffBlocks.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-                    <div>
-                      <label className="block text-sm font-semibold text-slate-700">Cell</label>
-                      <select
-                        disabled={!staffForm.block_id}
-                        value={staffForm.cell_id}
-                        onChange={(e) =>
-                          setStaffForm((f) => ({ ...f, cell_id: e.target.value }))
-                        }
-                        className="input-field mt-1"
-                      >
-                        <option value="">All cells in block</option>
-                        {staffCells.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
+                {getRoleLevel(staffForm.role) === 4 && (
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700">Cell *</label>
+                    <select
+                      required
+                      disabled={!staffForm.block_id}
+                      value={staffForm.cell_id}
+                      onChange={(e) =>
+                        setStaffForm((f) => ({ ...f, cell_id: e.target.value }))
+                      }
+                      className="input-field mt-1"
+                    >
+                      <option value="">Select cell</option>
+                      {staffCells.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 )}
               </div>
             </div>

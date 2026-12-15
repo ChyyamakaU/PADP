@@ -20,8 +20,8 @@ const SIM_PRESETS = [
 ];
 
 export default function UssdSimulatorPage({ onNavigate }) {
-  const { hasRole } = useAuth();
-  const canViewGatewayLogs = hasRole('PM', 'ZONAL_SUPERVISOR');
+  const { hasLevel } = useAuth();
+  const canViewGatewayLogs = hasLevel(1, 2);
 
   // Toggle between 'demo' (auto-playing preview) and 'live' (POST /api/ussd/simulate -> Neon PostgreSQL)
   const [simMode, setSimMode] = useState('demo');
@@ -220,7 +220,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
           {/* Role-Restricted Recent USSD Gateway Logs */}
           {canViewGatewayLogs ? (
             <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-6 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
                 <div className="flex items-center gap-2.5">
                   <Radio className="h-5 w-5 text-emerald-700" />
                   <div>

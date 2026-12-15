@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { query } from '../config/db.js';
 import { env } from '../config/env.js';
+import { getRoleLevel } from '../utils/roles.js';
 
 export async function authenticate(req, res, next) {
   try {
@@ -63,6 +64,7 @@ export async function authenticate(req, res, next) {
       return res.status(403).json({ error: 'Account is deactivated. Contact HQ administration.' });
     }
 
+    user.level = getRoleLevel(user.role);
     req.user = user;
     return next();
   } catch (error) {
@@ -71,11 +73,30 @@ export async function authenticate(req, res, next) {
 }
 
 export function requireRoles(...allowedRoles) {
+  const allowedLevels = new Set(
+    allowedRoles.map((r) => getRoleLevel(r)).filter((lvl) => lvl !== null),
+  );
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ error: 'Authentication required' });
     }
-    if (!allowedRoles.includes(req.user.role)) {
+    const userLevel = getRoleLevel(req.user.role);
+    if (!allowedRoles.includes(req.user.role) && !(userLevel && allowedLevels.has(userLevel))) {
+      return res.status(403).json({
+        error: 'Insufficient permissions for this action',
+      });
+    }
+    return next();
+  };
+}
+
+export function requireLevels(...allowedLevels) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    const userLevel = getRoleLevel(req.user.role);
+    if (!userLevel || !allowedLevels.includes(userLevel)) {
       return res.status(403).json({
         error: 'Insufficient permissions for this action',
       });

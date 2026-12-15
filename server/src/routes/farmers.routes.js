@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../config/db.js';
-import { authenticate, requireRoles } from '../middleware/auth.js';
+import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateFarmerCode, normalizeNigerianPhone } from '../utils/codes.js';
+import { isLevel } from '../utils/roles.js';
 import {
   applyGeoScope,
   assertRecordInGeoScope,
@@ -98,7 +99,7 @@ router.get('/', authenticate, async (req, res, next) => {
       conditions.push(`f.registration_source = $${params.length}`);
     }
 
-    if (req.user.role === 'PM' && zone_id !== undefined && zone_id !== '') {
+    if (isLevel(req.user, 1) && zone_id !== undefined && zone_id !== '') {
       const parsedZone = Number(zone_id);
       if (Number.isInteger(parsedZone) && parsedZone > 0) {
         params.push(parsedZone);
@@ -106,7 +107,7 @@ router.get('/', authenticate, async (req, res, next) => {
       }
     }
 
-    if (block_id !== undefined && block_id !== '') {
+    if (isLevel(req.user, 1, 2) && block_id !== undefined && block_id !== '') {
       const parsedBlock = Number(block_id);
       if (Number.isInteger(parsedBlock) && parsedBlock > 0) {
         params.push(parsedBlock);
@@ -114,7 +115,7 @@ router.get('/', authenticate, async (req, res, next) => {
       }
     }
 
-    if (cell_id !== undefined && cell_id !== '') {
+    if (isLevel(req.user, 1, 2, 3) && cell_id !== undefined && cell_id !== '') {
       const parsedCell = Number(cell_id);
       if (Number.isInteger(parsedCell) && parsedCell > 0) {
         params.push(parsedCell);
@@ -154,7 +155,7 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
       });
     }
 
-    const targetZoneId = body.zone_id ?? (req.user.role !== 'PM' ? req.user.zone_id : null);
+    const targetZoneId = body.zone_id ?? (!isLevel(req.user, 1) ? req.user.zone_id : null);
     if (!targetZoneId) {
       return res.status(400).json({
         message: 'Please correct the highlighted registration fields.',
@@ -164,8 +165,8 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
       });
     }
 
-    const targetBlockId = body.block_id ?? (req.user.role === 'FIELD_OFFICER' ? req.user.block_id : null);
-    const targetCellId = body.cell_id ?? (req.user.role === 'FIELD_OFFICER' ? req.user.cell_id : null);
+    const targetBlockId = body.block_id ?? (isLevel(req.user, 3, 4) ? req.user.block_id : null);
+    const targetCellId = body.cell_id ?? (isLevel(req.user, 4) ? req.user.cell_id : null);
     const targetVillageId = body.village_id ?? null;
 
     const createdFarmer = await withTransaction(async (client) => {
@@ -258,7 +259,7 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
         villageNameText = vRes.rows[0]?.name ?? null;
       }
 
-      const autoVerify = req.user.role === 'PM' || req.user.role === 'ZONAL_SUPERVISOR';
+      const autoVerify = isLevel(req.user, 1, 2, 3);
       const verificationStatus = autoVerify ? 'VERIFIED' : 'PENDING';
       const verifiedBy = autoVerify ? req.user.id : null;
       const verifiedAt = autoVerify ? new Date().toISOString() : null;
@@ -349,119 +350,131 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
   }
 });
 
+async function handleVerifyFarmer(req, res, next) {
+  try {
+    const idCheck = uuidSchema.safeParse(req.params.id);
+    if (!idCheck.success) {
+      return res.status(400).json({ error: 'Invalid farmer ID format' });
+    }
+    const farmerId = idCheck.data;
+    const {
+      verification_status,
+      verification_notes,
+      block_id,
+      cell_id,
+      village_id,
+      village_name_text,
+    } = req.body;
+
+    const updatedFarmer = await withTransaction(async (client) => {
+      const existingRes = await client.query(
+        `SELECT id, farmer_code, zone_id, block_id, cell_id, village_id, village_name_text, verification_status
+         FROM farmers
+         WHERE id = $1
+         LIMIT 1`,
+        [farmerId],
+      );
+
+      if (existingRes.rowCount === 0) {
+        throw createHttpError(404, 'Farmer record not found');
+      }
+
+      const existing = existingRes.rows[0];
+      assertRecordInGeoScope(req.user, existing, 'farmer');
+
+      const nextBlockId = block_id !== undefined ? block_id : existing.block_id;
+      const nextCellId = cell_id !== undefined ? cell_id : existing.cell_id;
+      const nextVillageId = village_id !== undefined ? village_id : existing.village_id;
+
+      const geo = await validateHierarchyAndScope(client, req.user, {
+        zone_id: existing.zone_id,
+        block_id: nextBlockId,
+        cell_id: nextCellId,
+        village_id: nextVillageId,
+      });
+
+      let nextVillageText =
+        village_name_text !== undefined ? village_name_text : existing.village_name_text;
+      if (village_id !== undefined && village_id !== null && village_name_text === undefined) {
+        const vRes = await client.query('SELECT name FROM villages WHERE id = $1', [geo.village_id]);
+        if (vRes.rowCount > 0) {
+          nextVillageText = vRes.rows[0].name;
+        }
+      }
+
+      await client.query(
+        `UPDATE farmers
+         SET verification_status = $1,
+             verification_notes = $2,
+             verified_by = $3,
+             verified_at = NOW(),
+             block_id = $4,
+             cell_id = $5,
+             village_id = $6,
+             village_name_text = $7,
+             updated_at = NOW()
+         WHERE id = $8`,
+        [
+          verification_status,
+          verification_notes ?? null,
+          req.user.id,
+          geo.block_id,
+          geo.cell_id,
+          geo.village_id,
+          nextVillageText,
+          farmerId,
+        ],
+      );
+
+      const fullRes = await client.query(
+        `SELECT ${FARMER_SELECT} ${FARMER_JOINS} WHERE f.id = $1`,
+        [farmerId],
+      );
+
+      await logAudit(
+        {
+          actorId: req.user.id,
+          actorRole: req.user.role,
+          action: verification_status === 'VERIFIED' ? 'FARMER_VERIFIED' : 'FARMER_REJECTED',
+          entityType: 'FARMER',
+          entityId: farmerId,
+          zoneId: existing.zone_id,
+          metadata: {
+            farmer_code: existing.farmer_code,
+            previous_status: existing.verification_status,
+            verification_status,
+            verification_notes: verification_notes ?? null,
+            block_id: geo.block_id,
+            cell_id: geo.cell_id,
+          },
+          ipAddress: getClientIp(req),
+        },
+        client,
+      );
+
+      return fullRes.rows[0];
+    });
+
+    return res.json({ farmer: updatedFarmer });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 router.patch(
   '/:id/verify',
   authenticate,
-  requireRoles('PM', 'ZONAL_SUPERVISOR'),
+  requireLevels(1, 2, 3),
   validateBody(verifyFarmerSchema),
-  async (req, res, next) => {
-    try {
-      const idCheck = uuidSchema.safeParse(req.params.id);
-      if (!idCheck.success) {
-        return res.status(400).json({ error: 'Invalid farmer ID format' });
-      }
-      const farmerId = idCheck.data;
-      const {
-        verification_status,
-        verification_notes,
-        block_id,
-        cell_id,
-        village_id,
-        village_name_text,
-      } = req.body;
+  handleVerifyFarmer,
+);
 
-      const updatedFarmer = await withTransaction(async (client) => {
-        const existingRes = await client.query(
-          `SELECT id, farmer_code, zone_id, block_id, cell_id, village_id, village_name_text, verification_status
-           FROM farmers
-           WHERE id = $1
-           LIMIT 1`,
-          [farmerId],
-        );
-
-        if (existingRes.rowCount === 0) {
-          throw createHttpError(404, 'Farmer record not found');
-        }
-
-        const existing = existingRes.rows[0];
-        assertRecordInGeoScope(req.user, existing, 'farmer');
-
-        const nextBlockId = block_id !== undefined ? block_id : existing.block_id;
-        const nextCellId = cell_id !== undefined ? cell_id : existing.cell_id;
-        const nextVillageId = village_id !== undefined ? village_id : existing.village_id;
-
-        const geo = await validateHierarchyAndScope(client, req.user, {
-          zone_id: existing.zone_id,
-          block_id: nextBlockId,
-          cell_id: nextCellId,
-          village_id: nextVillageId,
-        });
-
-        let nextVillageText =
-          village_name_text !== undefined ? village_name_text : existing.village_name_text;
-        if (village_id !== undefined && village_id !== null && village_name_text === undefined) {
-          const vRes = await client.query('SELECT name FROM villages WHERE id = $1', [geo.village_id]);
-          if (vRes.rowCount > 0) {
-            nextVillageText = vRes.rows[0].name;
-          }
-        }
-
-        await client.query(
-          `UPDATE farmers
-           SET verification_status = $1,
-               verification_notes = $2,
-               verified_by = $3,
-               verified_at = NOW(),
-               block_id = $4,
-               cell_id = $5,
-               village_id = $6,
-               village_name_text = $7,
-               updated_at = NOW()
-           WHERE id = $8`,
-          [
-            verification_status,
-            verification_notes ?? null,
-            req.user.id,
-            geo.block_id,
-            geo.cell_id,
-            geo.village_id,
-            nextVillageText,
-            farmerId,
-          ],
-        );
-
-        const fullRes = await client.query(
-          `SELECT ${FARMER_SELECT} ${FARMER_JOINS} WHERE f.id = $1`,
-          [farmerId],
-        );
-
-        await logAudit(
-          {
-            actorId: req.user.id,
-            actorRole: req.user.role,
-            action: verification_status === 'VERIFIED' ? 'FARMER_VERIFIED' : 'FARMER_REJECTED',
-            entityType: 'FARMER',
-            entityId: farmerId,
-            zoneId: existing.zone_id,
-            metadata: {
-              farmer_code: existing.farmer_code,
-              previous_status: existing.verification_status,
-              verification_status,
-              verification_notes: verification_notes ?? null,
-            },
-            ipAddress: getClientIp(req),
-          },
-          client,
-        );
-
-        return fullRes.rows[0];
-      });
-
-      return res.json({ farmer: updatedFarmer });
-    } catch (error) {
-      return next(error);
-    }
-  },
+router.post(
+  '/:id/verify',
+  authenticate,
+  requireLevels(1, 2, 3),
+  validateBody(verifyFarmerSchema),
+  handleVerifyFarmer,
 );
 
 export default router;

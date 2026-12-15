@@ -3,10 +3,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../config/db.js';
 import { env } from '../config/env.js';
-import { authenticate, requireRoles } from '../middleware/auth.js';
+import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateFarmerCode, generateQueryRef, normalizeNigerianPhone } from '../utils/codes.js';
+import { isLevel } from '../utils/roles.js';
 
 const router = Router();
 
@@ -381,9 +382,9 @@ router.post('/simulate', authenticate, validateBody(simulateSchema), async (req,
   }
 });
 
-router.get('/logs', authenticate, requireRoles('PM', 'ZONAL_SUPERVISOR'), async (req, res, next) => {
+router.get('/logs', authenticate, requireLevels(1, 2), async (req, res, next) => {
   try {
-    if (req.user.role === 'ZONAL_SUPERVISOR') {
+    if (isLevel(req.user, 2)) {
       if (!req.user.zone_id) {
         return res.json({ logs: [], total: 0 });
       }

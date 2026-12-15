@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Download, RefreshCw } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { formatUserGeoScope } from '../components/Layout.jsx';
+import { formatTerritoryBadge } from '../utils/roles.js';
 
 const KPI_VIEW_OPTIONS = [
   { id: 'ALL', label: 'All KPIs (6)' },
@@ -28,10 +28,11 @@ function clampPct(value) {
 }
 
 export default function DashboardPage({ onNavigate }) {
-  const { user, hasRole } = useAuth();
-  const isPm = hasRole('PM');
-  const isFieldOfficer = hasRole('FIELD_OFFICER');
-  const canExport = hasRole('PM', 'ZONAL_SUPERVISOR');
+  const { user, roleLevel, hasLevel } = useAuth();
+  const isPm = hasLevel(1);
+  const isBlockSupervisor = roleLevel === 3;
+  const isFieldOfficer = roleLevel === 4;
+  const canExport = hasLevel(1, 2);
 
   const [selectedZoneId, setSelectedZoneId] = useState('');
   const [kpiView, setKpiView] = useState('ALL');
@@ -113,17 +114,13 @@ export default function DashboardPage({ onNavigate }) {
   const zoneRows = metrics?.zone_breakdown || [];
 
   const assignedScopeBadge = useMemo(() => {
-    if (isFieldOfficer) {
-      return formatUserGeoScope(user);
-    }
-    if (user?.zone_name) {
-      return cleanZoneName(user.zone_name);
-    }
+    const formatted = formatTerritoryBadge(user);
+    if (formatted) return formatted;
     if (zoneRows.length === 1 && zoneRows[0]?.zone_name) {
       return cleanZoneName(zoneRows[0].zone_name);
     }
-    return formatUserGeoScope(user) || 'Assigned Zone';
-  }, [isFieldOfficer, user, zoneRows]);
+    return 'Assigned Zone';
+  }, [user, zoneRows]);
 
   const kpiCards = useMemo(() => {
     if (!metrics) return [];
@@ -407,14 +404,18 @@ export default function DashboardPage({ onNavigate }) {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    {isFieldOfficer
-                      ? 'Assigned Block / Cell Summary'
-                      : 'Zonal Performance Breakdown'}
+                    {isBlockSupervisor
+                      ? 'Assigned Block Summary'
+                      : isFieldOfficer
+                        ? 'Assigned Cell Summary'
+                        : 'Zonal Performance Breakdown'}
                   </h2>
                   <p className="mt-0.5 text-sm text-slate-500">
-                    {isFieldOfficer
-                      ? 'Farmer registry, verifications, USSD signups, field visits, and open queries strictly within your assigned Block and Cell.'
-                      : 'Reconciliation of farmer registry, verifications, USSD signups, field visits, and open support queries per zone.'}
+                    {isBlockSupervisor
+                      ? 'Farmer registry, verifications, USSD signups, field visits, and open queries strictly within your assigned Block (LGA).'
+                      : isFieldOfficer
+                        ? 'Farmer registry, verifications, USSD signups, field visits, and open queries strictly within your assigned Cell.'
+                        : 'Reconciliation of farmer registry, verifications, USSD signups, field visits, and open support queries per zone.'}
                   </p>
                 </div>
 
@@ -434,7 +435,11 @@ export default function DashboardPage({ onNavigate }) {
                   <thead>
                     <tr className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                       <th className="px-4 py-2.5">
-                        {isFieldOfficer ? 'Assigned Block / Cell' : 'Agricultural Zone'}
+                        {isBlockSupervisor
+                          ? 'Assigned Block (LGA)'
+                          : isFieldOfficer
+                            ? 'Assigned Cell'
+                            : 'Agricultural Zone'}
                       </th>
                       <th className="px-4 py-2.5 text-right">Farmers</th>
                       <th className="px-4 py-2.5 text-right">Verified</th>

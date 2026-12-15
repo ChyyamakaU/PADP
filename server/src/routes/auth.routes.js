@@ -4,10 +4,11 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { query, withTransaction } from '../config/db.js';
 import { env } from '../config/env.js';
-import { authenticate, requireRoles } from '../middleware/auth.js';
+import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { normalizeNigerianPhone } from '../utils/codes.js';
+import { ALL_ROLES, ROLE_CHECK_SQL, getRoleLevel, isLevel } from '../utils/roles.js';
 import { createHttpError, validateHierarchyAndScope } from '../utils/scope.js';
 
 const router = Router();
@@ -30,13 +31,27 @@ const createStaffSchema = z.object({
   email: z.string().trim().email().max(255),
   phone: z.string().trim().max(30).optional().nullable(),
   password: z.string().min(8, 'Password must be at least 8 characters long'),
-  role: z.enum(['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER']),
+  role: z.enum(ALL_ROLES),
   job_title: z.string().trim().max(150).optional().nullable(),
   department_id: optionalId,
   zone_id: optionalId,
   block_id: optionalId,
   cell_id: optionalId,
 });
+
+let roleConstraintEnsured = false;
+async function ensureFourTierRoleConstraint() {
+  if (roleConstraintEnsured) return;
+  try {
+    await query(
+      `ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+       ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (${ROLE_CHECK_SQL});`,
+    );
+  } catch {
+    // Proceed if already updated or DB user restricts DDL
+  }
+  roleConstraintEnsured = true;
+}
 
 const updateStatusSchema = z.object({
   is_active: z.boolean(),
@@ -102,12 +117,16 @@ router.post('/login', validateBody(loginSchema), async (req, res, next) => {
 
     const { password_hash: _removed, ...safeUser } = row;
     safeUser.last_login_at = loginUpdate.rows[0]?.last_login_at ?? safeUser.last_login_at;
+    safeUser.level = getRoleLevel(safeUser.role);
 
     const token = jwt.sign(
       {
         sub: safeUser.id,
         role: safeUser.role,
+        level: safeUser.level,
         zone_id: safeUser.zone_id,
+        block_id: safeUser.block_id,
+        cell_id: safeUser.cell_id,
       },
       env.JWT_SECRET,
       { expiresIn: env.JWT_EXPIRES_IN },
@@ -182,19 +201,21 @@ router.post(
 router.get(
   '/users',
   authenticate,
-  requireRoles('PM', 'ZONAL_SUPERVISOR'),
+  requireLevels(1, 2),
   async (req, res, next) => {
     try {
       const params = [];
       const conditions = [];
 
-      if (req.user.role === 'ZONAL_SUPERVISOR') {
+      if (isLevel(req.user, 2)) {
         if (!req.user.zone_id) {
           return res.json({ users: [] });
         }
         params.push(req.user.zone_id);
         conditions.push(`u.zone_id = $${params.length}`);
-        conditions.push(`u.role IN ('ZONAL_SUPERVISOR', 'FIELD_OFFICER')`);
+        conditions.push(
+          `u.role IN ('ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'FIELD_OFFICER', 'VEA')`,
+        );
       }
 
       const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -210,7 +231,8 @@ router.get(
         params,
       );
 
-      return res.json({ users: result.rows });
+      const users = result.rows.map((u) => ({ ...u, level: getRoleLevel(u.role) }));
+      return res.json({ users });
     } catch (error) {
       return next(error);
     }
@@ -220,10 +242,11 @@ router.get(
 router.post(
   '/users',
   authenticate,
-  requireRoles('PM'),
+  requireLevels(1),
   validateBody(createStaffSchema),
   async (req, res, next) => {
     try {
+      await ensureFourTierRoleConstraint();
       const {
         full_name,
         email,
@@ -237,11 +260,26 @@ router.post(
         cell_id = null,
       } = req.body;
 
-      if (role !== 'PM' && !zone_id) {
+      const targetLevel = getRoleLevel(role);
+      if (targetLevel !== 1 && !zone_id) {
         return res.status(400).json({
-          error: 'zone_id is required for ZONAL_SUPERVISOR and FIELD_OFFICER accounts',
+          error: 'zone_id is required for Zonal, Block Supervisor, and Field Officer (VEA) accounts',
         });
       }
+      if (targetLevel === 3 && !block_id) {
+        return res.status(400).json({
+          error: 'block_id is required for Level 3 Block Extension Supervisor accounts',
+        });
+      }
+      if (targetLevel === 4 && (!block_id || !cell_id)) {
+        return res.status(400).json({
+          error: 'block_id and cell_id are required for Level 4 Field Officer (VEA) accounts',
+        });
+      }
+
+      const scopedZoneId = targetLevel === 1 ? null : zone_id;
+      const scopedBlockId = targetLevel >= 3 ? block_id : null;
+      const scopedCellId = targetLevel === 4 ? cell_id : null;
 
       const createdUser = await withTransaction(async (client) => {
         if (department_id !== null && department_id !== undefined) {
@@ -255,9 +293,9 @@ router.post(
         }
 
         const geo = await validateHierarchyAndScope(client, req.user, {
-          zone_id,
-          block_id,
-          cell_id,
+          zone_id: scopedZoneId,
+          block_id: scopedBlockId,
+          cell_id: scopedCellId,
         });
 
         const existingEmail = await client.query(
@@ -318,7 +356,7 @@ router.post(
           client,
         );
 
-        return fullRes.rows[0];
+        return { ...fullRes.rows[0], level: getRoleLevel(fullRes.rows[0].role) };
       });
 
       return res.status(201).json({ user: createdUser });
@@ -331,7 +369,7 @@ router.post(
 router.patch(
   '/users/:id/status',
   authenticate,
-  requireRoles('PM'),
+  requireLevels(1),
   validateBody(updateStatusSchema),
   async (req, res, next) => {
     try {

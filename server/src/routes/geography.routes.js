@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../config/db.js';
-import { authenticate, requireRoles } from '../middleware/auth.js';
+import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
+import { getRoleLevel } from '../utils/roles.js';
 import { validateHierarchyAndScope } from '../utils/scope.js';
 
 const router = Router();
@@ -35,14 +36,27 @@ const createVillageSchema = z.object({
 
 router.get('/tree', authenticate, async (req, res, next) => {
   try {
-    const isPm = req.user.role === 'PM';
+    const userLevel = getRoleLevel(req.user.role);
+    const isPm = userLevel === 1;
     const zoneId = req.user.zone_id;
+    const blockId = req.user.block_id;
+    const cellId = req.user.cell_id;
 
     const departmentsRes = await query(
       'SELECT id, name, code, description, created_at FROM departments ORDER BY name ASC',
     );
 
     if (!isPm && !zoneId) {
+      return res.json({
+        departments: departmentsRes.rows,
+        zones: [],
+        blocks: [],
+        cells: [],
+        villages: [],
+      });
+    }
+
+    if (userLevel === 3 && !blockId) {
       return res.json({
         departments: departmentsRes.rows,
         zones: [],
@@ -61,10 +75,15 @@ router.get('/tree', authenticate, async (req, res, next) => {
 
     const blocksRes = isPm
       ? await query('SELECT id, zone_id, name, code, lga, created_at FROM blocks ORDER BY zone_id ASC, name ASC')
-      : await query(
-          'SELECT id, zone_id, name, code, lga, created_at FROM blocks WHERE zone_id = $1 ORDER BY name ASC',
-          [zoneId],
-        );
+      : (userLevel === 3 || (userLevel === 4 && blockId))
+        ? await query(
+            'SELECT id, zone_id, name, code, lga, created_at FROM blocks WHERE zone_id = $1 AND id = $2 ORDER BY name ASC',
+            [zoneId, blockId],
+          )
+        : await query(
+            'SELECT id, zone_id, name, code, lga, created_at FROM blocks WHERE zone_id = $1 ORDER BY name ASC',
+            [zoneId],
+          );
 
     const cellsRes = isPm
       ? await query(
@@ -73,14 +92,32 @@ router.get('/tree', authenticate, async (req, res, next) => {
            JOIN blocks b ON b.id = c.block_id
            ORDER BY c.block_id ASC, c.name ASC`,
         )
-      : await query(
-          `SELECT c.id, c.block_id, b.zone_id, c.name, c.code, c.created_at
-           FROM cells c
-           JOIN blocks b ON b.id = c.block_id
-           WHERE b.zone_id = $1
-           ORDER BY c.block_id ASC, c.name ASC`,
-          [zoneId],
-        );
+      : userLevel === 4 && cellId
+        ? await query(
+            `SELECT c.id, c.block_id, b.zone_id, c.name, c.code, c.created_at
+             FROM cells c
+             JOIN blocks b ON b.id = c.block_id
+             WHERE b.zone_id = $1 AND c.id = $2
+             ORDER BY c.block_id ASC, c.name ASC`,
+            [zoneId, cellId],
+          )
+        : (userLevel === 3 || (userLevel === 4 && blockId))
+          ? await query(
+              `SELECT c.id, c.block_id, b.zone_id, c.name, c.code, c.created_at
+               FROM cells c
+               JOIN blocks b ON b.id = c.block_id
+               WHERE b.zone_id = $1 AND c.block_id = $2
+               ORDER BY c.block_id ASC, c.name ASC`,
+              [zoneId, blockId],
+            )
+          : await query(
+              `SELECT c.id, c.block_id, b.zone_id, c.name, c.code, c.created_at
+               FROM cells c
+               JOIN blocks b ON b.id = c.block_id
+               WHERE b.zone_id = $1
+               ORDER BY c.block_id ASC, c.name ASC`,
+              [zoneId],
+            );
 
     const villagesRes = isPm
       ? await query(
@@ -90,15 +127,35 @@ router.get('/tree', authenticate, async (req, res, next) => {
            JOIN blocks b ON b.id = c.block_id
            ORDER BY v.cell_id ASC, v.name ASC`,
         )
-      : await query(
-          `SELECT v.id, v.cell_id, c.block_id, b.zone_id, v.name, v.created_at
-           FROM villages v
-           JOIN cells c ON c.id = v.cell_id
-           JOIN blocks b ON b.id = c.block_id
-           WHERE b.zone_id = $1
-           ORDER BY v.cell_id ASC, v.name ASC`,
-          [zoneId],
-        );
+      : userLevel === 4 && cellId
+        ? await query(
+            `SELECT v.id, v.cell_id, c.block_id, b.zone_id, v.name, v.created_at
+             FROM villages v
+             JOIN cells c ON c.id = v.cell_id
+             JOIN blocks b ON b.id = c.block_id
+             WHERE b.zone_id = $1 AND v.cell_id = $2
+             ORDER BY v.cell_id ASC, v.name ASC`,
+            [zoneId, cellId],
+          )
+        : (userLevel === 3 || (userLevel === 4 && blockId))
+          ? await query(
+              `SELECT v.id, v.cell_id, c.block_id, b.zone_id, v.name, v.created_at
+               FROM villages v
+               JOIN cells c ON c.id = v.cell_id
+               JOIN blocks b ON b.id = c.block_id
+               WHERE b.zone_id = $1 AND c.block_id = $2
+               ORDER BY v.cell_id ASC, v.name ASC`,
+              [zoneId, blockId],
+            )
+          : await query(
+              `SELECT v.id, v.cell_id, c.block_id, b.zone_id, v.name, v.created_at
+               FROM villages v
+               JOIN cells c ON c.id = v.cell_id
+               JOIN blocks b ON b.id = c.block_id
+               WHERE b.zone_id = $1
+               ORDER BY v.cell_id ASC, v.name ASC`,
+              [zoneId],
+            );
 
     return res.json({
       departments: departmentsRes.rows,
@@ -115,7 +172,7 @@ router.get('/tree', authenticate, async (req, res, next) => {
 router.post(
   '/zones',
   authenticate,
-  requireRoles('PM'),
+  requireLevels(1),
   validateBody(createZoneSchema),
   async (req, res, next) => {
     try {
@@ -149,7 +206,7 @@ router.post(
 router.post(
   '/blocks',
   authenticate,
-  requireRoles('PM'),
+  requireLevels(1),
   validateBody(createBlockSchema),
   async (req, res, next) => {
     try {
@@ -185,7 +242,7 @@ router.post(
 router.post(
   '/cells',
   authenticate,
-  requireRoles('PM'),
+  requireLevels(1),
   validateBody(createCellSchema),
   async (req, res, next) => {
     try {
@@ -225,7 +282,7 @@ router.post(
 router.post(
   '/villages',
   authenticate,
-  requireRoles('PM', 'ZONAL_SUPERVISOR'),
+  requireLevels(1, 2),
   validateBody(createVillageSchema),
   async (req, res, next) => {
     try {

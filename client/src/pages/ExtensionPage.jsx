@@ -11,6 +11,7 @@ import {
 import { api } from '../api/client.js';
 import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { formatTerritoryBadge } from '../utils/roles.js';
 import Modal from '../components/Modal.jsx';
 
 const VEA_QUICK_PROMPTS = [
@@ -108,9 +109,10 @@ function formatSourceShort(source) {
 }
 
 export default function ExtensionPage({ initialSubTab = 'visits' }) {
-  const { user, hasRole } = useAuth();
-  const isPm = hasRole('PM');
-  const canPublishAdvisory = hasRole('PM', 'ZONAL_SUPERVISOR');
+  const { user, hasLevel } = useAuth();
+  const isPm = hasLevel(1);
+  const canPublishAdvisory = hasLevel(1, 2);
+  const territoryPillLabel = useMemo(() => formatTerritoryBadge(user), [user]);
 
   const [subTab, setSubTab] = useState(initialSubTab || 'visits');
   const [searchQuery, setSearchQuery] = useState('');
@@ -555,8 +557,14 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
           })}
         </div>
 
-        {/* Right Controls: Search + Contextual Primary CTA */}
+        {/* Right Controls: Search + Scope Badge + Contextual Primary CTA */}
         <div className="flex flex-wrap items-center gap-2.5">
+          {!isPm && territoryPillLabel && (
+            <span className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700">
+              {territoryPillLabel}
+            </span>
+          )}
+
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input

@@ -31,9 +31,14 @@ const BADGE_STYLES = {
   ABSENT: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/25',
 
   // Roles
-  PM: 'bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-700/25',
-  ZONAL_SUPERVISOR: 'bg-slate-100 text-slate-900 ring-1 ring-inset ring-slate-600/25',
+  PM: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/20',
+  HQ_ADMIN: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/20',
+  PROGRAMME_MANAGER: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/20',
+  ZONAL_SUPERVISOR: 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/25',
+  ZONAL_MANAGER: 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/25',
+  BLOCK_SUPERVISOR: 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/25',
   FIELD_OFFICER: 'bg-stone-100 text-slate-800 ring-1 ring-inset ring-stone-500/25',
+  VEA: 'bg-stone-100 text-slate-800 ring-1 ring-inset ring-stone-500/25',
 };
 
 const LABELS = {
@@ -41,9 +46,14 @@ const LABELS = {
   WEB_PUBLIC: 'Web Registration',
   IN_PROGRESS: 'In Progress',
   IN_REVIEW: 'In Review',
+  PM: 'HQ Admin / PM',
+  HQ_ADMIN: 'HQ Admin',
+  PROGRAMME_MANAGER: 'Programme Manager',
   ZONAL_SUPERVISOR: 'Zonal Supervisor',
-  FIELD_OFFICER: 'Field Officer',
-  PM: 'Programme Manager',
+  ZONAL_MANAGER: 'Zonal Manager',
+  BLOCK_SUPERVISOR: 'Block Supervisor',
+  FIELD_OFFICER: 'Field Officer (VEA)',
+  VEA: 'Field Officer (VEA)',
   USSD: 'USSD',
 };
 

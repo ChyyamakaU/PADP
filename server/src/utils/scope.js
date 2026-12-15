@@ -1,4 +1,5 @@
 import { query as defaultQuery } from '../config/db.js';
+import { getRoleLevel } from './roles.js';
 
 export function createHttpError(status, message, details) {
   const err = new Error(message);
@@ -10,11 +11,11 @@ export function createHttpError(status, message, details) {
 }
 
 /**
- * Appends parameterized geographic isolation conditions to SQL queries.
- * - PM: state-wide (no geographic filter)
- * - ZONAL_SUPERVISOR: strictly assigned zone_id
- * - FIELD_OFFICER: strictly assigned zone_id, plus strict block_id (when assigned)
- *   and strict cell_id (when assigned).
+ * Appends parameterized geographic isolation conditions to SQL queries for the 4-tier hierarchy:
+ * - Level 1 (PM / HQ_ADMIN / PROGRAMME_MANAGER): state-wide (no geographic filter)
+ * - Level 2 (ZONAL_MANAGER / ZONAL_SUPERVISOR): strictly assigned zone_id
+ * - Level 3 (BLOCK_SUPERVISOR): strictly assigned zone_id + block_id (all cells/villages in block)
+ * - Level 4 (FIELD_OFFICER / VEA): strictly assigned zone_id + block_id + cell_id
  */
 export function applyGeoScope(user, alias, params, conditions) {
   if (!user) {
@@ -22,13 +23,14 @@ export function applyGeoScope(user, alias, params, conditions) {
     return;
   }
 
-  if (user.role === 'PM') {
+  const level = getRoleLevel(user.role);
+  if (level === 1) {
     return;
   }
 
   const prefix = alias ? `${alias}.` : '';
 
-  if (user.role === 'ZONAL_SUPERVISOR') {
+  if (level === 2) {
     if (!user.zone_id) {
       conditions.push('1 = 0');
       return;
@@ -38,8 +40,20 @@ export function applyGeoScope(user, alias, params, conditions) {
     return;
   }
 
-  if (user.role === 'FIELD_OFFICER') {
-    if (!user.zone_id) {
+  if (level === 3) {
+    if (!user.zone_id || !user.block_id) {
+      conditions.push('1 = 0');
+      return;
+    }
+    params.push(user.zone_id);
+    conditions.push(`${prefix}zone_id = $${params.length}`);
+    params.push(user.block_id);
+    conditions.push(`${prefix}block_id = $${params.length}`);
+    return;
+  }
+
+  if (level === 4) {
+    if (!user.zone_id || (!user.block_id && !user.cell_id)) {
       conditions.push('1 = 0');
       return;
     }
@@ -74,7 +88,11 @@ export function assertRecordInGeoScope(
   if (!user) {
     throw createHttpError(401, 'Authentication required');
   }
-  if (user.role === 'PM') {
+  const level = getRoleLevel(user.role);
+  if (!level) {
+    throw createHttpError(403, 'Insufficient permissions');
+  }
+  if (level === 1) {
     return;
   }
   if (ownerId && user.id && ownerId === user.id) {
@@ -83,7 +101,15 @@ export function assertRecordInGeoScope(
   if (!user.zone_id || Number(record.zone_id) !== Number(user.zone_id)) {
     throw createHttpError(403, `Access denied: ${entityLabel} is outside your assigned zone`);
   }
-  if (user.role === 'FIELD_OFFICER') {
+  if (level === 3) {
+    if (!user.block_id || record.block_id == null || Number(record.block_id) !== Number(user.block_id)) {
+      throw createHttpError(403, `Access denied: ${entityLabel} is outside your assigned block`);
+    }
+  }
+  if (level === 4) {
+    if (!user.block_id && !user.cell_id) {
+      throw createHttpError(403, 'Your account is not assigned to an operational cell');
+    }
     if (user.block_id && (record.block_id == null || Number(record.block_id) !== Number(user.block_id))) {
       throw createHttpError(403, `Access denied: ${entityLabel} is outside your assigned block`);
     }
@@ -95,7 +121,7 @@ export function assertRecordInGeoScope(
 
 /**
  * Validates Zone -> Block -> Cell -> Village referential hierarchy and enforces
- * geographic write scope for non-PM users.
+ * geographic write scope for non-Level-1 users.
  */
 export async function validateHierarchyAndScope(
   dbClient,
@@ -157,14 +183,23 @@ export async function validateHierarchyAndScope(
     }
   }
 
-  if (user && user.role !== 'PM') {
-    if (!user.zone_id) {
+  const level = user ? getRoleLevel(user.role) : null;
+  if (user && level !== 1) {
+    if (!level || !user.zone_id) {
       throw createHttpError(403, 'Your account is not assigned to an operational zone');
     }
     if (zoneId !== null && zoneId !== Number(user.zone_id)) {
       throw createHttpError(403, 'Access denied: cannot write outside your assigned zone');
     }
-    if (user.role === 'FIELD_OFFICER') {
+    if (level === 3) {
+      if (!user.block_id || blockId === null || blockId !== Number(user.block_id)) {
+        throw createHttpError(403, 'Access denied: cannot write outside your assigned block');
+      }
+    }
+    if (level === 4) {
+      if (!user.block_id && !user.cell_id) {
+        throw createHttpError(403, 'Your account is not assigned to an operational cell');
+      }
       if (user.block_id && (blockId === null || blockId !== Number(user.block_id))) {
         throw createHttpError(403, 'Access denied: cannot write outside your assigned block');
       }

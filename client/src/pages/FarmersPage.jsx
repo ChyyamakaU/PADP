@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { formatUserGeoScope } from '../components/Layout.jsx';
+import { cleanZoneName as cleanZone, formatTerritoryBadge } from '../utils/roles.js';
 import Modal from '../components/Modal.jsx';
 import VillageCombobox from '../components/VillageCombobox.jsx';
 import { formatLgaDisplayName, getVillagesForLga } from '../data/plateauVillages.js';
@@ -108,9 +108,10 @@ function formatTimestamp(value) {
 }
 
 export default function FarmersPage({ initialStatusFilter = '' }) {
-  const { user, hasRole } = useAuth();
-  const isPm = hasRole('PM');
-  const canVerify = hasRole('PM', 'ZONAL_SUPERVISOR');
+  const { user, roleLevel, hasLevel } = useAuth();
+  const isPm = hasLevel(1);
+  const isBlockSupervisor = roleLevel === 3;
+  const canVerify = hasLevel(1, 2, 3);
 
   // Data state
   const [farmers, setFarmers] = useState([]);
@@ -269,18 +270,9 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
 
   const activeExtraFilterCount = (sourceFilter ? 1 : 0) + (wiaOnly ? 1 : 0);
 
-  const territoryPillLabel = useMemo(() => {
-    if (user?.role === 'FIELD_OFFICER') {
-      const parts = [
-        user.block_name ? `${user.block_name} Block` : null,
-        user.cell_name ? `${user.cell_name} Cell` : null,
-      ].filter(Boolean);
-      return parts.length > 0 ? parts.join(' › ') : formatUserGeoScope(user);
-    }
-    return cleanZoneName(user?.zone_name) || formatUserGeoScope(user);
-  }, [user]);
+  const territoryPillLabel = useMemo(() => formatTerritoryBadge(user), [user]);
 
-  // Open Register modal with locked defaults for non-PM users
+  // Open Register modal with locked defaults for non-Level-1 users
   const openRegisterModal = () => {
     setRegisterError('');
     setRegisterFieldErrors({});
@@ -288,8 +280,8 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
     setRegisterForm({
       ...INITIAL_REGISTER_FORM,
       zone_id: !isPm && user?.zone_id ? String(user.zone_id) : geo.zones[0] ? String(geo.zones[0].id) : '',
-      block_id: user?.role === 'FIELD_OFFICER' && user?.block_id ? String(user.block_id) : '',
-      cell_id: user?.role === 'FIELD_OFFICER' && user?.cell_id ? String(user.cell_id) : '',
+      block_id: hasLevel(3, 4) && user?.block_id ? String(user.block_id) : '',
+      cell_id: hasLevel(4) && user?.cell_id ? String(user.cell_id) : '',
     });
     setRegisterOpen(true);
   };
@@ -617,8 +609,8 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   };
 
   const zoneLocked = !isPm && Boolean(user?.zone_id);
-  const blockLocked = user?.role === 'FIELD_OFFICER' && Boolean(user?.block_id);
-  const cellLocked = user?.role === 'FIELD_OFFICER' && Boolean(user?.cell_id);
+  const blockLocked = hasLevel(3, 4) && Boolean(user?.block_id);
+  const cellLocked = hasLevel(4) && Boolean(user?.cell_id);
 
   const getFarmerLga = (farmer) => {
     const matchedBlock = farmer.block_id ? blockById.get(String(farmer.block_id)) : null;
@@ -926,11 +918,17 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
 
                 {/* Right Status & Role-Scoped Action */}
                 <div className="flex shrink-0 items-center justify-end gap-3">
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${statusPill.className}`}
-                  >
-                    {statusPill.label}
-                  </span>
+                  {!canVerify && isPending ? (
+                    <span className="rounded-full border border-slate-200 bg-stone-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      Awaiting Block Verification
+                    </span>
+                  ) : (
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${statusPill.className}`}
+                    >
+                      {statusPill.label}
+                    </span>
+                  )}
 
                   {canVerify ? (
                     <button
@@ -973,8 +971,8 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
         title="Register Farmer (Officer-Assisted)"
         subtitle={
           canVerify
-            ? 'Registrations submitted by Supervisors or the Programme Manager are automatically verified.'
-            : 'Registrations submitted by Field Officers enter the verification queue as PENDING.'
+            ? 'Registrations submitted by Block Supervisors, Zonal Managers, or HQ Admins are verified upon submission.'
+            : 'Registrations submitted by Field Officers (VEAs) enter the Block verification queue as PENDING.'
         }
       >
         <form noValidate onSubmit={handleRegisterSubmit} className="space-y-4">
@@ -1481,7 +1479,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                 )}
               </div>
 
-              {/* Level 1 & Level 2 Verification & Geography Assignment Form */}
+              {/* Level 1, Level 2 & Level 3 Verification & Geography Assignment Form */}
               {canVerify ? (
                 <form onSubmit={handleVerifySubmit} className="space-y-4">
                   <div className="flex items-center gap-2">
@@ -1505,6 +1503,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                     <div>
                       <label className="block text-xs font-semibold text-slate-700">Block</label>
                       <select
+                        disabled={isBlockSupervisor}
                         value={verifyForm.block_id}
                         onChange={(e) =>
                           setVerifyForm((f) => ({
@@ -1514,7 +1513,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                             village_id: '',
                           }))
                         }
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-700 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-700 focus:outline-none disabled:bg-stone-100 disabled:text-slate-500"
                       >
                         <option value="">Unassigned</option>
                         {verifyBlocks.map((b) => (
@@ -1646,8 +1645,9 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
               ) : (
                 <div className="space-y-4">
                   <div className="rounded-2xl bg-stone-50 p-4 text-xs leading-relaxed text-slate-600">
-                    Verification and geography reassignment are managed by your Zonal Supervisor
-                    (Level 2) or the Programme Manager (Level 1).
+                    Verification and Block/Cell approval are managed by your Block Extension
+                    Supervisor (Level 3), with Zonal Manager (Level 2) and HQ Admin (Level 1)
+                    escalation override.
                   </div>
                   <div className="flex justify-end">
                     <button

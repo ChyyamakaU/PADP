@@ -16,24 +16,29 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { cleanZoneName, formatRoleProfileTitle, getRoleLevel } from '../utils/roles.js';
 import Modal from './Modal.jsx';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'M&E Dashboard', icon: BarChart3, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
-  { id: 'farmers', label: 'Farmer Registry', icon: Users, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
-  { id: 'extension', label: 'Extension Hub', icon: ClipboardCheck, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
-  { id: 'programmes', label: 'Programmes', icon: BookOpen, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
-  { id: 'admin', label: 'Org & Audit', icon: ShieldCheck, roles: ['PM'] },
+  { id: 'dashboard', label: 'M&E Dashboard', icon: BarChart3, levels: [1, 2, 3, 4] },
+  { id: 'farmers', label: 'Farmer Registry', icon: Users, levels: [1, 2, 3, 4] },
+  { id: 'extension', label: 'Extension Hub', icon: ClipboardCheck, levels: [1, 2, 3, 4] },
+  { id: 'programmes', label: 'Programmes', icon: BookOpen, levels: [1, 2, 3, 4] },
+  { id: 'admin', label: 'Org & Audit', icon: ShieldCheck, levels: [1] },
 ];
 
-export const ROLE_HIERARCHY_META = {
-  PM: {
+export const LEVEL_HIERARCHY_META = {
+  1: {
+    level: 1,
     badge: 'Level 1 • HQ Admin',
-    badgeClass: 'bg-emerald-100 text-emerald-800',
+    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
+    shortScope: 'Statewide (All Zones, Blocks, Cells & Villages)',
+    summary:
+      'Statewide read/write across all zones, full Org & Audit administration, and statewide farmer verification override.',
     canDo: [
       'View and filter M&E analytics across all Plateau State zones',
-      'Register, verify, reject, and export farmers across all zones (CSV)',
-      'Create and manage staff accounts (PM, Zonal Supervisors, Field Officers)',
+      'Register, verify (Pending → Verified), reject, and export farmers statewide (CSV)',
+      'Create and manage staff accounts across Levels 1–4',
       'Create and manage Zones, Blocks, Cells, and Villages',
       'Publish State-wide or zone-specific crop advisories and programmes',
       'Review complete security audit trail and all USSD gateway logs',
@@ -42,52 +47,95 @@ export const ROLE_HIERARCHY_META = {
       'Cannot deactivate your own active HQ administrator account',
     ],
   },
-  ZONAL_SUPERVISOR: {
-    badge: 'Level 2 • Zonal Supervisor',
-    badgeClass: 'bg-sky-100 text-sky-800',
+  2: {
+    level: 2,
+    badge: 'Level 2 • Zonal Manager',
+    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
+    shortScope: 'Zone-Scoped (All Blocks, Cells & Villages in Assigned Zone)',
+    summary:
+      'Zonal oversight across assigned zone; verifies/escalates farmers, creates zonal programmes, and publishes zonal advisories.',
     canDo: [
       'View M&E metrics and export farmers CSV strictly for your assigned zone',
-      'Verify or reject pending farmers and assign Block/Cell/Village in your zone',
+      'Register and verify/escalate farmers (Pending → Verified) within your zone',
       'Log extension visits, respond to queries, and publish advisories for your zone',
-      'Create zone programmes and manage participant attendance',
+      'Create zonal programmes and manage participant attendance within your zone',
       'Add villages within your assigned zone',
     ],
     restricted: [
       'Cannot view, verify, or export farmers from other agricultural zones',
-      'Cannot access HQ Org & Audit Administration or manage staff accounts (requires Level 1 PM)',
-      'Cannot create new Zones, Blocks, or Cells (requires Level 1 PM)',
-      'Cannot publish State-wide advisories or view HQ / other-zone audit trails',
+      'Cannot access HQ Org & Audit Administration or manage staff accounts (requires Level 1 HQ Admin)',
+      'Cannot create new Zones, Blocks, or Cells (requires Level 1 HQ Admin)',
+      'Cannot publish State-wide advisories or access cross-zone audit trails',
     ],
   },
-  FIELD_OFFICER: {
-    badge: 'Level 3 • Field Operations',
-    badgeClass: 'bg-stone-200 text-slate-800',
+  3: {
+    level: 3,
+    badge: 'Level 3 • Block Supervisor',
+    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
+    shortScope: 'Block / LGA-Scoped (Primary Frontline Farmer Verifier)',
+    summary:
+      'Primary frontline farmer verifier for assigned Block/LGA (with Level 2 & Level 1 escalation override); reviews visits, queries, AI cases, and participants.',
     canDo: [
-      'View farmers, visits, and queries strictly within your assigned Block / Cell',
-      'Register new farmers (submitted as PENDING for supervisor verification)',
-      'Log extension visits and mark follow-ups done for farmers in your scope',
-      'Log and respond to farmer support queries in your assigned Block / Cell',
-      'Enroll farmers from your Block / Cell into eligible programmes and record attendance',
+      'Serve as primary frontline farmer verifier (Pending → Verified) within your assigned Block / LGA',
+      'Register farmers and assign Cell / Village placements within your assigned Block',
+      'Log and review field visits, complete follow-ups, and respond to farmer support queries in your Block',
+      'Run VEA AI research & review escalated AI crop cases within your Block',
+      'Enroll farmers and manage programme attendance within your assigned Block',
     ],
     restricted: [
-      'Cannot verify or reject farmer registrations (requires Level 2 Zonal Supervisor or PM)',
-      'Cannot create new programmes or publish crop advisories',
+      'Cannot view or verify farmers outside your assigned Block / LGA',
+      'Cannot create statewide or zonal programmes or publish crop advisories (requires Level 1 or Level 2)',
       'Cannot export CSV files or view USSD gateway logs (NDPA 2023 privacy protection)',
-      'Cannot access Org & Audit Administration, staff accounts, or other Blocks/Cells',
+      'Cannot access HQ Org & Audit Administration or manage staff accounts',
+    ],
+  },
+  4: {
+    level: 4,
+    badge: 'Level 4 • Field Officer (VEA)',
+    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
+    shortScope: 'Cell & Village-Scoped (Submits Pending Registrations)',
+    summary:
+      'Submits Pending farmer registrations, logs field visits & follow-ups, responds to queries, runs VEA AI cases, and marks attendance; cannot self-verify.',
+    canDo: [
+      'View farmers, visits, and support queries strictly within your assigned Cell & Villages',
+      'Register new farmers (submitted as Pending for Level 3 Block Supervisor verification)',
+      'Log field visits and mark follow-ups completed for farmers in your assigned Cell',
+      'Respond to farmer support queries and run VEA AI crop cases in your scope',
+      'Enroll Cell farmers into eligible programmes and mark participant attendance',
+    ],
+    restricted: [
+      'Cannot verify, approve, or self-approve farmer registrations (requires Level 3 Block Supervisor, Level 2 Zonal Manager, or Level 1 HQ Admin)',
+      'Cannot create programmes or publish crop advisories',
+      'Cannot export CSV files or view USSD gateway logs',
+      'Cannot access Org & Audit Administration or other Cells / Blocks',
     ],
   },
 };
 
+export const ROLE_HIERARCHY_META = {
+  PM: LEVEL_HIERARCHY_META[1],
+  HQ_ADMIN: LEVEL_HIERARCHY_META[1],
+  PROGRAMME_MANAGER: LEVEL_HIERARCHY_META[1],
+  ZONAL_SUPERVISOR: LEVEL_HIERARCHY_META[2],
+  ZONAL_MANAGER: LEVEL_HIERARCHY_META[2],
+  BLOCK_SUPERVISOR: LEVEL_HIERARCHY_META[3],
+  FIELD_OFFICER: LEVEL_HIERARCHY_META[4],
+  VEA: LEVEL_HIERARCHY_META[4],
+};
+
+export function getHierarchyMeta(userOrRole) {
+  const level = getRoleLevel(userOrRole) || 4;
+  return LEVEL_HIERARCHY_META[level] || LEVEL_HIERARCHY_META[4];
+}
+
 export function formatUserGeoScope(user) {
   if (!user) return '';
-  if (user.role === 'PM') {
+  if (getRoleLevel(user) === 1) {
     return 'All Plateau State Zones';
   }
-  const cleanZone = user.zone_name
-    ? String(user.zone_name).replace(/\s*\(Demo\)\s*/gi, '').trim()
-    : null;
+  const zoneLabel = cleanZoneName(user.zone_name);
   const parts = [
-    cleanZone,
+    zoneLabel || null,
     user.block_name ? `${user.block_name} Block` : null,
     user.cell_name ? `${user.cell_name} Cell` : null,
   ].filter(Boolean);
@@ -107,6 +155,7 @@ export function getStaffInitials(fullName) {
 const STAFF_AVATAR_MAP = {
   'dr. bitrus gyang pam': '/staff/pm-bitrus-pam.jpg',
   'hajiya amina danjuma': '/staff/zpm-amina-danjuma.jpg',
+  'engr. hauwa danjuma': '/staff/zpm-amina-danjuma.jpg',
   'engr. nankpak goar': '/staff/zs-nankpak-goar.jpg',
   'chuwang davou dalyop': '/staff/fo-chuwang-dalyop.jpg',
 };
@@ -118,8 +167,9 @@ export function resolveStaffAvatar(user, { exactOnly = false } = {}) {
   const nameKey = String(user.full_name || '').trim().toLowerCase();
   if (STAFF_AVATAR_MAP[nameKey]) return STAFF_AVATAR_MAP[nameKey];
   if (exactOnly) return '';
-  if (user.role === 'PM') return '/staff/pm-bitrus-pam.jpg';
-  if (user.role === 'ZONAL_SUPERVISOR') return '/staff/zpm-amina-danjuma.jpg';
+  const level = getRoleLevel(user);
+  if (level === 1) return '/staff/pm-bitrus-pam.jpg';
+  if (level === 2) return '/staff/zpm-amina-danjuma.jpg';
   return '';
 }
 
@@ -129,10 +179,12 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
-  const visibleNavItems = NAV_ITEMS.filter((item) => user && item.roles.includes(user.role));
+  const userLevel = getRoleLevel(user) || 4;
+  const visibleNavItems = NAV_ITEMS.filter((item) => user && item.levels.includes(userLevel));
   const currentNav = visibleNavItems.find((item) => item.id === activeTab) || visibleNavItems[0];
   const geoScope = formatUserGeoScope(user);
-  const hierarchyMeta = ROLE_HIERARCHY_META[user?.role] || ROLE_HIERARCHY_META.FIELD_OFFICER;
+  const hierarchyMeta = getHierarchyMeta(user);
+  const profileTitle = formatRoleProfileTitle(user);
   const avatarSrc = resolveStaffAvatar(user);
   const staffInitials = getStaffInitials(user?.full_name);
 
@@ -222,9 +274,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
 
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-slate-900">{user?.full_name}</p>
-              <p className="text-xs leading-snug text-slate-500">
-                {user?.job_title || user?.role}
-              </p>
+              <p className="text-xs leading-snug text-slate-500">{profileTitle}</p>
             </div>
           </div>
 
@@ -323,7 +373,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
         isOpen={permissionsOpen}
         onClose={() => setPermissionsOpen(false)}
         title="My Role Permissions & Geographic Boundary"
-        subtitle={`${user?.full_name} • ${user?.job_title || user?.role}`}
+        subtitle={`${user?.full_name} • ${profileTitle}`}
         size="lg"
       >
         <div className="space-y-5">
@@ -367,6 +417,39 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
                 </li>
               ))}
             </ul>
+          </div>
+
+          {/* 4-Tier PADP Access Hierarchy Reference */}
+          <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">
+              PADP 4-Tier Access Hierarchy (HQ → Zone → Block → Field / VEA)
+            </h3>
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {[1, 2, 3, 4].map((lvl) => {
+                const meta = LEVEL_HIERARCHY_META[lvl];
+                const isCurrent = lvl === userLevel;
+                return (
+                  <div
+                    key={lvl}
+                    className={`rounded-xl border p-3 ${
+                      isCurrent
+                        ? 'border-emerald-300 bg-emerald-50'
+                        : 'border-stone-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-900">{meta.badge}</span>
+                      {isCurrent && (
+                        <span className="rounded-full bg-emerald-800 px-2 py-0.5 text-[10px] font-semibold text-white">
+                          Your Tier
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{meta.summary}</p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex justify-end pt-2">

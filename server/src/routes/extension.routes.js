@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTransaction } from '../config/db.js';
-import { authenticate, requireRoles } from '../middleware/auth.js';
+import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateQueryRef, normalizeNigerianPhone } from '../utils/codes.js';
+import { isLevel } from '../utils/roles.js';
 import {
   applyGeoScope,
   assertRecordInGeoScope,
@@ -363,9 +364,9 @@ router.post('/queries', authenticate, validateBody(createQuerySchema), async (re
       let farmerId = body.farmer_id ?? null;
       let farmerPhone = body.farmer_phone ? normalizeNigerianPhone(body.farmer_phone) : '';
       let farmerName = body.farmer_name ?? null;
-      let zoneId = body.zone_id ?? (req.user.role !== 'PM' ? req.user.zone_id : null);
-      let blockId = body.block_id ?? (req.user.role === 'FIELD_OFFICER' ? req.user.block_id : null);
-      let cellId = body.cell_id ?? (req.user.role === 'FIELD_OFFICER' ? req.user.cell_id : null);
+      let zoneId = body.zone_id ?? (!isLevel(req.user, 1) ? req.user.zone_id : null);
+      let blockId = body.block_id ?? (isLevel(req.user, 3, 4) ? req.user.block_id : null);
+      let cellId = body.cell_id ?? (isLevel(req.user, 4) ? req.user.cell_id : null);
 
       if (farmerId) {
         const farmerRes = await client.query(
@@ -554,7 +555,7 @@ router.get('/advisories', authenticate, async (req, res, next) => {
     const params = [];
     const conditions = [];
 
-    if (req.user.role !== 'PM') {
+    if (!isLevel(req.user, 1)) {
       if (req.user.zone_id) {
         params.push(req.user.zone_id);
         conditions.push(`(a.zone_id IS NULL OR a.zone_id = $${params.length})`);
@@ -602,7 +603,7 @@ router.get('/advisories', authenticate, async (req, res, next) => {
 router.post(
   '/advisories',
   authenticate,
-  requireRoles('PM', 'ZONAL_SUPERVISOR'),
+  requireLevels(1, 2),
   validateBody(createAdvisorySchema),
   async (req, res, next) => {
     try {
@@ -610,13 +611,13 @@ router.post(
 
       let targetZoneId = zone_id ?? null;
 
-      if (req.user.role === 'ZONAL_SUPERVISOR') {
+      if (isLevel(req.user, 2)) {
         if (!req.user.zone_id) {
           return res.status(403).json({ error: 'Your account is not assigned to a zone' });
         }
         if (zone_id !== undefined && zone_id !== null && Number(zone_id) !== Number(req.user.zone_id)) {
           return res.status(403).json({
-            error: 'Access denied: Zonal Supervisors can only publish advisories for their assigned zone',
+            error: 'Access denied: Zonal Managers can only publish advisories for their assigned zone',
           });
         }
         targetZoneId = req.user.zone_id;
