@@ -13,13 +13,44 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import FarmersPage from './pages/FarmersPage.jsx';
 import ExtensionPage from './pages/ExtensionPage.jsx';
 import ProgrammesPage from './pages/ProgrammesPage.jsx';
-import UssdSimulatorPage from './pages/UssdSimulatorPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
+
+const PORTAL_TABS = new Set(['dashboard', 'farmers', 'extension', 'programmes', 'admin']);
 
 function isStaffRoute(loc = window.location) {
   const path = (loc.pathname || '').toLowerCase();
   const hash = (loc.hash || '').toLowerCase();
-  return path === '/staff' || path.startsWith('/staff/') || hash === '#staff';
+  return (
+    path === '/staff' ||
+    path.startsWith('/staff/') ||
+    path === '/portal' ||
+    path.startsWith('/portal/') ||
+    hash === '#staff'
+  );
+}
+
+function getPortalTabFromLocation(loc = window.location) {
+  const params = new URLSearchParams(loc.search || '');
+  const queryTab = (params.get('tab') || '').trim().toLowerCase();
+  const path = (loc.pathname || '').toLowerCase().replace(/\/+$/, '');
+  const match = path.match(/^\/(?:staff|portal)\/([^/]+)$/);
+  const pathTab = match ? match[1] : '';
+  const requested = queryTab || pathTab;
+  if (!requested || requested === 'ussd') return 'dashboard';
+  return PORTAL_TABS.has(requested) ? requested : 'dashboard';
+}
+
+function isLegacyUssdPortalLocation(loc = window.location) {
+  const params = new URLSearchParams(loc.search || '');
+  const queryTab = (params.get('tab') || '').trim().toLowerCase();
+  const path = (loc.pathname || '').toLowerCase().replace(/\/+$/, '');
+  return (
+    queryTab === 'ussd' ||
+    path === '/portal/ussd' ||
+    path.startsWith('/portal/ussd/') ||
+    path === '/staff/ussd' ||
+    path.startsWith('/staff/ussd/')
+  );
 }
 
 function getPublicRoute(loc = window.location) {
@@ -130,15 +161,22 @@ function AppShell() {
     }
     return null;
   });
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(() =>
+    isStaffRoute() ? getPortalTabFromLocation() : 'dashboard',
+  );
   const [tabIntent, setTabIntent] = useState(null);
 
-  const handlePortalNavigate = useCallback((tabId, intent = null) => {
-    setActiveTab(tabId);
-    setTabIntent(intent ? { ...intent, tab: tabId, seq: Date.now() } : null);
-  }, []);
-
   const canAccessAdmin = hasRole('PM');
+
+  const handlePortalNavigate = useCallback(
+    (tabId, intent = null) => {
+      const normalized = PORTAL_TABS.has(tabId) ? tabId : 'dashboard';
+      const targetTab = normalized === 'admin' && !canAccessAdmin ? 'dashboard' : normalized;
+      setActiveTab(targetTab);
+      setTabIntent(intent && targetTab === tabId ? { ...intent, tab: targetTab, seq: Date.now() } : null);
+    },
+    [canAccessAdmin],
+  );
 
   const openPortal = useCallback(() => {
     setViewMode('portal');
@@ -207,6 +245,11 @@ function AppShell() {
     const syncRoute = () => {
       if (isStaffRoute()) {
         setViewMode('portal');
+        const nextTab = getPortalTabFromLocation();
+        setActiveTab(nextTab === 'admin' && !canAccessAdmin ? 'dashboard' : nextTab);
+        if (isLegacyUssdPortalLocation()) {
+          window.history.replaceState({}, '', '/staff');
+        }
         return;
       }
       setViewMode('public');
@@ -226,19 +269,35 @@ function AppShell() {
       window.removeEventListener('popstate', syncRoute);
       window.removeEventListener('hashchange', syncRoute);
     };
-  }, []);
+  }, [canAccessAdmin]);
 
   useEffect(() => {
-    if (user && activeTab === 'admin' && !canAccessAdmin) {
+    if (viewMode === 'portal' && isLegacyUssdPortalLocation()) {
       setActiveTab('dashboard');
+      window.history.replaceState({}, '', '/staff');
+    }
+  }, [viewMode]);
+
+  useEffect(() => {
+    if (user && (!PORTAL_TABS.has(activeTab) || (activeTab === 'admin' && !canAccessAdmin))) {
+      setActiveTab('dashboard');
+      if (isStaffRoute()) {
+        window.history.replaceState({}, '', '/staff');
+      }
     }
   }, [user, activeTab, canAccessAdmin]);
 
   useEffect(() => {
     if (!user) {
       setActiveTab('dashboard');
+    } else if (isStaffRoute()) {
+      const requestedTab = getPortalTabFromLocation();
+      if (requestedTab === 'admin' && !canAccessAdmin) {
+        setActiveTab('dashboard');
+        window.history.replaceState({}, '', '/staff');
+      }
     }
-  }, [user]);
+  }, [user, canAccessAdmin]);
 
   if (loading) {
     return (
@@ -279,8 +338,7 @@ function AppShell() {
         <ExtensionPage initialSubTab={tabIntent?.tab === 'extension' ? tabIntent.subTab || 'visits' : 'visits'} />
       )}
       {activeTab === 'programmes' && <ProgrammesPage />}
-      {activeTab === 'ussd' && <UssdSimulatorPage onNavigate={handlePortalNavigate} />}
-      {activeTab === 'admin' && canAccessAdmin && <AdminPage />}
+      {activeTab === 'admin' && canAccessAdmin && <AdminPage onNavigate={handlePortalNavigate} />}
     </Layout>
   );
 }

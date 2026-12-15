@@ -2,26 +2,114 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Building2,
+  ChevronDown,
+  ChevronUp,
   FileClock,
-  Layers,
+  Lock,
   MapPin,
   Plus,
+  Radio,
   RefreshCw,
-  ShieldCheck,
+  Search,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import {
+  getStaffInitials,
+  resolveStaffAvatar,
+  ROLE_HIERARCHY_META,
+} from '../components/Layout.jsx';
 import Modal from '../components/Modal.jsx';
-import StatusBadge from '../components/StatusBadge.jsx';
 
-export default function AdminPage() {
+function cleanZoneName(name) {
+  if (!name) return '';
+  return String(name).replace(/\s*\(Demo\)\s*/gi, '').trim();
+}
+
+function formatTimestamp(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString('en-NG', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatAuditAction(action) {
+  const raw = String(action || 'SYSTEM_EVENT').trim();
+  return raw
+    .toLowerCase()
+    .split('_')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function getLevelMeta(role) {
+  const key = String(role || '').toUpperCase();
+  if (key === 'PM') {
+    return {
+      levelLabel: 'Level 1',
+      pillClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+      roleLabel: 'HQ Programme Manager',
+    };
+  }
+  if (key === 'ZONAL_SUPERVISOR') {
+    return {
+      levelLabel: 'Level 2',
+      pillClass: 'bg-sky-50 text-sky-800 border border-sky-200/80',
+      roleLabel: 'Zonal Supervisor',
+    };
+  }
+  return {
+    levelLabel: 'Level 3',
+    pillClass: 'bg-stone-100 text-slate-700 border border-slate-200',
+    roleLabel: 'Extension Officer',
+  };
+}
+
+function StaffAvatar({ member, index }) {
+  const [failed, setFailed] = useState(false);
+  const avatarSrc = resolveStaffAvatar(member, { exactOnly: true });
+  const initials = getStaffInitials(member?.full_name);
+  const toneClass =
+    index % 2 === 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-stone-100 text-slate-700';
+
+  if (avatarSrc && !failed) {
+    return (
+      <img
+        src={avatarSrc}
+        alt={member?.full_name || 'Staff portrait'}
+        onError={() => setFailed(true)}
+        className="h-10 w-10 shrink-0 rounded-full bg-emerald-50 object-cover object-top ring-1 ring-slate-200/80"
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${toneClass}`}
+    >
+      {initials}
+    </span>
+  );
+}
+
+export default function AdminPage({ onNavigate }) {
   const { user, hasRole } = useAuth();
   const isPm = hasRole('PM');
-  const isAllowed = hasRole('PM', 'ZONAL_SUPERVISOR');
 
   const [subTab, setSubTab] = useState('geography');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedIds, setExpandedIds] = useState({});
+
   const [geo, setGeo] = useState({
     departments: [],
     zones: [],
@@ -31,6 +119,8 @@ export default function AdminPage() {
   });
   const [staff, setStaff] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [ussdLogs, setUssdLogs] = useState([]);
+  const [ussdError, setUssdError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -58,15 +148,30 @@ export default function AdminPage() {
   const [staffSubmitting, setStaffSubmitting] = useState(false);
   const [togglingStaffId, setTogglingStaffId] = useState(null);
 
+  useEffect(() => {
+    if (user && !isPm && onNavigate) {
+      onNavigate('dashboard');
+    }
+  }, [user, isPm, onNavigate]);
+
+  const toggleExpanded = (key) => {
+    setExpandedIds((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const loadAll = useCallback(async () => {
-    if (!isAllowed) return;
+    if (!isPm) return;
     setLoading(true);
     setError('');
+    setUssdError('');
     try {
-      const [geoRes, staffRes, auditRes] = await Promise.all([
+      const [geoRes, staffRes, auditRes, ussdRes] = await Promise.all([
         api.get('/geography/tree'),
         api.get('/auth/users'),
         api.get('/dashboard/audit-logs', { limit: 120 }),
+        api.get('/ussd/logs').catch((err) => {
+          setUssdError(err.message || 'Failed to load recent USSD gateway logs');
+          return { logs: [] };
+        }),
       ]);
       setGeo({
         departments: geoRes.departments || [],
@@ -77,12 +182,13 @@ export default function AdminPage() {
       });
       setStaff(staffRes.users || []);
       setAuditLogs(auditRes.audit_logs || []);
+      setUssdLogs(ussdRes.logs || []);
     } catch (err) {
       setError(err.message || 'Failed to load administration data');
     } finally {
       setLoading(false);
     }
-  }, [isAllowed]);
+  }, [isPm]);
 
   useEffect(() => {
     loadAll();
@@ -230,465 +336,871 @@ export default function AdminPage() {
     }
   };
 
-  if (!isAllowed) {
+  // --- Search Filtering ---
+  const term = searchQuery.trim().toLowerCase();
+
+  const filteredZones = useMemo(() => {
+    if (!term) return geo.zones;
+    return geo.zones.filter((zone) => {
+      const zoneDirect = [cleanZoneName(zone.name), zone.name, zone.code, zone.headquarters_town]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term));
+      if (zoneDirect) return true;
+
+      const zoneBlocks = geo.blocks.filter((b) => b.zone_id === zone.id);
+      return zoneBlocks.some((block) => {
+        const blockMatch = [block.name, block.code, block.lga]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(term));
+        if (blockMatch) return true;
+        const blockCells = geo.cells.filter((c) => c.block_id === block.id);
+        return blockCells.some((cell) => {
+          const cellMatch = [cell.name, cell.code]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(term));
+          if (cellMatch) return true;
+          const cellVillages = geo.villages.filter((v) => v.cell_id === cell.id);
+          return cellVillages.some((v) => String(v.name || '').toLowerCase().includes(term));
+        });
+      });
+    });
+  }, [geo.zones, geo.blocks, geo.cells, geo.villages, term]);
+
+  const filteredDepartments = useMemo(() => {
+    if (!term) return geo.departments;
+    if ('hq directorates & divisions'.includes(term)) return geo.departments;
+    return geo.departments.filter((dept) =>
+      [dept.name, dept.code, dept.description]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term)),
+    );
+  }, [geo.departments, term]);
+
+  const showHqGroup = !term || 'hq directorates & divisions'.includes(term) || filteredDepartments.length > 0;
+
+  const filteredStaff = useMemo(() => {
+    if (!term) return staff;
+    return staff.filter((member) =>
+      [
+        member.full_name,
+        member.email,
+        member.phone,
+        member.role,
+        member.job_title,
+        member.department_name,
+        cleanZoneName(member.zone_name),
+        member.block_name,
+        member.cell_name,
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term)),
+    );
+  }, [staff, term]);
+
+  const filteredAuditLogs = useMemo(() => {
+    if (!term) return auditLogs;
+    return auditLogs.filter((log) =>
+      [
+        log.action,
+        formatAuditAction(log.action),
+        log.entity_type,
+        log.entity_id,
+        log.actor_name,
+        log.actor_email,
+        log.actor_role,
+        cleanZoneName(log.zone_name),
+        log.ip_address,
+        log.metadata ? JSON.stringify(log.metadata) : '',
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term)),
+    );
+  }, [auditLogs, term]);
+
+  const filteredUssdLogs = useMemo(() => {
+    if (!term) return ussdLogs;
+    return ussdLogs.filter((entry) =>
+      [
+        entry.phone_number,
+        entry.session_id,
+        entry.service_code,
+        entry.input_text,
+        entry.response_text,
+        entry.is_terminal ? 'end' : 'con',
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term)),
+    );
+  }, [ussdLogs, term]);
+
+  if (!isPm) {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-        Access restricted: Org &amp; Audit Administration is available only to the Programme
-        Manager and Zonal Supervisors.
+      <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+        Access restricted: Org &amp; Audit is strictly available to Level 1 HQ Administrators.
       </div>
     );
   }
 
+  const tabs = [
+    { id: 'geography', label: 'Geography & HQ Structure' },
+    { id: 'staff', label: `Staff Accounts (${staff.length})` },
+    { id: 'audit', label: `Audit Trail (${auditLogs.length})` },
+    { id: 'ussd', label: `USSD Gateway Logs (${ussdLogs.length})` },
+  ];
+
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Org &amp; Audit Administration</h2>
-          <p className="text-sm text-slate-500">
-            Manage PADP headquarters departments, geographic extension hierarchy, staff access, and
-            security audit logs.
-          </p>
+    <div className="bg-stone-50">
+      {/* SINGLE-ROW CANVAS TOOLBAR (NO OUTER WHITE BOX, NO DUPLICATE HEADING) */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        {/* Left Segmented Tabs */}
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="tablist"
+          aria-label="Org and Audit sections"
+        >
+          {tabs.map((tab) => {
+            const isActive = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setSubTab(tab.id)}
+                className={
+                  isActive
+                    ? 'rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors'
+                    : 'rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100/70'
+                }
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        <button
-          type="button"
-          onClick={loadAll}
-          disabled={loading}
-          className="btn-secondary shrink-0"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
+        {/* Right Controls */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search territory, staff, or logs..."
+              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-60"
+            />
+          </div>
 
-      {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#E7E5DF] pb-3">
-        <button
-          type="button"
-          onClick={() => setSubTab('geography')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            subTab === 'geography'
-              ? 'bg-padp-600 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
-          }`}
-        >
-          <Layers className="h-4 w-4" />
-          Geography &amp; HQ Structure
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab('staff')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            subTab === 'staff'
-              ? 'bg-padp-600 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          Staff Accounts
-          <span
-            className={`rounded-full px-2 py-0.5 text-sm ${
-              subTab === 'staff' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-            }`}
+          <button
+            type="button"
+            onClick={loadAll}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100/70 disabled:opacity-60"
           >
-            {staff.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab('audit')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            subTab === 'audit'
-              ? 'bg-padp-600 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
-          }`}
-        >
-          <FileClock className="h-4 w-4" />
-          Audit Trail
-          <span
-            className={`rounded-full px-2 py-0.5 text-sm ${
-              subTab === 'audit' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            {auditLogs.length}
-          </span>
-        </button>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          role="alert"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* SUB-TAB 1: GEOGRAPHY & HQ STRUCTURE */}
+      {/* TAB 1: GEOGRAPHY & HQ STRUCTURE */}
       {subTab === 'geography' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Column: 7 HQ Departments */}
-          <div className="lg:col-span-4">
-            <div className="rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-2 border-b border-[#E7E5DF] pb-3">
-                <Building2 className="h-4 w-4 text-padp-700" />
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">HQ Departments (Under PM)</h3>
-                  <p className="text-sm text-slate-500">
-                    {geo.departments.length} headquarters directorates &amp; divisions
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3 space-y-2.5">
-                {geo.departments.map((dept) => (
-                  <div
-                    key={dept.id}
-                    className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5]/70 p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-bold text-slate-900">{dept.name}</p>
-                      <span className="rounded bg-padp-100 px-1.5 py-0.5 font-mono text-[13px] font-bold text-padp-800">
-                        {dept.code}
-                      </span>
-                    </div>
-                    {dept.description && (
-                      <p className="mt-1 text-[13px] leading-relaxed text-slate-600">
-                        {dept.description}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
+        <div className="mt-5 space-y-3">
+          {/* Compact Top-Right Geographic Creation Actions */}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => openGeoModal('zone')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100/70"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Zone</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openGeoModal('block')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100/70"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Block</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openGeoModal('cell')}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100/70"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Cell</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openGeoModal('village')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Village</span>
+            </button>
           </div>
 
-          {/* Right Column: Nested Zone -> Block -> Cell -> Villages Hierarchy */}
-          <div className="lg:col-span-8">
-            <div className="rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm">
-              <div className="flex flex-col gap-3 border-b border-[#E7E5DF] pb-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Extension Geographic Hierarchy
-                  </h3>
-                  <p className="text-sm text-slate-500">
-                    Zone › Block (LGA) › Cell › Villages
-                  </p>
-                </div>
+          {loading && geo.zones.length === 0 ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
+              />
+            ))
+          ) : filteredZones.length === 0 && !showHqGroup ? (
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+              No agricultural zones, blocks, cells, or HQ directorates match your search.
+            </div>
+          ) : (
+            <>
+              {filteredZones.map((zone) => {
+                const cardKey = `zone-${zone.id}`;
+                const isExpanded = Boolean(expandedIds[cardKey]);
+                const zoneBlocks = geo.blocks.filter((b) => b.zone_id === zone.id);
+                const zoneBlockIds = new Set(zoneBlocks.map((b) => b.id));
+                const zoneCells = geo.cells.filter((c) => zoneBlockIds.has(c.block_id));
 
-                <div className="flex flex-wrap gap-2">
-                  {isPm && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => openGeoModal('zone')}
-                        className="btn-secondary px-2.5 py-1.5 text-sm"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Zone
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openGeoModal('block')}
-                        className="btn-secondary px-2.5 py-1.5 text-sm"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Block
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openGeoModal('cell')}
-                        className="btn-secondary px-2.5 py-1.5 text-sm"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Cell
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openGeoModal('village')}
-                    className="btn-primary px-2.5 py-1.5 text-sm"
+                return (
+                  <div
+                    key={zone.id}
+                    className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    Village
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-4">
-                {geo.zones.map((zone) => {
-                  const zoneBlocks = geo.blocks.filter((b) => b.zone_id === zone.id);
-                  return (
                     <div
-                      key={zone.id}
-                      className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5]/50 p-4"
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleExpanded(cardKey)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          toggleExpanded(cardKey);
+                        }
+                      }}
+                      className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="h-4 w-4 text-padp-700" />
-                          <h4 className="text-sm font-bold text-slate-900">{zone.name}</h4>
-                          <span className="rounded bg-padp-100 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-padp-900">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <MapPin className="h-4 w-4 shrink-0 text-emerald-700" />
+                          <h3 className="text-sm font-bold text-slate-900">
+                            {cleanZoneName(zone.name)}
+                          </h3>
+                          <span className="rounded-lg bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-800">
                             {zone.code}
                           </span>
                         </div>
-                        {zone.headquarters_town && (
-                          <span className="text-sm text-slate-500">
-                            HQ Town: {zone.headquarters_town}
-                          </span>
-                        )}
+                        <p className="mt-1 text-xs text-slate-500">
+                          HQ Town: {zone.headquarters_town || 'Plateau HQ'} • {zoneBlocks.length}{' '}
+                          Blocks • {zoneCells.length} Cells
+                        </p>
                       </div>
 
-                      {zoneBlocks.length === 0 ? (
-                        <p className="mt-2 text-sm text-slate-400">No blocks added yet.</p>
-                      ) : (
-                        <div className="mt-3 space-y-2.5 pl-3">
-                          {zoneBlocks.map((block) => {
-                            const blockCells = geo.cells.filter((c) => c.block_id === block.id);
-                            return (
-                              <div
-                                key={block.id}
-                                className="rounded-lg border border-[#E7E5DF] bg-white p-3"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <p className="text-sm font-bold text-slate-800">
-                                    {block.name} Block{' '}
-                                    {block.lga && (
-                                      <span className="font-normal text-slate-500">
-                                        (LGA: {block.lga})
-                                      </span>
-                                    )}
-                                  </p>
-                                  <span className="font-mono text-[13px] text-slate-400">
-                                    {block.code}
-                                  </span>
-                                </div>
+                      <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                        {isExpanded ? (
+                          <ChevronUp className="h-4 w-4 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-slate-400" />
+                        )}
+                      </div>
+                    </div>
 
-                                {blockCells.length === 0 ? (
-                                  <p className="mt-1.5 text-[13px] text-slate-400">
-                                    No cells assigned.
-                                  </p>
-                                ) : (
-                                  <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                    {blockCells.map((cell) => {
-                                      const cellVillages = geo.villages.filter(
-                                        (v) => v.cell_id === cell.id,
-                                      );
-                                      return (
-                                        <div
-                                          key={cell.id}
-                                          className="rounded-lg border border-[#E7E5DF] bg-[#FAF9F5] p-2.5"
-                                        >
-                                          <div className="flex items-center justify-between gap-1">
-                                            <p className="text-sm font-semibold text-padp-900">
-                                              {cell.name} Cell
-                                            </p>
-                                            <span className="font-mono text-[13px] text-slate-400">
-                                              {cell.code}
-                                            </span>
-                                          </div>
-                                          <div className="mt-1.5 flex flex-wrap gap-1">
-                                            {cellVillages.length === 0 ? (
-                                              <span className="text-[13px] text-slate-400">
-                                                No villages
-                                              </span>
-                                            ) : (
-                                              cellVillages.map((v) => (
-                                                <span
-                                                  key={v.id}
-                                                  className="inline-flex rounded-full bg-white px-2 py-0.5 text-[13px] text-slate-700 ring-1 ring-inset ring-slate-200"
-                                                >
-                                                  {v.name}
-                                                </span>
-                                              ))
-                                            )}
-                                          </div>
-                                        </div>
-                                      );
-                                    })}
+                    {isExpanded && (
+                      <div className="mt-4">
+                        <div className="space-y-3 rounded-xl bg-stone-50/90 p-4">
+                          {zoneBlocks.length === 0 ? (
+                            <p className="text-xs text-slate-500">
+                              No extension blocks added in this zone yet.
+                            </p>
+                          ) : (
+                            zoneBlocks.map((block) => {
+                              const blockCells = geo.cells.filter((c) => c.block_id === block.id);
+                              return (
+                                <div
+                                  key={block.id}
+                                  className="rounded-xl border border-slate-200/70 bg-white p-4"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-sm font-bold text-slate-900">
+                                      {block.name} Block{' '}
+                                      {block.lga && (
+                                        <span className="font-normal text-slate-500">
+                                          (LGA: {block.lga})
+                                        </span>
+                                      )}
+                                    </p>
+                                    <span className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-600">
+                                      {block.code}
+                                    </span>
                                   </div>
-                                )}
-                              </div>
-                            );
-                          })}
+
+                                  {blockCells.length === 0 ? (
+                                    <p className="mt-2 text-xs text-slate-400">No cells assigned.</p>
+                                  ) : (
+                                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                      {blockCells.map((cell) => {
+                                        const cellVillages = geo.villages.filter(
+                                          (v) => v.cell_id === cell.id,
+                                        );
+                                        return (
+                                          <div
+                                            key={cell.id}
+                                            className="rounded-xl bg-stone-50/90 p-3"
+                                          >
+                                            <div className="flex items-center justify-between gap-2">
+                                              <p className="text-xs font-bold text-emerald-900">
+                                                {cell.name} Cell
+                                              </p>
+                                              <span className="font-mono text-xs text-slate-500">
+                                                {cell.code}
+                                              </span>
+                                            </div>
+                                            <div className="mt-2 flex flex-wrap gap-1.5">
+                                              {cellVillages.length === 0 ? (
+                                                <span className="text-xs text-slate-400">
+                                                  No villages
+                                                </span>
+                                              ) : (
+                                                cellVillages.map((v) => (
+                                                  <span
+                                                    key={v.id}
+                                                    className="inline-flex rounded-full border border-slate-200/80 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700"
+                                                  >
+                                                    {v.name}
+                                                  </span>
+                                                ))
+                                              )}
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
                         </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* HQ Directorates & Divisions Accordion Group */}
+              {showHqGroup && (
+                <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={Boolean(expandedIds['hq-directorates'])}
+                    onClick={() => toggleExpanded('hq-directorates')}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        toggleExpanded('hq-directorates');
+                      }
+                    }}
+                    className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <Building2 className="h-4 w-4 shrink-0 text-emerald-700" />
+                        <h3 className="text-sm font-bold text-slate-900">
+                          HQ Directorates &amp; Divisions ({geo.departments.length})
+                        </h3>
+                        <span className="rounded-lg bg-stone-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                          HQ-PM
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Headquarters directorates &amp; divisions reporting to the Programme Manager
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                      {expandedIds['hq-directorates'] ? (
+                        <ChevronUp className="h-4 w-4 text-slate-400" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-400" />
                       )}
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+                  </div>
+
+                  {expandedIds['hq-directorates'] && (
+                    <div className="mt-4">
+                      <div className="grid grid-cols-1 gap-3 rounded-xl bg-stone-50/90 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {(term && !'hq directorates & divisions'.includes(term)
+                          ? filteredDepartments
+                          : geo.departments
+                        ).map((dept) => (
+                          <div
+                            key={dept.id}
+                            className="rounded-xl border border-slate-200/70 bg-white p-3.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-sm font-bold text-slate-900">{dept.name}</p>
+                              <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-800">
+                                {dept.code}
+                              </span>
+                            </div>
+                            {dept.description && (
+                              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                                {dept.description}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 
-      {/* SUB-TAB 2: STAFF ACCOUNTS */}
+      {/* TAB 2: STAFF ACCOUNTS */}
       {subTab === 'staff' && (
-        <div className="overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-[#E7E5DF] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">PADP Staff Directory</h3>
-              <p className="text-sm text-slate-500">
-                {isPm
-                  ? 'All Plateau State staff accounts across HQ and agricultural zones.'
-                  : 'Extension staff assigned to your agricultural zone.'}
-              </p>
-            </div>
-            {isPm && (
-              <button type="button" onClick={openStaffModal} className="btn-primary text-sm">
-                <UserPlus className="h-4 w-4" />
-                Create Staff Account
-              </button>
-            )}
+        <div className="mt-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={openStaffModal}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Create Staff Account</span>
+            </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
-              <thead className="bg-[#FAF9F5] text-sm font-semibold uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-5 py-3">Staff Member</th>
-                  <th className="px-4 py-3">Role &amp; Job Title</th>
-                  <th className="px-4 py-3">Assigned Scope</th>
-                  <th className="px-4 py-3">Status</th>
-                  {isPm && <th className="px-5 py-3 text-right">Access Control</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E7E5DF] bg-white">
-                {staff.map((member) => {
-                  const scopeLabel =
-                    member.role === 'PM'
-                      ? 'All Plateau Zones'
-                      : [member.zone_name, member.block_name, member.cell_name]
-                          .filter(Boolean)
-                          .join(' › ') || 'Unassigned';
-                  const isSelf = member.id === user?.id;
+          {loading && staff.length === 0 ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
+              />
+            ))
+          ) : filteredStaff.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+              <Users className="mx-auto h-7 w-7 text-slate-300" />
+              <p className="mt-2">
+                {searchQuery
+                  ? 'No staff accounts match your search.'
+                  : 'No PADP staff accounts found.'}
+              </p>
+            </div>
+          ) : (
+            filteredStaff.map((member, idx) => {
+              const cardKey = `staff-${member.id}`;
+              const isExpanded = Boolean(expandedIds[cardKey]);
+              const levelMeta = getLevelMeta(member.role);
+              const rolePermissions = ROLE_HIERARCHY_META[member.role] || ROLE_HIERARCHY_META.FIELD_OFFICER;
+              const scopeLabel =
+                member.role === 'PM'
+                  ? 'All Plateau Zones'
+                  : [cleanZoneName(member.zone_name), member.block_name, member.cell_name]
+                      .filter(Boolean)
+                      .join(' › ') || 'Unassigned';
+              const isSelf = member.id === user?.id;
 
-                  return (
-                    <tr key={member.id} className="hover:bg-[#FAF9F5]/80">
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-900">{member.full_name}</p>
-                        <p className="text-sm text-slate-500">{member.email}</p>
-                        {member.phone && (
-                          <p className="font-mono text-[13px] text-slate-400">{member.phone}</p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <StatusBadge value={member.role} />
-                        {member.job_title && (
-                          <p className="mt-1 text-sm text-slate-600">{member.job_title}</p>
-                        )}
-                        {member.department_name && (
-                          <p className="text-[13px] text-slate-400">{member.department_name}</p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-sm text-slate-700">{scopeLabel}</td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${
-                            member.is_active
-                              ? 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/20'
-                              : 'bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-600/20'
-                          }`}
-                        >
-                          {member.is_active ? 'Active' : 'Deactivated'}
-                        </span>
-                      </td>
-                      {isPm && (
-                        <td className="px-5 py-3.5 text-right">
+              return (
+                <div
+                  key={member.id}
+                  className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
+                >
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpanded(cardKey)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        toggleExpanded(cardKey);
+                      }
+                    }}
+                    className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                      <StaffAvatar member={member} index={idx} />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="truncate text-sm font-bold text-slate-900">
+                            {member.full_name}
+                          </h3>
+                          <span className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                            {member.role}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-slate-500">
+                          {member.job_title || levelMeta.roleLabel} • {scopeLabel}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-2.5 self-end sm:self-center">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${levelMeta.pillClass}`}
+                      >
+                        {levelMeta.levelLabel}
+                      </span>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          member.is_active
+                            ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-800'
+                            : 'border border-rose-200 bg-rose-50 text-rose-700'
+                        }`}
+                      >
+                        {member.is_active ? 'Active' : 'Deactivated'}
+                      </span>
+                      {isExpanded ? (
+                        <ChevronUp className="h-4 w-4 text-slate-400" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-4">
+                      <div className="space-y-4 rounded-xl bg-stone-50/90 p-4">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                          <div className="rounded-xl border border-slate-200/70 bg-white p-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              Contact Details
+                            </p>
+                            <p className="mt-1 truncate text-xs font-semibold text-slate-800">
+                              {member.email}
+                            </p>
+                            <p className="mt-0.5 font-mono text-xs text-slate-500">
+                              {member.phone || 'No phone on file'}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border border-slate-200/70 bg-white p-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              Territory &amp; Directorate
+                            </p>
+                            <p className="mt-1 text-xs font-semibold text-slate-800">{scopeLabel}</p>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {member.department_name || 'General PADP Operations'}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border border-slate-200/70 bg-white p-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              Account Status
+                            </p>
+                            <p className="mt-1 text-xs font-semibold text-slate-800">
+                              {rolePermissions.badge}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              Created: {formatTimestamp(member.created_at)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-slate-200/70 bg-white p-3.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Role Permission Summary
+                          </p>
+                          <ul className="mt-2 grid grid-cols-1 gap-1.5 text-xs text-slate-700 sm:grid-cols-2">
+                            {rolePermissions.canDo.slice(0, 4).map((item) => (
+                              <li key={item} className="flex items-start gap-2">
+                                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-700" />
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="text-xs text-slate-500">
+                            Farmer verifications and approvals are managed strictly in Farmer Registry.
+                          </p>
                           <button
                             type="button"
                             disabled={isSelf || togglingStaffId === member.id}
                             onClick={() => handleToggleStaffStatus(member)}
-                            className="btn-secondary px-3 py-1.5 text-sm"
+                            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                              member.is_active
+                                ? 'border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                                : 'bg-emerald-800 text-white hover:bg-emerald-700'
+                            }`}
                           >
                             {isSelf
-                              ? 'Current User'
+                              ? 'Current User (Active)'
                               : togglingStaffId === member.id
                                 ? 'Updating...'
                                 : member.is_active
-                                  ? 'Deactivate'
-                                  : 'Activate'}
+                                  ? 'Deactivate Account'
+                                  : 'Activate Account'}
                           </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       )}
 
-      {/* SUB-TAB 3: AUDIT TRAIL */}
+      {/* TAB 3: AUDIT TRAIL */}
       {subTab === 'audit' && (
-        <div className="overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-[#E7E5DF] px-5 py-4">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-padp-700" />
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Immutable Security Audit Trail</h3>
-                <p className="text-sm text-slate-500">
-                  Read-only operational and security events recorded by the PADP API.
-                </p>
-              </div>
+        <div className="mt-5 space-y-3">
+          {loading && auditLogs.length === 0 ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
+              />
+            ))
+          ) : filteredAuditLogs.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+              <FileClock className="mx-auto h-7 w-7 text-slate-300" />
+              <p className="mt-2">
+                {searchQuery
+                  ? 'No audit trail entries match your search.'
+                  : 'No security audit entries recorded yet.'}
+              </p>
             </div>
-          </div>
+          ) : (
+            filteredAuditLogs.map((log) => {
+              const cardKey = `audit-${log.id}`;
+              const isExpanded = Boolean(expandedIds[cardKey]);
 
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
-              <thead className="bg-[#FAF9F5] font-semibold uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-5 py-3">Timestamp</th>
-                  <th className="px-4 py-3">Actor &amp; IP</th>
-                  <th className="px-4 py-3">Action</th>
-                  <th className="px-4 py-3">Zone</th>
-                  <th className="px-5 py-3">Metadata</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E7E5DF] bg-white">
-                {auditLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-8 text-center text-slate-500">
-                      No audit entries found for your operational scope.
-                    </td>
-                  </tr>
-                ) : (
-                  auditLogs.map((log) => (
-                    <tr key={log.id} className="align-top hover:bg-[#FAF9F5]/70">
-                      <td className="whitespace-nowrap px-5 py-3 font-mono text-[13px] text-slate-600">
-                        {new Date(log.created_at).toLocaleString('en-NG')}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">
-                          {log.actor_name || log.actor_role || 'System'}
-                        </p>
-                        <p className="text-[13px] text-slate-500">
-                          {log.actor_role || 'SYSTEM'}
-                          {log.ip_address ? ` • ${log.ip_address}` : ''}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex rounded bg-slate-100 px-2 py-0.5 font-mono text-[13px] font-semibold text-slate-800">
+              return (
+                <div
+                  key={log.id}
+                  className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
+                >
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpanded(cardKey)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        toggleExpanded(cardKey);
+                      }
+                    }}
+                    className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold text-slate-900">
+                          {formatAuditAction(log.action)}
+                        </h3>
+                        <span className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
                           {log.action}
                         </span>
-                        <p className="mt-1 text-[13px] text-slate-400">{log.entity_type}</p>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                        {log.zone_name || 'State-wide'}
-                      </td>
-                      <td className="max-w-sm px-5 py-3">
-                        <pre className="overflow-x-auto whitespace-pre-wrap rounded bg-[#FAF9F5] p-2 font-mono text-[13px] text-slate-700">
-                          {JSON.stringify(log.metadata || {}, null, 2)}
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {log.actor_name || log.actor_role || 'System'} •{' '}
+                        {cleanZoneName(log.zone_name) || 'State-wide'} •{' '}
+                        {formatTimestamp(log.created_at)}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2.5 self-end sm:self-center">
+                      <span className="rounded-full border border-slate-200 bg-stone-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                        {log.actor_role || 'SYSTEM'}
+                      </span>
+                      {isExpanded ? (
+                        <ChevronUp className="h-4 w-4 text-slate-400" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-4">
+                      <div className="space-y-3 rounded-xl bg-stone-50/90 p-4">
+                        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                          <div className="rounded-xl border border-slate-200/70 bg-white p-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              Target Record
+                            </p>
+                            <p className="mt-1 font-mono font-semibold text-slate-800">
+                              {log.entity_type || 'N/A'}
+                            </p>
+                            <p className="mt-0.5 truncate font-mono text-slate-500">
+                              ID: {log.entity_id || '—'}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border border-slate-200/70 bg-white p-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              Actor &amp; IP Address
+                            </p>
+                            <p className="mt-1 truncate font-semibold text-slate-800">
+                              {log.actor_email || log.actor_name || 'System'}
+                            </p>
+                            <p className="mt-0.5 font-mono text-slate-500">
+                              {log.ip_address || 'Internal / N/A'}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border border-slate-200/70 bg-white p-3">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                              Operational Scope
+                            </p>
+                            <p className="mt-1 font-semibold text-slate-800">
+                              {cleanZoneName(log.zone_name) || 'State-wide'}
+                            </p>
+                            <p className="mt-0.5 text-slate-500">
+                              {formatTimestamp(log.created_at)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            Recorded Event Metadata
+                          </p>
+                          <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border border-slate-200/70 bg-white p-3 font-mono text-xs leading-relaxed text-slate-700">
+                            {JSON.stringify(log.metadata || {}, null, 2)}
+                          </pre>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: USSD GATEWAY LOGS */}
+      {subTab === 'ussd' && (
+        <div className="mt-5 space-y-3">
+          {ussdError && (
+            <div
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+              role="alert"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <span>{ussdError}</span>
+            </div>
+          )}
+
+          {loading && ussdLogs.length === 0 ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
+              />
+            ))
+          ) : filteredUssdLogs.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+              <Radio className="mx-auto h-7 w-7 text-slate-300" />
+              <p className="mt-2">
+                {searchQuery
+                  ? 'No USSD gateway logs match your search.'
+                  : 'No recent USSD gateway sessions recorded yet.'}
+              </p>
+            </div>
+          ) : (
+            filteredUssdLogs.map((entry) => {
+              const cardKey = `ussd-${entry.id}`;
+              const isExpanded = Boolean(expandedIds[cardKey]);
+              const isTerminal = Boolean(entry.is_terminal);
+
+              return (
+                <div
+                  key={entry.id}
+                  className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
+                >
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpanded(cardKey)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        toggleExpanded(cardKey);
+                      }
+                    }}
+                    className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="font-mono text-sm font-bold text-slate-900">
+                          {entry.phone_number}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            isTerminal
+                              ? 'bg-stone-100 text-slate-700'
+                              : 'bg-emerald-50 text-emerald-800'
+                          }`}
+                        >
+                          {isTerminal ? 'END' : 'CON'}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-xs text-slate-500">
+                        <span className="font-mono">
+                          Input: {entry.input_text ? entry.input_text : '(initial dial)'}
+                        </span>{' '}
+                        • {formatTimestamp(entry.created_at)}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2.5 self-end sm:self-center">
+                      <span className="font-mono text-xs text-slate-400">
+                        {entry.service_code || '*384*7237#'}
+                      </span>
+                      {isExpanded ? (
+                        <ChevronUp className="h-4 w-4 text-slate-400" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-4">
+                      <div className="space-y-3 rounded-xl bg-stone-50/90 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                          <span className="font-mono">
+                            Session: {entry.session_id || '—'} • Shortcode:{' '}
+                            {entry.service_code || '*384*7237#'}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-slate-500">
+                            <Lock className="h-3 w-3" />
+                            Read-only gateway log (verify USSD signups in Farmer Registry)
+                          </span>
+                        </div>
+
+                        <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border border-slate-200/70 bg-white p-3.5 font-mono text-xs leading-relaxed text-slate-800">
+                          {entry.response_text}
                         </pre>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       )}
 
@@ -769,7 +1281,7 @@ export default function AdminPage() {
                   <option value="">Select zone</option>
                   {geo.zones.map((z) => (
                     <option key={z.id} value={z.id}>
-                      {z.name}
+                      {cleanZoneName(z.name)}
                     </option>
                   ))}
                 </select>
@@ -888,7 +1400,7 @@ export default function AdminPage() {
             </>
           )}
 
-          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button type="button" onClick={() => setGeoModal(null)} className="btn-secondary">
               Cancel
             </button>
@@ -1012,8 +1524,8 @@ export default function AdminPage() {
           </div>
 
           {staffForm.role !== 'PM' && (
-            <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
-              <p className="text-sm font-semibold uppercase tracking-wide text-slate-600">
+            <div className="rounded-xl border border-slate-200/80 bg-stone-50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Geographic Scope Assignment
               </p>
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1035,7 +1547,7 @@ export default function AdminPage() {
                     <option value="">Select zone</option>
                     {geo.zones.map((z) => (
                       <option key={z.id} value={z.id}>
-                        {z.name}
+                        {cleanZoneName(z.name)}
                       </option>
                     ))}
                   </select>
@@ -1090,7 +1602,7 @@ export default function AdminPage() {
             </div>
           )}
 
-          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setStaffModalOpen(false)}

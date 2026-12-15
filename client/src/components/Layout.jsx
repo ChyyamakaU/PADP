@@ -11,7 +11,6 @@ import {
   MapPin,
   Menu,
   ShieldCheck,
-  Smartphone,
   Sprout,
   Users,
   X,
@@ -24,11 +23,10 @@ const NAV_ITEMS = [
   { id: 'farmers', label: 'Farmer Registry', icon: Users, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
   { id: 'extension', label: 'Extension Hub', icon: ClipboardCheck, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
   { id: 'programmes', label: 'Programmes', icon: BookOpen, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
-  { id: 'ussd', label: 'USSD Simulator', icon: Smartphone, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
   { id: 'admin', label: 'Org & Audit', icon: ShieldCheck, roles: ['PM'] },
 ];
 
-const ROLE_HIERARCHY_META = {
+export const ROLE_HIERARCHY_META = {
   PM: {
     badge: 'Level 1 • HQ Admin',
     badgeClass: 'bg-emerald-100 text-emerald-800',
@@ -52,7 +50,7 @@ const ROLE_HIERARCHY_META = {
       'Verify or reject pending farmers and assign Block/Cell/Village in your zone',
       'Log extension visits, respond to queries, and publish advisories for your zone',
       'Create zone programmes and manage participant attendance',
-      'Add villages within your zone and test the interactive USSD simulator',
+      'Add villages within your assigned zone',
     ],
     restricted: [
       'Cannot view, verify, or export farmers from other agricultural zones',
@@ -70,7 +68,6 @@ const ROLE_HIERARCHY_META = {
       'Log extension visits and mark follow-ups done for farmers in your scope',
       'Log and respond to farmer support queries in your assigned Block / Cell',
       'Enroll farmers from your Block / Cell into eligible programmes and record attendance',
-      'Test the interactive USSD keypad simulator',
     ],
     restricted: [
       'Cannot verify or reject farmer registrations (requires Level 2 Zonal Supervisor or PM)',
@@ -97,7 +94,7 @@ export function formatUserGeoScope(user) {
   return parts.length > 0 ? parts.join(' › ') : 'Assigned Zone';
 }
 
-function getStaffInitials(fullName) {
+export function getStaffInitials(fullName) {
   const cleaned = String(fullName || '')
     .replace(/\b(dr|engr|hajiya|alhaji|mallam|mr|mrs|ms|prof|chief|ngo)\.?\s+/gi, '')
     .trim();
@@ -114,12 +111,13 @@ const STAFF_AVATAR_MAP = {
   'chuwang davou dalyop': '/staff/fo-chuwang-dalyop.jpg',
 };
 
-function resolveStaffAvatar(user) {
+export function resolveStaffAvatar(user, { exactOnly = false } = {}) {
   if (!user) return '';
   const explicit = user.avatarUrl || user.photoUrl || user.avatar_url || user.photo_url;
   if (explicit) return explicit;
   const nameKey = String(user.full_name || '').trim().toLowerCase();
   if (STAFF_AVATAR_MAP[nameKey]) return STAFF_AVATAR_MAP[nameKey];
+  if (exactOnly) return '';
   if (user.role === 'PM') return '/staff/pm-bitrus-pam.jpg';
   if (user.role === 'ZONAL_SUPERVISOR') return '/staff/zpm-amina-danjuma.jpg';
   return '';
