@@ -2,39 +2,24 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
-  Building2,
-  Calendar,
-  MapPin,
+  ChevronDown,
+  ChevronUp,
   Plus,
+  Search,
   UserPlus,
-  Users,
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { formatUserGeoScope } from '../components/Layout.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 
-const CATEGORY_META = {
-  TRAINING_WORKSHOP: {
-    label: 'Training Workshop',
-    badgeClass: 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/20',
-  },
-  WIA_INITIATIVE: {
-    label: 'WIA Initiative',
-    badgeClass: 'bg-fuchsia-50 text-fuchsia-800 ring-1 ring-inset ring-fuchsia-600/20',
-  },
-  CROP_DEMONSTRATION: {
-    label: 'Crop Demo Plot',
-    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/20',
-  },
-  ON_FARM_TRIAL: {
-    label: 'On-Farm Research Trial',
-    badgeClass: 'bg-indigo-50 text-indigo-800 ring-1 ring-inset ring-indigo-600/20',
-  },
-  COMMUNITY_OUTREACH: {
-    label: 'Community Outreach',
-    badgeClass: 'bg-stone-100 text-slate-700 ring-1 ring-inset ring-stone-300',
-  },
+const CATEGORY_LABELS = {
+  TRAINING_WORKSHOP: 'Training Workshop',
+  WIA_INITIATIVE: 'WIA Initiative',
+  CROP_DEMONSTRATION: 'Crop Demo Plot',
+  ON_FARM_TRIAL: 'On-Farm Research Trial',
+  COMMUNITY_OUTREACH: 'Community Outreach',
 };
 
 function formatDate(value) {
@@ -42,6 +27,37 @@ function formatDate(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
   return d.toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function cleanZoneName(name, fallback = 'State-wide') {
+  if (!name) return fallback;
+  return String(name).replace(/\s*\(Demo\)\s*/gi, '').trim();
+}
+
+function getProgrammeStatusPill(status) {
+  const key = String(status || '').toUpperCase();
+  if (key === 'ACTIVE') {
+    return {
+      label: 'Active',
+      className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+    };
+  }
+  if (key === 'COMPLETED') {
+    return {
+      label: 'Completed',
+      className: 'bg-stone-100 text-slate-700 border border-slate-200',
+    };
+  }
+  if (key === 'CANCELLED') {
+    return {
+      label: 'Cancelled',
+      className: 'bg-rose-50 text-rose-700 border border-rose-200',
+    };
+  }
+  return {
+    label: 'Planned',
+    className: 'bg-stone-100 text-slate-700 border border-slate-200',
+  };
 }
 
 export default function ProgrammesPage() {
@@ -54,6 +70,12 @@ export default function ProgrammesPage() {
   const [geo, setGeo] = useState({ zones: [], departments: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // Toolbar filters & accordion state
+  const [statusFilter, setStatusFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [zoneFilter, setZoneFilter] = useState('');
+  const [expandedIds, setExpandedIds] = useState({});
 
   // Create Programme Modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -81,6 +103,10 @@ export default function ProgrammesPage() {
   const [enrollSubmitting, setEnrollSubmitting] = useState(false);
   const [updatingEnrollmentId, setUpdatingEnrollmentId] = useState(null);
 
+  const toggleExpanded = (id) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -106,6 +132,81 @@ export default function ProgrammesPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const territoryPillLabel = useMemo(() => {
+    if (user?.role === 'FIELD_OFFICER') {
+      const parts = [
+        user.block_name ? `${user.block_name} Block` : null,
+        user.cell_name ? `${user.cell_name} Cell` : null,
+      ].filter(Boolean);
+      return parts.length > 0 ? parts.join(' › ') : formatUserGeoScope(user);
+    }
+    return cleanZoneName(user?.zone_name) || formatUserGeoScope(user);
+  }, [user]);
+
+  const scopedProgrammes = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    return programmes.filter((prog) => {
+      if (isPm && zoneFilter) {
+        if (zoneFilter === 'STATEWIDE') {
+          if (prog.zone_id !== null && prog.zone_id !== undefined) return false;
+        } else if (String(prog.zone_id) !== String(zoneFilter)) {
+          return false;
+        }
+      }
+      if (term) {
+        const match = [
+          prog.title,
+          prog.code,
+          prog.description,
+          prog.department_name,
+          prog.zone_name,
+          CATEGORY_LABELS[prog.category] || prog.category,
+        ]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(term));
+        if (!match) return false;
+      }
+      return true;
+    });
+  }, [programmes, isPm, zoneFilter, searchQuery]);
+
+  const statusCounts = useMemo(() => {
+    let active = 0;
+    let planned = 0;
+    let completed = 0;
+    for (const p of scopedProgrammes) {
+      const s = String(p.status || '').toUpperCase();
+      if (s === 'ACTIVE') active += 1;
+      else if (s === 'PLANNED') planned += 1;
+      else if (s === 'COMPLETED') completed += 1;
+    }
+    return {
+      total: scopedProgrammes.length,
+      active,
+      planned,
+      completed,
+    };
+  }, [scopedProgrammes]);
+
+  const displayedProgrammes = useMemo(() => {
+    if (!statusFilter) return scopedProgrammes;
+    return scopedProgrammes.filter(
+      (p) => String(p.status || '').toUpperCase() === statusFilter,
+    );
+  }, [scopedProgrammes, statusFilter]);
+
+  const statusTabs = useMemo(() => {
+    const tabs = [
+      { id: '', label: `All (${statusCounts.total})` },
+      { id: 'ACTIVE', label: `Active (${statusCounts.active})` },
+      { id: 'PLANNED', label: `Planned (${statusCounts.planned})` },
+    ];
+    if (statusCounts.completed > 0) {
+      tabs.push({ id: 'COMPLETED', label: `Completed (${statusCounts.completed})` });
+    }
+    return tabs;
+  }, [statusCounts]);
 
   const openCreateModal = () => {
     setCreateError('');
@@ -223,138 +324,219 @@ export default function ProgrammesPage() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Extension Programmes</h2>
-          <p className="text-sm text-slate-500">
-            Training workshops, Women in Agriculture (WIA) clinics, crop demonstrations, on-farm
-            trials, and community outreach.
-          </p>
+    <div className="bg-stone-50">
+      {/* SINGLE-ROW CANVAS TOOLBAR (NO DUPLICATE HEADING, NO OUTER WHITE BOX) */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        {/* Left Segmented Status Tabs */}
+        <div
+          className="inline-flex items-center rounded-xl border border-slate-200/80 bg-white p-1 text-xs font-semibold"
+          role="tablist"
+          aria-label="Filter programmes by status"
+        >
+          {statusTabs.map((tab) => {
+            const isActive = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id || 'all'}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 transition-colors ${
+                  isActive
+                    ? 'bg-emerald-800 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        {canCreate && (
-          <button type="button" onClick={openCreateModal} className="btn-primary shrink-0">
-            <Plus className="h-4 w-4" />
-            New Programme
-          </button>
-        )}
+        {/* Right Controls */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Compact Search Input */}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search programmes or code..."
+              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-60"
+            />
+          </div>
+
+          {/* Role-Scoped Territory Control */}
+          {isPm ? (
+            <select
+              aria-label="Filter programmes by zone"
+              value={zoneFilter}
+              onChange={(e) => setZoneFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+            >
+              <option value="">All Zones</option>
+              <option value="STATEWIDE">State-wide</option>
+              {geo.zones.map((zone) => (
+                <option key={zone.id} value={zone.id}>
+                  {cleanZoneName(zone.name)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700">
+              {territoryPillLabel}
+            </span>
+          )}
+
+          {/* Role-Scoped Primary CTA (Level 1 & Level 2 only) */}
+          {canCreate && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>New Programme</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          role="alert"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <span>{error}</span>
         </div>
       )}
 
-      {loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, idx) => (
+      {/* COLLAPSIBLE PROGRAMME ACCORDION LIST (ZERO HORIZONTAL DIVIDER LINES) */}
+      <div className="mt-5 space-y-3">
+        {loading ? (
+          Array.from({ length: 4 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-64 animate-pulse rounded-2xl border border-[#E7E5DF] bg-white p-5"
+              className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
             />
-          ))}
-        </div>
-      ) : programmes.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          No extension programmes found in your operational scope.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {programmes.map((prog) => {
-            const catMeta = CATEGORY_META[prog.category] || {
-              label: prog.category,
-              badgeClass: 'bg-slate-100 text-slate-700',
-            };
-            const target = prog.target_participants || 0;
-            const enrolled = prog.enrolled_count || 0;
-            const attended = prog.attended_count || 0;
-            const enrolledPct = target > 0 ? Math.min(100, Math.round((enrolled / target) * 100)) : 0;
-            const attendedPct = target > 0 ? Math.min(100, Math.round((attended / target) * 100)) : 0;
+          ))
+        ) : displayedProgrammes.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+            {searchQuery || statusFilter || zoneFilter
+              ? 'No programmes match the current filters.'
+              : 'No extension programmes found in your operational scope.'}
+          </div>
+        ) : (
+          displayedProgrammes.map((prog) => {
+            const isExpanded = Boolean(expandedIds[prog.id]);
+            const catLabel = CATEGORY_LABELS[prog.category] || prog.category;
+            const statusPill = getProgrammeStatusPill(prog.status);
+            const target = Number(prog.target_participants || 0);
+            const enrolled = Number(prog.enrolled_count || 0);
+            const attended = Number(prog.attended_count || 0);
+            const progressPct =
+              target > 0
+                ? Math.min(100, Math.round((enrolled / target) * 100))
+                : enrolled > 0
+                  ? 100
+                  : 0;
+            const territoryLabel = cleanZoneName(prog.zone_name, 'State-wide');
 
             return (
               <div
                 key={prog.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm transition hover:border-slate-300"
+                className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
               >
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Collapsed Summary Header */}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleExpanded(prog.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      toggleExpanded(prog.id);
+                    }
+                  }}
+                  className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-slate-900">{prog.title}</h3>
+                    <p className="mt-1 truncate text-xs text-slate-500">
+                      <span className="font-mono font-semibold text-emerald-700">
+                        {prog.code}
+                      </span>{' '}
+                      • {catLabel} • {territoryLabel} • Start: {formatDate(prog.start_date)} •{' '}
+                      {enrolled} / {target > 0 ? target : 'Open'} enrolled
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3">
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${catMeta.badgeClass}`}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${statusPill.className}`}
                     >
-                      {catMeta.label}
+                      {statusPill.label}
                     </span>
-                    <StatusBadge value={prog.status} />
-                  </div>
 
-                  <p className="mt-3 font-mono text-sm font-semibold text-padp-700">{prog.code}</p>
-                  <h3 className="mt-1 text-base font-bold leading-snug text-slate-900">
-                    {prog.title}
-                  </h3>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openParticipantsModal(prog);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-50"
+                    >
+                      Manage Participants ({enrolled})
+                    </button>
 
-                  {prog.description && (
-                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600">
-                      {prog.description}
-                    </p>
-                  )}
-
-                  <div className="mt-4 space-y-1.5 text-sm text-slate-600">
-                    <p className="flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span>{prog.zone_name || 'State-wide'}</span>
-                    </p>
-                    {prog.department_name && (
-                      <p className="flex items-center gap-1.5">
-                        <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                        <span>{prog.department_name}</span>
-                      </p>
+                    {isExpanded ? (
+                      <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
                     )}
-                    <p className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span>Start Date: {formatDate(prog.start_date)}</span>
-                    </p>
                   </div>
                 </div>
 
-                {/* Progress & Action */}
-                <div className="mt-5 border-t border-[#E7E5DF] pt-4">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-semibold text-slate-700">
-                      {enrolled} enrolled • {attended} attended
-                    </span>
-                    <span className="text-slate-500">
-                      {target > 0 ? `Target: ${target}` : 'Open target'}
-                    </span>
-                  </div>
+                {/* Expanded Dropdown Body (Zero Horizontal Divider Lines) */}
+                {isExpanded && (
+                  <div className="mt-4">
+                    <div className="space-y-3 rounded-xl bg-stone-50/90 p-4">
+                      <p className="text-sm leading-relaxed text-slate-700">
+                        {prog.description || 'No additional programme description provided.'}
+                      </p>
 
-                  <div className="relative mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="absolute inset-y-0 left-0 rounded-full bg-padp-300 transition-all"
-                      style={{ width: `${target > 0 ? enrolledPct : enrolled > 0 ? 100 : 0}%` }}
-                    />
-                    <div
-                      className="absolute inset-y-0 left-0 rounded-full bg-padp-700 transition-all"
-                      style={{ width: `${target > 0 ? attendedPct : attended > 0 ? 100 : 0}%` }}
-                    />
-                  </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                        <span>
+                          {prog.department_name || 'PADP Extension Directorate'} • {enrolled}{' '}
+                          enrolled • {attended} attended •{' '}
+                          {target > 0 ? `Target: ${target}` : 'Open target'}
+                        </span>
+                        <span className="font-semibold text-emerald-800">
+                          {target > 0 ? `${progressPct}% of target enrolled` : `${enrolled} enrolled`}
+                        </span>
+                      </div>
 
-                  <button
-                    type="button"
-                    onClick={() => openParticipantsModal(prog)}
-                    className="btn-secondary mt-4 w-full text-sm"
-                  >
-                    <Users className="h-3.5 w-3.5 text-padp-700" />
-                    Manage Participants ({enrolled})
-                  </button>
-                </div>
+                      <div
+                        className="h-2 w-full overflow-hidden rounded-full bg-stone-200/80"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className="h-full rounded-full bg-emerald-700 transition-all duration-300"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             );
-          })}
-        </div>
-      )}
+          })
+        )}
+      </div>
 
       {/* Modal: Create Programme */}
       <Modal
@@ -393,9 +575,9 @@ export default function ProgrammesPage() {
                 onChange={(e) => setCreateForm((f) => ({ ...f, category: e.target.value }))}
                 className="input-field mt-1"
               >
-                {Object.entries(CATEGORY_META).map(([key, meta]) => (
+                {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
                   <option key={key} value={key}>
-                    {meta.label}
+                    {label}
                   </option>
                 ))}
               </select>
@@ -412,7 +594,7 @@ export default function ProgrammesPage() {
                 {isPm && <option value="">State-wide (All Plateau Zones)</option>}
                 {geo.zones.map((z) => (
                   <option key={z.id} value={z.id}>
-                    {z.name}
+                    {cleanZoneName(z.name)}
                   </option>
                 ))}
               </select>
@@ -487,7 +669,7 @@ export default function ProgrammesPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}
@@ -502,14 +684,17 @@ export default function ProgrammesPage() {
         </form>
       </Modal>
 
-      {/* Modal: Manage Participants */}
+      {/* Modal: Manage Participants (Zero Horizontal Divider Lines) */}
       <Modal
         isOpen={Boolean(activeProgramme)}
         onClose={() => setActiveProgramme(null)}
         title="Manage Programme Participants"
         subtitle={
           activeProgramme
-            ? `${activeProgramme.title} (${activeProgramme.code}) • ${activeProgramme.zone_name || 'State-wide'}`
+            ? `${activeProgramme.title} (${activeProgramme.code}) • ${cleanZoneName(
+                activeProgramme.zone_name,
+                'State-wide',
+              )}`
             : ''
         }
         size="xl"
@@ -526,10 +711,10 @@ export default function ProgrammesPage() {
             {/* Enroll Farmer Form */}
             <form
               onSubmit={handleEnrollFarmer}
-              className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-4"
+              className="rounded-xl border border-stone-200 bg-stone-50 p-4"
             >
-              <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-600">
-                <UserPlus className="h-4 w-4 text-padp-700" />
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                <UserPlus className="h-4 w-4 text-emerald-700" />
                 Enroll Farmer into Programme
               </div>
 
@@ -548,7 +733,7 @@ export default function ProgrammesPage() {
                     </option>
                     {eligibleFarmers.map((f) => (
                       <option key={f.id} value={f.id}>
-                        {f.full_name} ({f.farmer_code}) — {f.zone_name}
+                        {f.full_name} ({f.farmer_code}) — {cleanZoneName(f.zone_name)}
                       </option>
                     ))}
                   </select>
@@ -590,56 +775,64 @@ export default function ProgrammesPage() {
             </form>
 
             {/* Enrolled Farmers List */}
-            <div className="overflow-hidden rounded-xl border border-[#E7E5DF]">
-              <div className="flex items-center justify-between border-b border-[#E7E5DF] bg-[#FAF9F5] px-4 py-2.5 text-sm font-semibold text-slate-700">
+            <div className="rounded-xl border border-stone-200 bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 text-sm font-semibold text-slate-700">
                 <span className="inline-flex items-center gap-1.5">
-                  <BookOpen className="h-3.5 w-3.5 text-padp-700" />
+                  <BookOpen className="h-4 w-4 text-emerald-700" />
                   Enrolled Participants ({enrollments.length})
                 </span>
-                <span className="text-slate-400">Attendance changes save immediately</span>
+                <span className="text-xs font-medium text-slate-400">
+                  Attendance changes save immediately
+                </span>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
-                  <thead className="bg-white text-sm font-semibold uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th className="px-4 py-2.5">Farmer</th>
-                      <th className="px-4 py-2.5">Zone / Location</th>
-                      <th className="px-4 py-2.5">Notes</th>
-                      <th className="px-4 py-2.5 text-right">Attendance Status</th>
+              <div className="mt-2 overflow-x-auto">
+                <table className="min-w-full border-separate border-spacing-y-1.5 text-left text-sm">
+                  <thead>
+                    <tr className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="px-3 py-2">Farmer</th>
+                      <th className="px-3 py-2">Zone / Location</th>
+                      <th className="px-3 py-2">Notes</th>
+                      <th className="px-3 py-2 text-right">Attendance Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E7E5DF] bg-white">
+                  <tbody>
                     {enrollLoading ? (
                       <tr>
-                        <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">
+                        <td
+                          colSpan={4}
+                          className="rounded-xl bg-stone-50 px-4 py-8 text-center text-sm text-slate-500"
+                        >
                           Loading participants...
                         </td>
                       </tr>
                     ) : enrollments.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">
+                        <td
+                          colSpan={4}
+                          className="rounded-xl bg-stone-50 px-4 py-8 text-center text-sm text-slate-500"
+                        >
                           No farmers enrolled in this programme within your scope yet.
                         </td>
                       </tr>
                     ) : (
                       enrollments.map((item) => (
-                        <tr key={item.id} className="hover:bg-[#FAF9F5]/70">
-                          <td className="px-4 py-3">
+                        <tr key={item.id} className="odd:bg-stone-50/70">
+                          <td className="px-3 py-3 first:rounded-l-xl">
                             <p className="font-semibold text-slate-900">{item.farmer_name}</p>
-                            <p className="font-mono text-sm text-padp-700">
+                            <p className="font-mono text-xs text-emerald-700">
                               {item.farmer_code} • {item.farmer_phone}
                             </p>
                           </td>
-                          <td className="px-4 py-3 text-sm text-slate-600">
-                            {[item.zone_name, item.block_name, item.cell_name]
+                          <td className="px-3 py-3 text-xs text-slate-600">
+                            {[cleanZoneName(item.zone_name, ''), item.block_name, item.cell_name]
                               .filter(Boolean)
                               .join(' › ')}
                           </td>
-                          <td className="px-4 py-3 text-sm text-slate-500">
+                          <td className="px-3 py-3 text-xs text-slate-500">
                             {item.notes || '—'}
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-3 py-3 text-right last:rounded-r-xl">
                             <div className="inline-flex items-center gap-2">
                               <StatusBadge value={item.attendance_status} />
                               <select
@@ -647,7 +840,7 @@ export default function ProgrammesPage() {
                                 disabled={updatingEnrollmentId === item.id}
                                 value={item.attendance_status}
                                 onChange={(e) => handleAttendanceChange(item, e.target.value)}
-                                className="input-field w-auto py-1 text-sm"
+                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-emerald-700 focus:outline-none"
                               >
                                 <option value="ENROLLED">ENROLLED</option>
                                 <option value="ATTENDED">ATTENDED</option>
