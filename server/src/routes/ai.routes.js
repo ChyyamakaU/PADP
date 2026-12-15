@@ -11,7 +11,7 @@ import { createHttpError } from '../utils/scope.js';
 import {
   MISSING_API_KEY_ERROR,
   buildEscalationSummary,
-  generatePadpAiResponse,
+  generateExtensionReply,
   parseDataImage,
 } from '../services/aiService.js';
 
@@ -272,7 +272,7 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
     await validateAiGeoScope(user, { zone_id: zoneId, block_id: blockId });
 
     const normalizedPhone = body.farmer_phone ? normalizeNigerianPhone(body.farmer_phone) : null;
-    const aiResult = await generatePadpAiResponse({
+    const aiResult = await generateExtensionReply({
       message: body.message,
       imageDataUrl: body.image || null,
       mode,
@@ -339,19 +339,28 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
       diagnosis_case_id: diagnosisCaseId,
     });
   } catch (error) {
+    const publicError = error?.publicMessage || error?.message;
     if (error?.status === 503) {
-      console.error('AI assist error:', error?.message || error);
-      return res.status(503).json({ error: error.publicMessage || 'PADP AI service is currently unavailable.' });
+      console.error('[PADP AI Route 503]', publicError || error);
+      return res.status(503).json({
+        error: publicError || MISSING_API_KEY_ERROR,
+      });
     }
     if (error?.status === 400) {
-      return res.status(400).json({ error: error.message });
+      return res.status(400).json({ error: publicError || 'Invalid AI request.' });
     }
     if (error?.status) {
-      console.error('AI assist error:', error?.message || error);
-      return res.status(error.status).json({ error: error.message });
+      console.error(`[PADP AI Route ${error.status}]`, publicError || error);
+      return res.status(error.status).json({
+        error: publicError || 'PADP AI could not process this request right now. Please try again.',
+      });
     }
-    console.error('AI assist error:', error?.message || error);
-    return res.status(502).json({ error: 'PADP AI could not process this request right now. Please try again.' });
+    console.error('[PADP AI Route Error]', publicError || error);
+    return res.status(502).json({
+      error: publicError
+        ? `PADP AI request failed: ${String(publicError).slice(0, 200)}`
+        : 'PADP AI could not process this request right now. Please try again.',
+    });
   }
 });
 

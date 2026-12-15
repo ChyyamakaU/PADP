@@ -20,7 +20,7 @@ const envSchema = z.object({
   USSD_WEBHOOK_SECRET: z.string().optional(),
   ALLOW_PUBLIC_USSD_CALLBACK: z.string().trim().default('true'),
   GEMINI_API_KEY: z.string().trim().optional(),
-  GEMINI_MODEL: z.string().trim().min(1).default('gemini-flash-latest'),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
   AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
 });
 

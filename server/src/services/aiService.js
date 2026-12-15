@@ -45,6 +45,130 @@ const LANGUAGE_RULES = {
 export const MISSING_API_KEY_ERROR =
   'PADP AI service is not configured yet (missing GEMINI_API_KEY on server).';
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+export const DEPRECATED_GEMINI_MODELS = new Set([
+  'gemini-flash-latest',
+  'gemini-1.5-flash',
+  'gemini-1.5-flash-latest',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+]);
+
+export function resolveModelCandidates(configuredModel = env.GEMINI_MODEL) {
+  const cleaned = String(configuredModel || '')
+    .trim()
+    .replace(/^models\//i, '');
+  const normalizedLower = cleaned.toLowerCase();
+  const primaryModel =
+    !cleaned || DEPRECATED_GEMINI_MODELS.has(normalizedLower) ? DEFAULT_GEMINI_MODEL : cleaned;
+
+  return Array.from(new Set([primaryModel, DEFAULT_GEMINI_MODEL, 'gemini-4-hydrogen']));
+}
+
+function sanitizeUpstreamMessage(rawMessage) {
+  let msg = String(rawMessage || '').trim();
+  if (!msg) return '';
+
+  // Try to unwrap JSON error payload returned by @google/genai
+  if (msg.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(msg);
+      if (parsed?.error?.message) {
+        msg = String(parsed.error.message);
+      }
+    } catch {
+      // keep raw message
+    }
+  }
+
+  // Never leak GEMINI_API_KEY or query key parameters
+  if (env.GEMINI_API_KEY) {
+    msg = msg.split(env.GEMINI_API_KEY).join('[REDACTED]');
+  }
+  msg = msg.replace(/([?&]key=)[^&\s"']+/gi, '$1[REDACTED]');
+  return msg.replace(/\s+/g, ' ').trim().slice(0, 240);
+}
+
+function extractGeminiErrorMeta(error) {
+  let status = Number(error?.status ?? error?.statusCode ?? error?.error?.code ?? 0) || null;
+  let code = String(error?.error?.status ?? error?.code ?? '').toUpperCase();
+  const rawMessage = String(error?.message || '');
+
+  if ((!status || !code) && rawMessage.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawMessage.trim());
+      if (!status && parsed?.error?.code) status = Number(parsed.error.code) || null;
+      if (!code && parsed?.error?.status) code = String(parsed.error.status).toUpperCase();
+    } catch {
+      // ignore parse failure
+    }
+  }
+
+  return {
+    status,
+    code,
+    safeMessage: sanitizeUpstreamMessage(rawMessage),
+  };
+}
+
+function isModelNotFoundError(meta) {
+  const combined = `${meta.code} ${meta.safeMessage}`.toUpperCase();
+  return (
+    meta.status === 404 ||
+    combined.includes('NOT_FOUND') ||
+    combined.includes('IS NOT FOUND') ||
+    combined.includes('NOT SUPPORTED FOR GENERATECONTENT') ||
+    combined.includes('MODEL NOT FOUND') ||
+    combined.includes('MODEL_NOT_FOUND')
+  );
+}
+
+function mapGeminiApiError(error, modelName) {
+  const meta = extractGeminiErrorMeta(error);
+  const combined = `${meta.code} ${meta.safeMessage}`.toUpperCase();
+
+  let httpStatus = 502;
+  let publicMessage = meta.safeMessage
+    ? `PADP AI upstream request failed: ${meta.safeMessage}`
+    : 'PADP AI could not reach the Gemini service. Please try again shortly.';
+
+  if (
+    meta.status === 401 ||
+    meta.status === 403 ||
+    combined.includes('API_KEY_INVALID') ||
+    combined.includes('API KEY NOT VALID') ||
+    combined.includes('PERMISSION_DENIED') ||
+    combined.includes('INVALID_ARGUMENT: API KEY')
+  ) {
+    httpStatus = 502;
+    publicMessage =
+      'PADP AI API key was rejected by Gemini. Verify GEMINI_API_KEY in server/.env and restart the server.';
+  } else if (
+    meta.status === 429 ||
+    combined.includes('RESOURCE_EXHAUSTED') ||
+    combined.includes('QUOTA') ||
+    combined.includes('RATE LIMIT')
+  ) {
+    httpStatus = 429;
+    publicMessage =
+      'PADP AI rate limit or quota reached on the Gemini API key. Wait a moment and try again.';
+  } else if (isModelNotFoundError(meta)) {
+    httpStatus = 502;
+    publicMessage = 'Configured Gemini model is unavailable for this API key.';
+  } else if (meta.status === 503 || combined.includes('UNAVAILABLE')) {
+    httpStatus = 502;
+    publicMessage = meta.safeMessage
+      ? `Gemini model (${modelName}) is temporarily unavailable: ${meta.safeMessage}`
+      : `Gemini model (${modelName}) is temporarily unavailable. Please try again shortly.`;
+  }
+
+  const mapped = new Error(publicMessage);
+  mapped.status = httpStatus;
+  mapped.publicMessage = publicMessage;
+  return mapped;
+}
+
 function buildSystemInstruction({ mode, language }) {
   const modeRule =
     mode === 'vea'
@@ -109,7 +233,7 @@ export function ensureAiConfigured() {
   }
 }
 
-export async function generatePadpAiResponse({ message, imageDataUrl, mode, language, history }) {
+export async function generateExtensionReply({ message, imageDataUrl, mode, language, history }) {
   ensureAiConfigured();
   const normalizedMode = normalizeMode(mode);
   const normalizedLanguage = normalizeLanguage(language, message);
@@ -135,17 +259,54 @@ export async function generatePadpAiResponse({ message, imageDataUrl, mode, lang
 
   const { GoogleGenAI } = await import('@google/genai');
   const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-  const response = await ai.models.generateContent({
-    model: env.GEMINI_MODEL,
-    contents,
-    config: {
-      systemInstruction,
-      temperature: 0.4,
-      topP: 0.9,
-      maxOutputTokens: 2048,
-      responseMimeType: 'application/json',
-    },
-  });
+  const candidates = resolveModelCandidates(env.GEMINI_MODEL);
+
+  let response = null;
+  let usedModel = candidates[0];
+  let lastError = null;
+  let lastModel = candidates[0];
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const candidateModel = candidates[i];
+    lastModel = candidateModel;
+    try {
+      response = await ai.models.generateContent({
+        model: candidateModel,
+        contents,
+        config: {
+          systemInstruction,
+          temperature: 0.4,
+          topP: 0.9,
+          maxOutputTokens: 2048,
+          responseMimeType: 'application/json',
+        },
+      });
+      usedModel = candidateModel;
+      lastError = null;
+      break;
+    } catch (err) {
+      lastError = err;
+      const meta = extractGeminiErrorMeta(err);
+      console.error('[PADP AI Error]', {
+        model: candidateModel,
+        status: meta.status,
+        code: meta.code || undefined,
+        message: meta.safeMessage || 'Unknown Gemini API error',
+      });
+
+      const hasNextCandidate = i < candidates.length - 1;
+      const shouldFallback =
+        hasNextCandidate && (isModelNotFoundError(meta) || meta.status === 503);
+      if (shouldFallback) {
+        continue;
+      }
+      throw mapGeminiApiError(err, candidateModel);
+    }
+  }
+
+  if (!response && lastError) {
+    throw mapGeminiApiError(lastError, lastModel);
+  }
 
   const rawText =
     typeof response?.text === 'string'
@@ -169,10 +330,12 @@ export async function generatePadpAiResponse({ message, imageDataUrl, mode, lang
     diagnosis,
     mode: normalizedMode,
     language: normalizedLanguage,
-    model: env.GEMINI_MODEL,
+    model: usedModel,
     disclaimer:
       normalizedLanguage === 'ha'
         ? 'Wannan shawarwari ne na aikin noma. Tabbatar da shi a gona tare da VEA kafin babban mataki.'
         : 'This is agronomic guidance. Confirm with a local VEA in the field before major action.',
   };
 }
+
+export const generatePadpAiResponse = generateExtensionReply;

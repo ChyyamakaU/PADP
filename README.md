@@ -174,7 +174,7 @@ Create `server/.env` and `client/.env` locally (both are ignored by `.gitignore`
 | `USSD_WEBHOOK_SECRET` | No | — | Optional shared secret verified against the `x-ussd-secret` header on `POST /api/ussd/callback`. |
 | `ALLOW_PUBLIC_USSD_CALLBACK` | No | `true` | Set to `false` to strictly require `USSD_WEBHOOK_SECRET` on the USSD webhook callback. |
 | `GEMINI_API_KEY` | No (required for PADP AI) | — | Google Gemini API key used only by the backend AI service (`server/`). Never expose in `client/`. |
-| `GEMINI_MODEL` | No | `gemini-flash-latest` | Gemini model used by `POST /api/ai/assist`. |
+| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Gemini model used by `POST /api/ai/assist`. |
 | `AI_RATE_LIMIT_MAX` | No | `20` | Max AI assist requests per IP per 15-minute window. |
 
 ```dotenv
@@ -189,7 +189,7 @@ CORS_ORIGIN=http://localhost:5173
 USSD_WEBHOOK_SECRET=<optional_ussd_gateway_shared_secret>
 ALLOW_PUBLIC_USSD_CALLBACK=true
 GEMINI_API_KEY=<your_gemini_api_key>
-GEMINI_MODEL=gemini-flash-latest
+GEMINI_MODEL=gemini-3.5-flash-lite
 AI_RATE_LIMIT_MAX=20
 ```
 
