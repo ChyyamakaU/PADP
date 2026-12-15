@@ -1,20 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Calendar,
   CheckCircle2,
   MapPin,
   Phone,
   Plus,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sprout,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { formatUserGeoScope } from '../components/Layout.jsx';
 import Modal from '../components/Modal.jsx';
-import StatusBadge from '../components/StatusBadge.jsx';
 import VillageCombobox from '../components/VillageCombobox.jsx';
 import { formatLgaDisplayName, getVillagesForLga } from '../data/plateauVillages.js';
 import {
@@ -60,6 +63,50 @@ const OFFICER_REG_FIELD_IDS = {
   village_name_text: 'officer-reg-village-text',
 };
 
+function cleanZoneName(name) {
+  if (!name) return '';
+  return String(name).replace(/\s*\(Demo\)\s*/gi, '').trim();
+}
+
+function getFarmerInitials(fullName) {
+  const cleaned = String(fullName || '')
+    .replace(/\b(dr|engr|hajiya|alhaji|mallam|mr|mrs|ms|prof|chief|ngo)\.?\s+/gi, '')
+    .trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'FM';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function formatSourceShort(source) {
+  const key = String(source || '').toUpperCase();
+  if (key === 'WEB_PUBLIC') return 'Web';
+  if (key === 'USSD') return 'USSD';
+  if (key === 'OFFICER_ASSISTED') return 'Officer';
+  return source || 'Officer';
+}
+
+function formatSourceLong(source) {
+  const key = String(source || '').toUpperCase();
+  if (key === 'WEB_PUBLIC') return 'Web Registration';
+  if (key === 'USSD') return 'USSD Self-Signup';
+  if (key === 'OFFICER_ASSISTED') return 'Officer Assisted';
+  return source || 'Officer Assisted';
+}
+
+function formatTimestamp(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
+  return d.toLocaleDateString('en-NG', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export default function FarmersPage({ initialStatusFilter = '' }) {
   const { user, hasRole } = useAuth();
   const isPm = hasRole('PM');
@@ -74,14 +121,38 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   // Filter state
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
+  const [zoneFilter, setZoneFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
   const [wiaOnly, setWiaOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersPopoverRef = useRef(null);
 
   useEffect(() => {
     if (initialStatusFilter) {
       setStatusFilter(initialStatusFilter);
     }
   }, [initialStatusFilter]);
+
+  // Close Filters popover on outside click or Escape
+  useEffect(() => {
+    if (!filtersOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (filtersPopoverRef.current && !filtersPopoverRef.current.contains(event.target)) {
+        setFiltersOpen(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setFiltersOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [filtersOpen]);
 
   // Register Modal state
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -91,8 +162,8 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   const [registerTouched, setRegisterTouched] = useState({});
   const [registerSubmitting, setRegisterSubmitting] = useState(false);
 
-  // Verify Modal state
-  const [verifyTarget, setVerifyTarget] = useState(null);
+  // Slide-Over Farmer Detail & Verification Drawer state
+  const [selectedFarmer, setSelectedFarmer] = useState(null);
   const [verifyForm, setVerifyForm] = useState({
     verification_status: 'VERIFIED',
     verification_notes: '',
@@ -103,6 +174,23 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   });
   const [verifyError, setVerifyError] = useState('');
   const [verifySubmitting, setVerifySubmitting] = useState(false);
+
+  // Escape & body scroll lock for slide-over drawer
+  useEffect(() => {
+    if (!selectedFarmer) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setSelectedFarmer(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [selectedFarmer]);
 
   const loadGeography = useCallback(async () => {
     try {
@@ -118,13 +206,14 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
     }
   }, []);
 
+  // Fetch all farmers matching search, zone, source, and WIA so segmented status tab counts stay accurate
   const loadFarmers = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const params = {
         search: search.trim() || undefined,
-        status: statusFilter || undefined,
+        zone_id: isPm && zoneFilter ? zoneFilter : undefined,
         source: sourceFilter || undefined,
         wia: wiaOnly ? 'true' : undefined,
       };
@@ -135,7 +224,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, sourceFilter, wiaOnly]);
+  }, [search, isPm, zoneFilter, sourceFilter, wiaOnly]);
 
   useEffect(() => {
     loadGeography();
@@ -144,9 +233,52 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       loadFarmers();
-    }, 200);
+    }, 180);
     return () => clearTimeout(timer);
   }, [loadFarmers]);
+
+  const blockById = useMemo(() => {
+    const map = new Map();
+    for (const block of geo.blocks) {
+      map.set(String(block.id), block);
+    }
+    return map;
+  }, [geo.blocks]);
+
+  const statusCounts = useMemo(() => {
+    let pending = 0;
+    let verified = 0;
+    for (const farmer of farmers) {
+      const s = String(farmer.verification_status || '').toUpperCase();
+      if (s === 'PENDING') pending += 1;
+      else if (s === 'VERIFIED') verified += 1;
+    }
+    return {
+      total: farmers.length,
+      pending,
+      verified,
+    };
+  }, [farmers]);
+
+  const displayedFarmers = useMemo(() => {
+    if (!statusFilter) return farmers;
+    return farmers.filter(
+      (farmer) => String(farmer.verification_status || '').toUpperCase() === statusFilter,
+    );
+  }, [farmers, statusFilter]);
+
+  const activeExtraFilterCount = (sourceFilter ? 1 : 0) + (wiaOnly ? 1 : 0);
+
+  const territoryPillLabel = useMemo(() => {
+    if (user?.role === 'FIELD_OFFICER') {
+      const parts = [
+        user.block_name ? `${user.block_name} Block` : null,
+        user.cell_name ? `${user.cell_name} Cell` : null,
+      ].filter(Boolean);
+      return parts.length > 0 ? parts.join(' › ') : formatUserGeoScope(user);
+    }
+    return cleanZoneName(user?.zone_name) || formatUserGeoScope(user);
+  }, [user]);
 
   // Open Register modal with locked defaults for non-PM users
   const openRegisterModal = () => {
@@ -429,10 +561,10 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
     }
   };
 
-  // Open Verify modal
-  const openVerifyModal = (farmer) => {
+  // Open slide-over detail & verification drawer
+  const openFarmerDrawer = (farmer) => {
     setVerifyError('');
-    setVerifyTarget(farmer);
+    setSelectedFarmer(farmer);
     setVerifyForm({
       verification_status: farmer.verification_status === 'REJECTED' ? 'REJECTED' : 'VERIFIED',
       verification_notes: farmer.verification_notes || '',
@@ -445,10 +577,10 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
 
   const verifyBlocks = useMemo(
     () =>
-      verifyTarget
-        ? geo.blocks.filter((b) => String(b.zone_id) === String(verifyTarget.zone_id))
+      selectedFarmer
+        ? geo.blocks.filter((b) => String(b.zone_id) === String(selectedFarmer.zone_id))
         : [],
-    [geo.blocks, verifyTarget],
+    [geo.blocks, selectedFarmer],
   );
   const verifyCells = useMemo(
     () => geo.cells.filter((c) => String(c.block_id) === String(verifyForm.block_id)),
@@ -461,7 +593,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
 
   const handleVerifySubmit = async (event) => {
     event.preventDefault();
-    if (!verifyTarget) return;
+    if (!selectedFarmer || !canVerify) return;
     setVerifyError('');
     setVerifySubmitting(true);
 
@@ -474,8 +606,8 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
         village_id: verifyForm.village_id ? Number(verifyForm.village_id) : null,
         village_name_text: verifyForm.village_name_text.trim() || null,
       };
-      await api.patch(`/farmers/${verifyTarget.id}/verify`, payload);
-      setVerifyTarget(null);
+      await api.patch(`/farmers/${selectedFarmer.id}/verify`, payload);
+      setSelectedFarmer(null);
       await loadFarmers();
     } catch (err) {
       setVerifyError(err.message || 'Failed to update farmer verification');
@@ -488,83 +620,188 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   const blockLocked = user?.role === 'FIELD_OFFICER' && Boolean(user?.block_id);
   const cellLocked = user?.role === 'FIELD_OFFICER' && Boolean(user?.cell_id);
 
+  const getFarmerLga = (farmer) => {
+    const matchedBlock = farmer.block_id ? blockById.get(String(farmer.block_id)) : null;
+    if (matchedBlock?.lga) return matchedBlock.lga;
+    if (farmer.block_name) return farmer.block_name;
+    if (farmer.village_name || farmer.village_name_text) {
+      return farmer.village_name || farmer.village_name_text;
+    }
+    return '';
+  };
+
+  const getStatusPill = (status) => {
+    const key = String(status || '').toUpperCase();
+    if (key === 'VERIFIED') {
+      return {
+        label: 'Verified',
+        className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+      };
+    }
+    if (key === 'REJECTED') {
+      return {
+        label: 'Rejected',
+        className: 'bg-rose-50 text-rose-700 border border-rose-200',
+      };
+    }
+    return {
+      label: 'Pending',
+      className: 'bg-stone-100 text-slate-700 border border-slate-200',
+    };
+  };
+
+  const statusTabs = [
+    { id: '', label: `All (${statusCounts.total})` },
+    { id: 'PENDING', label: `Pending (${statusCounts.pending})` },
+    { id: 'VERIFIED', label: `Verified (${statusCounts.verified})` },
+  ];
+
   return (
-    <div className="space-y-5">
-      {/* Header & Primary Action */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Farmer Registry</h2>
-          <p className="text-sm text-slate-500">
-            Officer-assisted and USSD-registered farmers scoped strictly to your operational
-            territory.
-          </p>
+    <div className="bg-stone-50">
+      {/* SINGLE-ROW CANVAS TOOLBAR (NO OUTER WHITE BOX, NO DUPLICATE HEADING) */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        {/* Left Segmented Status Tabs */}
+        <div
+          className="inline-flex items-center rounded-xl border border-slate-200/80 bg-white p-1 text-xs font-semibold"
+          role="tablist"
+          aria-label="Filter farmers by verification status"
+        >
+          {statusTabs.map((tab) => {
+            const isActive = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id || 'all'}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 transition-colors ${
+                  isActive
+                    ? 'bg-emerald-800 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        <button type="button" onClick={openRegisterModal} className="btn-primary shrink-0">
-          <Plus className="h-4 w-4" />
-          Register Farmer
-        </button>
-      </div>
-
-      {/* Filters Toolbar */}
-      <div className="rounded-2xl border border-[#E7E5DF] bg-white p-4 shadow-sm">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="relative md:col-span-5">
+        {/* Right Controls */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Compact Search Input */}
+          <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, PADP code, phone, crop, or group..."
-              className="input-field pl-9"
+              placeholder="Search farmer, code, or crop..."
+              className="w-56 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-64"
             />
           </div>
 
-          <div className="md:col-span-2">
+          {/* Role-Scoped Territory Control */}
+          {isPm ? (
             <select
-              aria-label="Filter by verification status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="input-field"
+              aria-label="Filter farmers by agricultural zone"
+              value={zoneFilter}
+              onChange={(e) => setZoneFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
             >
-              <option value="">All Statuses</option>
-              <option value="VERIFIED">Verified</option>
-              <option value="PENDING">Pending</option>
-              <option value="REJECTED">Rejected</option>
+              <option value="">All Zones</option>
+              {geo.zones.map((zone) => (
+                <option key={zone.id} value={zone.id}>
+                  {cleanZoneName(zone.name)}
+                </option>
+              ))}
             </select>
+          ) : (
+            <span className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700">
+              {territoryPillLabel}
+            </span>
+          )}
+
+          {/* Secondary Filters Popover */}
+          <div ref={filtersPopoverRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100/70"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
+              <span>Filters</span>
+              {activeExtraFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-800 px-1 text-[10px] font-bold text-white">
+                  {activeExtraFilterCount}
+                </span>
+              )}
+            </button>
+
+            {filtersOpen && (
+              <div className="absolute right-0 z-30 mt-2 w-64 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg">
+                <div>
+                  <label
+                    htmlFor="farmers-source-filter"
+                    className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
+                  >
+                    Source
+                  </label>
+                  <select
+                    id="farmers-source-filter"
+                    value={sourceFilter}
+                    onChange={(e) => setSourceFilter(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-stone-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-emerald-700 focus:bg-white focus:outline-none"
+                  >
+                    <option value="">All Sources</option>
+                    <option value="WEB_PUBLIC">Web Registration</option>
+                    <option value="OFFICER_ASSISTED">Officer Assisted</option>
+                    <option value="USSD">USSD</option>
+                  </select>
+                </div>
+
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-stone-50 px-3.5 py-2.5 text-sm font-medium text-slate-700">
+                  <span>WIA Only</span>
+                  <input
+                    type="checkbox"
+                    checked={wiaOnly}
+                    onChange={(e) => setWiaOnly(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-800 focus:ring-emerald-700"
+                  />
+                </label>
+
+                {activeExtraFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSourceFilter('');
+                      setWiaOnly(false);
+                    }}
+                    className="w-full rounded-xl bg-stone-100 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-200"
+                  >
+                    Reset Filters
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="md:col-span-3">
-            <select
-              aria-label="Filter by registration source"
-              value={sourceFilter}
-              onChange={(e) => setSourceFilter(e.target.value)}
-              className="input-field"
-            >
-              <option value="">All Sources</option>
-              <option value="OFFICER_ASSISTED">Officer Assisted</option>
-              <option value="WEB_PUBLIC">Web Registration</option>
-              <option value="USSD">USSD Self-Signup</option>
-            </select>
-          </div>
-
-          <div className="flex items-center md:col-span-2">
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E7E5DF] bg-[#FAF9F5] px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
-              <input
-                type="checkbox"
-                checked={wiaOnly}
-                onChange={(e) => setWiaOnly(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-padp-700 focus:ring-padp-600"
-              />
-              <span>WIA Only</span>
-            </label>
-          </div>
+          {/* Primary CTA */}
+          <button
+            type="button"
+            onClick={openRegisterModal}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span>Register Farmer</span>
+          </button>
         </div>
       </div>
 
       {error && (
         <div
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
           role="alert"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
@@ -572,143 +809,161 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
         </div>
       )}
 
-      {/* Registry Table */}
-      <div className="overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-[#E7E5DF] px-5 py-3.5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-            <Users className="h-4 w-4 text-padp-700" />
-            <span>
-              {loading ? 'Loading farmers...' : `${farmers.length} farmer${farmers.length === 1 ? '' : 's'} shown`}
-            </span>
+      {/* AIRY INDIVIDUAL FARMER ROW CARDS (NO TABLE HEADERS, NO DIVIDER LINES) */}
+      <div className="mt-5 space-y-3">
+        {loading ? (
+          Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 sm:flex-row sm:items-center"
+            >
+              <div className="flex items-center gap-3.5 sm:w-[36%]">
+                <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-stone-100" />
+                <div className="space-y-2">
+                  <div className="h-4 w-36 animate-pulse rounded bg-stone-200" />
+                  <div className="h-3 w-28 animate-pulse rounded bg-stone-100" />
+                </div>
+              </div>
+              <div className="space-y-2 sm:w-[38%]">
+                <div className="h-4 w-44 animate-pulse rounded bg-stone-100" />
+                <div className="h-3 w-36 animate-pulse rounded bg-stone-100" />
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="h-7 w-20 animate-pulse rounded-full bg-stone-100" />
+                <div className="h-8 w-20 animate-pulse rounded-xl bg-stone-100" />
+              </div>
+            </div>
+          ))
+        ) : displayedFarmers.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-12 text-center">
+            <Users className="mx-auto h-8 w-8 text-slate-300" />
+            <p className="mt-3 text-sm font-semibold text-slate-700">
+              No farmers match the current filters in your operational scope.
+            </p>
+            {(search || statusFilter || zoneFilter || activeExtraFilterCount > 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('');
+                  setZoneFilter('');
+                  setSourceFilter('');
+                  setWiaOnly(false);
+                }}
+                className="mt-4 rounded-xl border border-slate-200 bg-stone-50 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100"
+              >
+                Clear All Filters
+              </button>
+            )}
           </div>
-        </div>
+        ) : (
+          displayedFarmers.map((farmer, idx) => {
+            const initials = getFarmerInitials(farmer.full_name);
+            const avatarTone =
+              idx % 2 === 0 ? 'bg-stone-100 text-slate-700' : 'bg-emerald-50 text-emerald-800';
+            const zoneLabel = cleanZoneName(farmer.zone_name);
+            const lgaLabel = getFarmerLga(farmer);
+            const statusPill = getStatusPill(farmer.verification_status);
+            const isPending = String(farmer.verification_status || '').toUpperCase() === 'PENDING';
+            const clusterOrSize = farmer.farmer_group
+              ? farmer.farmer_group
+              : farmer.farm_size_hectares !== null && farmer.farm_size_hectares !== undefined
+                ? `${farmer.farm_size_hectares} ha`
+                : farmer.gender && farmer.gender !== 'Not Specified'
+                  ? farmer.gender
+                  : '';
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
-            <thead className="bg-[#FAF9F5] text-sm font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-5 py-3">Farmer</th>
-                <th className="px-4 py-3">Geographic Hierarchy</th>
-                <th className="px-4 py-3">Crops &amp; Profile</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3">Status</th>
-                {canVerify && <th className="px-5 py-3 text-right">Action</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E7E5DF] bg-white">
-              {loading ? (
-                <tr>
-                  <td colSpan={canVerify ? 6 : 5} className="px-5 py-10 text-center text-sm text-slate-500">
-                    Fetching farmer records...
-                  </td>
-                </tr>
-              ) : farmers.length === 0 ? (
-                <tr>
-                  <td colSpan={canVerify ? 6 : 5} className="px-5 py-10 text-center text-sm text-slate-500">
-                    No farmers match the current filters in your operational scope.
-                  </td>
-                </tr>
-              ) : (
-                farmers.map((farmer) => {
-                  const villageLabel = farmer.village_name || farmer.village_name_text;
-                  const geoParts = [
-                    farmer.zone_name,
-                    farmer.block_name,
-                    farmer.cell_name,
-                    villageLabel,
-                  ].filter(Boolean);
+            return (
+              <article
+                key={farmer.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => openFarmerDrawer(farmer)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openFarmerDrawer(farmer);
+                  }
+                }}
+                className="flex cursor-pointer flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2 sm:flex-row sm:items-center"
+              >
+                {/* Left Identity */}
+                <div className="flex min-w-0 items-center gap-3.5 sm:w-[36%]">
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarTone}`}
+                  >
+                    {initials}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900">{farmer.full_name}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      <span className="font-mono font-medium text-slate-600">
+                        {farmer.farmer_code}
+                      </span>{' '}
+                      • {formatSourceShort(farmer.registration_source)}
+                      {farmer.is_wia_member ? ' • WIA' : ''}
+                    </p>
+                  </div>
+                </div>
 
-                  return (
-                    <tr key={farmer.id} className="align-top hover:bg-[#FAF9F5]/80">
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-900">{farmer.full_name}</p>
-                        <p className="mt-0.5 font-mono text-sm text-padp-700">
-                          {farmer.farmer_code}
-                        </p>
-                        <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
-                          <Phone className="h-3 w-3" />
-                          {farmer.phone}
-                        </p>
-                        {(farmer.is_wia_member || farmer.is_contact_farmer) && (
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {farmer.is_wia_member && (
-                              <span className="inline-flex items-center rounded-full bg-fuchsia-50 px-2 py-0.5 text-[13px] font-semibold text-fuchsia-800 ring-1 ring-inset ring-fuchsia-600/20">
-                                WIA Member
-                              </span>
-                            )}
-                            {farmer.is_contact_farmer && (
-                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[13px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
-                                Contact Farmer
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </td>
+                {/* Middle Territory & Crop Summary */}
+                <div className="min-w-0 sm:w-[38%]">
+                  <p className="truncate text-sm font-medium text-slate-800">
+                    {zoneLabel}
+                    {lgaLabel ? ` • ${lgaLabel}` : ''}
+                    {!farmer.block_id && (
+                      <span className="ml-1.5 text-xs font-normal text-slate-400">
+                        (Block/Cell unassigned)
+                      </span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                    {farmer.primary_crops || 'Crops not listed'}
+                    {clusterOrSize ? ` • ${clusterOrSize}` : ''}
+                  </p>
+                </div>
 
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-start gap-1.5 text-sm text-slate-700">
-                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span>{geoParts.join(' › ')}</span>
-                        </div>
-                        {!farmer.block_id && (
-                          <p className="mt-1 text-[13px] font-medium text-slate-600">
-                            Block/Cell assignment pending
-                          </p>
-                        )}
-                      </td>
+                {/* Right Status & Role-Scoped Action */}
+                <div className="flex shrink-0 items-center justify-end gap-3">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${statusPill.className}`}
+                  >
+                    {statusPill.label}
+                  </span>
 
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-start gap-1.5 text-sm font-medium text-slate-800">
-                          <Sprout className="mt-0.5 h-3.5 w-3.5 shrink-0 text-padp-600" />
-                          <span>{farmer.primary_crops}</span>
-                        </div>
-                        {farmer.farmer_group && (
-                          <p className="mt-1 text-sm text-slate-500">{farmer.farmer_group}</p>
-                        )}
-                        <p className="mt-0.5 text-sm text-slate-400">
-                          {farmer.gender}
-                          {farmer.farm_size_hectares !== null && farmer.farm_size_hectares !== undefined
-                            ? ` • ${farmer.farm_size_hectares} ha`
-                            : ''}
-                        </p>
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <StatusBadge value={farmer.registration_source} />
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <StatusBadge value={farmer.verification_status} />
-                        {farmer.verified_by_name && (
-                          <p className="mt-1 text-[13px] text-slate-400">
-                            by {farmer.verified_by_name}
-                          </p>
-                        )}
-                      </td>
-
-                      {canVerify && (
-                        <td className="px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openVerifyModal(farmer)}
-                            className={
-                              farmer.verification_status === 'PENDING'
-                                ? 'btn-primary px-3 py-1.5 text-sm'
-                                : 'btn-secondary px-3 py-1.5 text-sm'
-                            }
-                          >
-                            <UserCheck className="h-3.5 w-3.5" />
-                            {farmer.verification_status === 'PENDING' ? 'Verify' : 'Review'}
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                  {canVerify ? (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openFarmerDrawer(farmer);
+                      }}
+                      className={
+                        isPending
+                          ? 'rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700'
+                          : 'rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-50'
+                      }
+                    >
+                      {isPending ? 'Verify' : 'Review'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openFarmerDrawer(farmer);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-50"
+                    >
+                      View
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
 
       {/* Officer-Assisted Registration Modal */}
@@ -877,7 +1132,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-5 rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] px-4 py-3">
+          <div className="flex flex-wrap gap-5 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
               <input
                 type="checkbox"
@@ -885,7 +1140,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                 onChange={(e) =>
                   setRegisterForm((f) => ({ ...f, is_wia_member: e.target.checked }))
                 }
-                className="h-4 w-4 rounded border-slate-300 text-padp-700 focus:ring-padp-600"
+                className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
               />
               Women in Agriculture (WIA) Member
             </label>
@@ -896,14 +1151,14 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                 onChange={(e) =>
                   setRegisterForm((f) => ({ ...f, is_contact_farmer: e.target.checked }))
                 }
-                className="h-4 w-4 rounded border-slate-300 text-padp-700 focus:ring-padp-600"
+                className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
               />
               Contact Farmer
             </label>
           </div>
 
           {/* Cascading Geography */}
-          <div className="rounded-xl border border-[#E7E5DF] p-4">
+          <div className="rounded-xl border border-stone-200 p-4">
             <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
               PADP Geographic Assignment
             </p>
@@ -926,7 +1181,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                   <option value="">Select zone</option>
                   {geo.zones.map((z) => (
                     <option key={z.id} value={z.id}>
-                      {z.name}
+                      {cleanZoneName(z.name)}
                     </option>
                   ))}
                 </select>
@@ -1073,182 +1328,342 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
         </form>
       </Modal>
 
-      {/* Verify & Assign Geography Modal */}
-      <Modal
-        isOpen={Boolean(verifyTarget)}
-        onClose={() => setVerifyTarget(null)}
-        title="Verify Farmer & Assign Geography"
-        subtitle={
-          verifyTarget
-            ? `${verifyTarget.full_name} (${verifyTarget.farmer_code}) • ${verifyTarget.zone_name}`
-            : ''
-        }
-      >
-        {verifyTarget && (
-          <form onSubmit={handleVerifySubmit} className="space-y-4">
-            {verifyError && (
-              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                <span>{verifyError}</span>
-              </div>
-            )}
-
-            <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-4 text-sm text-slate-600">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-slate-900">{verifyTarget.phone}</span>
-                <div className="flex items-center gap-2">
-                  <StatusBadge value={verifyTarget.registration_source} />
-                  <StatusBadge value={verifyTarget.verification_status} />
+      {/* SLIDE-OVER FARMER DETAIL & VERIFICATION DRAWER (ZERO HORIZONTAL DIVIDERS) */}
+      {selectedFarmer && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/55"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="farmer-drawer-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedFarmer(null);
+            }
+          }}
+        >
+          <aside className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
+            {/* Solid Dark Emerald Drawer Header */}
+            <div className="flex items-start justify-between gap-4 bg-emerald-950 px-6 py-5 text-white">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-sm font-bold text-white">
+                  {getFarmerInitials(selectedFarmer.full_name)}
+                </span>
+                <div className="min-w-0">
+                  <h2 id="farmer-drawer-title" className="truncate text-lg font-bold text-white">
+                    {selectedFarmer.full_name}
+                  </h2>
+                  <p className="mt-0.5 font-mono text-xs text-emerald-200">
+                    {selectedFarmer.farmer_code} • {formatSourceLong(selectedFarmer.registration_source)}
+                  </p>
                 </div>
               </div>
-              <p className="mt-2">
-                <strong>Primary Crops:</strong> {verifyTarget.primary_crops}
-              </p>
-              {verifyTarget.village_name_text && (
-                <p className="mt-1">
-                  <strong>Reported Community:</strong> {verifyTarget.village_name_text}
-                </p>
-              )}
-            </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label className="block text-sm font-semibold text-slate-700">Block</label>
-                <select
-                  value={verifyForm.block_id}
-                  onChange={(e) =>
-                    setVerifyForm((f) => ({
-                      ...f,
-                      block_id: e.target.value,
-                      cell_id: '',
-                      village_id: '',
-                    }))
-                  }
-                  className="input-field mt-1"
-                >
-                  <option value="">Unassigned</option>
-                  {verifyBlocks.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-slate-700">Cell</label>
-                <select
-                  disabled={!verifyForm.block_id}
-                  value={verifyForm.cell_id}
-                  onChange={(e) =>
-                    setVerifyForm((f) => ({
-                      ...f,
-                      cell_id: e.target.value,
-                      village_id: '',
-                    }))
-                  }
-                  className="input-field mt-1"
-                >
-                  <option value="">Unassigned</option>
-                  {verifyCells.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-slate-700">Village</label>
-                <select
-                  disabled={!verifyForm.cell_id}
-                  value={verifyForm.village_id}
-                  onChange={(e) => {
-                    const selected = verifyVillages.find((v) => String(v.id) === e.target.value);
-                    setVerifyForm((f) => ({
-                      ...f,
-                      village_id: e.target.value,
-                      village_name_text: selected ? selected.name : f.village_name_text,
-                    }));
-                  }}
-                  className="input-field mt-1"
-                >
-                  <option value="">Unassigned</option>
-                  {verifyVillages.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-slate-700">
-                Verification Decision *
-              </label>
-              <div className="mt-2 grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setVerifyForm((f) => ({ ...f, verification_status: 'VERIFIED' }))
-                  }
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
-                    verifyForm.verification_status === 'VERIFIED'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-600/20'
-                      : 'border-[#E7E5DF] bg-white text-slate-600 hover:bg-[#FAF9F5]'
-                  }`}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Approve (VERIFIED)
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setVerifyForm((f) => ({ ...f, verification_status: 'REJECTED' }))
-                  }
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
-                    verifyForm.verification_status === 'REJECTED'
-                      ? 'border-rose-600 bg-rose-50 text-rose-800 ring-2 ring-rose-600/20'
-                      : 'border-[#E7E5DF] bg-white text-slate-600 hover:bg-[#FAF9F5]'
-                  }`}
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Reject (REJECTED)
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-slate-700">
-                Verification Notes
-              </label>
-              <textarea
-                rows={3}
-                value={verifyForm.verification_notes}
-                onChange={(e) =>
-                  setVerifyForm((f) => ({ ...f, verification_notes: e.target.value }))
-                }
-                placeholder="Document field confirmation or reason for rejection..."
-                className="input-field mt-1"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
               <button
                 type="button"
-                onClick={() => setVerifyTarget(null)}
-                className="btn-secondary"
+                onClick={() => setSelectedFarmer(null)}
+                aria-label="Close farmer details"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-emerald-100 transition-colors hover:bg-emerald-800"
               >
-                Cancel
-              </button>
-              <button type="submit" disabled={verifySubmitting} className="btn-primary">
-                {verifySubmitting ? 'Saving...' : 'Save Decision'}
+                <X className="h-4 w-4" />
               </button>
             </div>
-          </form>
-        )}
-      </Modal>
+
+            {/* Scrollable Drawer Body */}
+            <div className="flex-1 space-y-5 overflow-y-auto p-6">
+              {/* Status & Membership Badges */}
+              <div className="flex flex-wrap items-center gap-2">
+                {(() => {
+                  const pill = getStatusPill(selectedFarmer.verification_status);
+                  return (
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${pill.className}`}>
+                      {pill.label}
+                    </span>
+                  );
+                })()}
+                {selectedFarmer.is_wia_member && (
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
+                    WIA Member
+                  </span>
+                )}
+                {selectedFarmer.is_contact_farmer && (
+                  <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-900">
+                    Contact Farmer
+                  </span>
+                )}
+              </div>
+
+              {/* Contact, Geography & Farm Profile Card */}
+              <div className="space-y-3.5 rounded-2xl bg-stone-50 p-5 text-sm">
+                <div className="flex items-start gap-2.5">
+                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Phone Number
+                    </p>
+                    <p className="mt-0.5 font-semibold text-slate-900">{selectedFarmer.phone}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Geographic Hierarchy
+                    </p>
+                    <p className="mt-0.5 font-medium text-slate-900">
+                      {[
+                        cleanZoneName(selectedFarmer.zone_name),
+                        getFarmerLga(selectedFarmer) &&
+                        getFarmerLga(selectedFarmer) !== selectedFarmer.block_name
+                          ? `${getFarmerLga(selectedFarmer)} LGA`
+                          : null,
+                        selectedFarmer.block_name,
+                        selectedFarmer.cell_name,
+                        selectedFarmer.village_name || selectedFarmer.village_name_text,
+                      ]
+                        .filter(Boolean)
+                        .join(' › ')}
+                    </p>
+                    {!selectedFarmer.block_id && (
+                      <p className="mt-1 text-xs font-medium text-slate-500">
+                        Block/Cell assignment pending supervisor review
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2.5">
+                  <Sprout className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Primary Crops &amp; Farm Profile
+                    </p>
+                    <p className="mt-0.5 font-medium text-slate-900">
+                      {selectedFarmer.primary_crops || 'Not specified'}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Gender: <strong className="text-slate-800">{selectedFarmer.gender || 'Not Specified'}</strong>
+                      {' • '}
+                      Farm Size:{' '}
+                      <strong className="text-slate-800">
+                        {selectedFarmer.farm_size_hectares !== null &&
+                        selectedFarmer.farm_size_hectares !== undefined
+                          ? `${selectedFarmer.farm_size_hectares} ha`
+                          : 'Not specified'}
+                      </strong>
+                    </p>
+                    {selectedFarmer.farmer_group && (
+                      <p className="mt-1 text-xs text-slate-600">
+                        Cluster / Cooperative:{' '}
+                        <strong className="text-slate-800">{selectedFarmer.farmer_group}</strong>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {(selectedFarmer.verified_by_name || selectedFarmer.verified_at) && (
+                  <div className="flex items-start gap-2.5 rounded-xl bg-white p-3">
+                    <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <div className="text-xs text-slate-600">
+                      <p className="font-semibold text-slate-800">
+                        Verified by {selectedFarmer.verified_by_name || 'PADP Supervisor'}
+                      </p>
+                      {selectedFarmer.verified_at && (
+                        <p className="mt-0.5 text-slate-500">
+                          {formatTimestamp(selectedFarmer.verified_at)}
+                        </p>
+                      )}
+                      {selectedFarmer.verification_notes && (
+                        <p className="mt-1.5 text-slate-700">{selectedFarmer.verification_notes}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Level 1 & Level 2 Verification & Geography Assignment Form */}
+              {canVerify ? (
+                <form onSubmit={handleVerifySubmit} className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <UserCheck className="h-4 w-4 text-emerald-700" />
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Verify Farmer &amp; Assign Geography
+                    </h3>
+                  </div>
+
+                  {verifyError && (
+                    <div
+                      className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+                      role="alert"
+                    >
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      <span>{verifyError}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">Block</label>
+                      <select
+                        value={verifyForm.block_id}
+                        onChange={(e) =>
+                          setVerifyForm((f) => ({
+                            ...f,
+                            block_id: e.target.value,
+                            cell_id: '',
+                            village_id: '',
+                          }))
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-700 focus:outline-none"
+                      >
+                        <option value="">Unassigned</option>
+                        {verifyBlocks.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">Cell</label>
+                      <select
+                        disabled={!verifyForm.block_id}
+                        value={verifyForm.cell_id}
+                        onChange={(e) =>
+                          setVerifyForm((f) => ({
+                            ...f,
+                            cell_id: e.target.value,
+                            village_id: '',
+                          }))
+                        }
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-700 focus:outline-none disabled:bg-stone-100 disabled:text-slate-400"
+                      >
+                        <option value="">Unassigned</option>
+                        {verifyCells.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">Village</label>
+                      <select
+                        disabled={!verifyForm.cell_id}
+                        value={verifyForm.village_id}
+                        onChange={(e) => {
+                          const selected = verifyVillages.find(
+                            (v) => String(v.id) === e.target.value,
+                          );
+                          setVerifyForm((f) => ({
+                            ...f,
+                            village_id: e.target.value,
+                            village_name_text: selected ? selected.name : f.village_name_text,
+                          }));
+                        }}
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-700 focus:outline-none disabled:bg-stone-100 disabled:text-slate-400"
+                      >
+                        <option value="">Unassigned</option>
+                        {verifyVillages.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Verification Decision *
+                    </label>
+                    <div className="mt-2 grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVerifyForm((f) => ({ ...f, verification_status: 'VERIFIED' }))
+                        }
+                        className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors ${
+                          verifyForm.verification_status === 'VERIFIED'
+                            ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-stone-50'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        Approve (Verified)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVerifyForm((f) => ({ ...f, verification_status: 'REJECTED' }))
+                        }
+                        className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors ${
+                          verifyForm.verification_status === 'REJECTED'
+                            ? 'border-rose-600 bg-rose-50 text-rose-800'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-stone-50'
+                        }`}
+                      >
+                        <ShieldCheck className="h-4 w-4" />
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Verification Notes
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={verifyForm.verification_notes}
+                      onChange={(e) =>
+                        setVerifyForm((f) => ({ ...f, verification_notes: e.target.value }))
+                      }
+                      placeholder="Document field confirmation or reason for rejection..."
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFarmer(null)}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-stone-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={verifySubmitting}
+                      className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      {verifySubmitting ? 'Saving...' : 'Save Decision'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="space-y-4">
+                  <div className="rounded-2xl bg-stone-50 p-4 text-xs leading-relaxed text-slate-600">
+                    Verification and geography reassignment are managed by your Zonal Supervisor
+                    (Level 2) or the Programme Manager (Level 1).
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFarmer(null)}
+                      className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
