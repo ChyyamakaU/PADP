@@ -525,6 +525,21 @@ export const TRANSLATIONS = {
         { value: '3 Zones • 17 LGAs', label: 'Statewide Field Network' },
         { value: '8 Demo Farms', label: 'Adaptive Research & Field Days' },
       ],
+      heroImageAlt:
+        'PADP Village Extension Agent advising women farmers in a Plateau State field',
+      heroImageCaption: 'Field extension advisory • Plateau State farming communities',
+      jumpBar: {
+        ariaLabel: 'Jump to an About PADP section',
+        mandate: 'Mandate',
+        disciplines: 'Technical Disciplines',
+        coverage: 'Coverage & Zones',
+        demoFarms: 'Demo Farms',
+      },
+      disciplineImageAlt:
+        '{discipline} field activity with Plateau State farmers and extension agents',
+      demoFarmImageAlt: 'PADP demonstration farm field day with Plateau State farmers',
+      demoFarmImageBadge: 'Field Demonstration',
+      demoFarmZonesLabel: 'Zonal Coverage',
       mandateEyebrow: 'INSTITUTIONAL FOUNDATION',
       mandateHeading: 'Vision, Mission & Statutory Mandate',
       mandateSubheading:
@@ -1234,6 +1249,21 @@ export const TRANSLATIONS = {
         { value: 'Yankuna 3 • LGAs 17', label: 'Hanyar Sadarwa a Fadin Jihar' },
         { value: 'Gonakin Gwaji 8', label: 'Binciken Gona da Ranakun Koyo' },
       ],
+      heroImageAlt:
+        'Jami’in Tallafin Noma na PADP yana ba matan manoma shawara a gonar Jihar Filato',
+      heroImageCaption: 'Ziyarar tallafin noma a gona • Al’umman manoman Jihar Filato',
+      jumpBar: {
+        ariaLabel: 'Tsallake zuwa wani sashe na Bayanin PADP',
+        mandate: 'Nauyin Aiki',
+        disciplines: 'Fannonin Fasaha',
+        coverage: 'Yankuna da Karamar Hukuma',
+        demoFarms: 'Gonakin Gwaji',
+      },
+      disciplineImageAlt:
+        'Ayyukan {discipline} tare da manoman Jihar Filato da jami’an tallafin noma',
+      demoFarmImageAlt: 'Ranar ziyarar gonar gwaji ta PADP tare da manoman Jihar Filato',
+      demoFarmImageBadge: 'Gonar Gwaji',
+      demoFarmZonesLabel: 'Yankunan Aiki',
       mandateEyebrow: 'TUSHEN HUKUMA',
       mandateHeading: 'Hangen Nesa, Manufa da Nauyin Aiki',
       mandateSubheading:
