@@ -811,54 +811,50 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* CONTINUOUS MOVING INSTITUTIONAL PARTNERS STRIP */}
-      <section
-        className="overflow-hidden bg-stone-50 py-10"
-        aria-label={t('partners.ariaLabel')}
-      >
+      <section className="bg-stone-50 py-10 sm:py-12" aria-label={t('partners.ariaLabel')}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="mb-7 text-center text-xs font-semibold uppercase tracking-widest text-slate-500">
+          <p className="mb-7 text-center text-sm font-semibold uppercase tracking-widest text-slate-500">
             {t('partners.heading')}
           </p>
-        </div>
 
-        <div className="partner-marquee-group overflow-hidden">
-          <div className="partner-marquee-track items-center hover:[animation-play-state:paused]">
-            {[0, 1].map((copyIndex) => (
-              <div
-                key={copyIndex}
-                aria-hidden={copyIndex === 1 ? 'true' : undefined}
-                className={`flex shrink-0 items-center gap-12 pr-12 sm:gap-16 sm:pr-16 ${
-                  copyIndex === 1 ? 'partner-marquee-duplicate' : ''
-                }`}
-              >
-                {INSTITUTIONAL_PARTNERS.map((partner) => (
-                  <div
-                    key={`${copyIndex}-${partner.name}`}
-                    tabIndex={copyIndex === 0 ? 0 : -1}
-                    className="flex shrink-0 flex-col items-center gap-2.5 text-center focus:outline-none"
-                  >
-                    {partner.darkSurface ? (
-                      <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 p-1.5">
+          <div className="partner-marquee-group overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,black_6%,black_94%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_6%,black_94%,transparent_100%)]">
+            <div className="partner-marquee-track flex w-max items-center">
+              {[0, 1].map((copyIndex) => (
+                <div
+                  key={copyIndex}
+                  aria-hidden={copyIndex === 1 ? 'true' : undefined}
+                  className={`flex shrink-0 items-center gap-16 pr-16 sm:gap-24 sm:pr-24 lg:gap-28 lg:pr-28 ${
+                    copyIndex === 1 ? 'partner-marquee-duplicate' : ''
+                  }`}
+                >
+                  {INSTITUTIONAL_PARTNERS.map((partner) => (
+                    <div
+                      key={`${copyIndex}-${partner.name}`}
+                      className="flex min-w-[140px] shrink-0 flex-col items-center gap-2.5 text-center sm:min-w-[160px]"
+                    >
+                      {partner.darkSurface ? (
+                        <span className="inline-flex h-11 items-center justify-center rounded-xl bg-slate-900 px-3.5 py-2 sm:h-12">
+                          <img
+                            src={partner.logo}
+                            alt={partner.alt || partner.name}
+                            className="h-7 w-auto max-w-[140px] object-contain sm:h-8"
+                          />
+                        </span>
+                      ) : (
                         <img
                           src={partner.logo}
                           alt={partner.alt || partner.name}
-                          className="h-full w-full object-contain"
+                          className="h-11 w-auto max-w-[190px] shrink-0 object-contain sm:h-12"
                         />
+                      )}
+                      <span className="whitespace-nowrap text-xs font-semibold text-slate-700">
+                        {partner.name}
                       </span>
-                    ) : (
-                      <img
-                        src={partner.logo}
-                        alt={partner.alt || partner.name}
-                        className="h-12 w-12 shrink-0 object-contain"
-                      />
-                    )}
-                    <span className="whitespace-nowrap text-xs font-semibold text-slate-700">
-                      {partner.name}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ))}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

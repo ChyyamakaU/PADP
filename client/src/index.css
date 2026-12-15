@@ -57,10 +57,10 @@
 
 @keyframes partnerMarquee {
   0% {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -90,12 +90,8 @@
 .partner-marquee-track {
   display: flex;
   width: max-content;
-  animation: partnerMarquee 28s linear infinite;
-}
-
-.partner-marquee-group:hover .partner-marquee-track,
-.partner-marquee-group:focus-within .partner-marquee-track {
-  animation-play-state: paused;
+  will-change: transform;
+  animation: partnerMarquee 34s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -113,6 +109,11 @@
   .hero-ken-burns {
     transition-duration: 300ms, 0ms;
     transform: scale(1) !important;
+  }
+
+  .partner-marquee-group {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .partner-marquee-track {
