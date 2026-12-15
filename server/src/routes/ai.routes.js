@@ -45,6 +45,7 @@ const assistSchema = z.object({
   message: z.string().trim().max(4000).optional().default(''),
   image: z.string().trim().max(8_000_000).optional().nullable(),
   mode: z.enum(['farmer', 'vea']).optional().default('farmer'),
+  topic: z.enum(['general', 'research', 'customer_care', 'photo_diagnosis']).optional().default('general'),
   language: z.enum(['en', 'ha', 'auto']).optional(),
   history: z.array(historyItemSchema).max(20).optional().default([]),
   farmer_phone: z.string().trim().max(30).optional().nullable(),
@@ -276,6 +277,7 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
       message: body.message,
       imageDataUrl: body.image || null,
       mode,
+      topic: body.topic || 'general',
       language: body.language,
       history: body.history,
     });

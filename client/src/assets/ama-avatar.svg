@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Ama from PADP portrait">
+  <!-- Flat soft emerald circular backdrop (zero gradients, zero yellow/amber/gold) -->
+  <circle cx="64" cy="64" r="64" fill="#d1fae5" />
+  <circle cx="64" cy="64" r="58" fill="#ecfdf5" />
+
+  <!-- Natural hair / braided updo -->
+  <circle cx="64" cy="31" r="18" fill="#1c1917" />
+  <ellipse cx="64" cy="52" rx="28" ry="26" fill="#1c1917" />
+
+  <!-- Dark emerald PADP extension polo shirt -->
+  <path d="M22 118 C24 93 40 84 64 84 C88 84 104 93 106 118 Z" fill="#065f46" />
+  <!-- Polo collar -->
+  <path d="M48 85 L64 98 L80 85 L75 82 L64 91 L53 82 Z" fill="#047857" />
+  <path d="M62 96 L66 96 L66 112 L62 112 Z" fill="#064e3b" />
+  <!-- Small white PADP sprout emblem on shirt -->
+  <circle cx="84" cy="105" r="7" fill="#047857" />
+  <path d="M84 109 L84 103 M84 105 C81 105 80 103 81 101 C83 101 84 102 84 105 Z M84 104 C87 104 88 102 87 100 C85 100 84 101 84 104 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1" stroke-linecap="round" />
+
+  <!-- Neck -->
+  <rect x="56" y="72" width="16" height="16" rx="7" fill="#7c4a2d" />
+  <path d="M56 78 C60 82 68 82 72 78 L72 75 L56 75 Z" fill="#683b22" />
+
+  <!-- Ears -->
+  <circle cx="40" cy="57" r="5" fill="#7c4a2d" />
+  <circle cx="88" cy="57" r="5" fill="#7c4a2d" />
+  <circle cx="40" cy="61" r="1.8" fill="#ffffff" />
+  <circle cx="88" cy="61" r="1.8" fill="#ffffff" />
+
+  <!-- Face -->
+  <ellipse cx="64" cy="56" rx="22" ry="24" fill="#855132" />
+
+  <!-- Hairline framing -->
+  <path d="M42 52 C43 37 52 31 64 31 C76 31 85 37 86 52 C81 43 73 40 64 40 C55 40 47 43 42 52 Z" fill="#1c1917" />
+
+  <!-- Eyebrows -->
+  <path d="M49 50 Q54 47 59 50" fill="none" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round" />
+  <path d="M69 50 Q74 47 79 50" fill="none" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round" />
+
+  <!-- Eyes -->
+  <circle cx="54" cy="56" r="2.7" fill="#1c1917" />
+  <circle cx="74" cy="56" r="2.7" fill="#1c1917" />
+  <circle cx="55" cy="55" r="0.9" fill="#ffffff" />
+  <circle cx="75" cy="55" r="0.9" fill="#ffffff" />
+
+  <!-- Nose -->
+  <path d="M64 56 L62.5 62.5 Q64 64 65.5 62.5" fill="none" stroke="#5c331c" stroke-width="1.8" stroke-linecap="round" />
+
+  <!-- Warm smile -->
+  <path d="M55 66 Q64 73 73 66" fill="none" stroke="#432312" stroke-width="2.2" stroke-linecap="round" />
+  <path d="M57 67 Q64 71.5 71 67 Z" fill="#ffffff" />
+</svg>

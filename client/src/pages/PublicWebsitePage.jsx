@@ -6,7 +6,6 @@ import {
   ChevronRight,
   MapPin,
   Menu,
-  MessageCircle,
   ShieldCheck,
   Smartphone,
   Sprout,
@@ -14,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client.js';
+import amaAvatar from '../assets/ama-avatar.svg';
 import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import {
@@ -1912,10 +1912,15 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       <button
         type="button"
         onClick={() => setAskAiOpen(true)}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-800 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 rounded-full bg-emerald-800 py-2 pl-2 pr-4 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
         aria-label={t('floatingAi.ariaLabel')}
       >
-        <MessageCircle className="h-5 w-5" />
+        <img
+          src={amaAvatar}
+          alt=""
+          aria-hidden="true"
+          className="h-8 w-8 rounded-full border border-emerald-600 bg-emerald-100 object-cover"
+        />
         <span>{t('floatingAi.label')}</span>
       </button>
 

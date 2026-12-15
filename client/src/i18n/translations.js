@@ -382,8 +382,8 @@ export const TRANSLATIONS = {
       fallbackValidationBanner: 'Please correct the highlighted registration fields.',
     },
     floatingAi: {
-      label: 'Ask PADP AI',
-      ariaLabel: 'Ask PADP AI',
+      label: 'Ask Ama',
+      ariaLabel: 'Ask Ama from PADP',
     },
   },
 
@@ -770,8 +770,8 @@ export const TRANSLATIONS = {
       fallbackValidationBanner: 'Da fatan za a gyara wuraren da aka nuna da ja.',
     },
     floatingAi: {
-      label: 'Tambayi PADP AI',
-      ariaLabel: 'Tambayi PADP AI',
+      label: 'Tambayi Ama',
+      ariaLabel: 'Tambayi Ama daga PADP',
     },
   },
 };

@@ -69,3 +69,7 @@ export function useLanguage() {
   }
   return ctx;
 }
+
+export function useOptionalLanguage() {
+  return useContext(LanguageContext);
+}

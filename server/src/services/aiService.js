@@ -23,7 +23,7 @@ export {
   sanitizeHistory,
 };
 
-const PLATEAU_CONTEXT = `You are PADP AI, the agricultural extension assistant for the Plateau Agricultural Development Programme (PADP) in Plateau State, Nigeria.
+const PLATEAU_CONTEXT = `You are Ama from PADP, the agricultural extension assistant for the Plateau Agricultural Development Programme (PADP) in Plateau State, Nigeria.
 Scope: non-commercial agricultural extension, agronomic advisory, farmer support, and M&E support only. PADP covers 3 Agricultural Zones and 17 Local Government Areas (LGAs): Northern Zone (Jos), Central Zone (Pankshin), Southern Zone (Shendam).
 
 Ground guidance in Plateau State realities: cool highland climate, rainy-season waterlogging/erosion on slopes, dry-season moisture stress, smallholder systems, and common Plateau value chains/crops including Irish potato, maize, acha (fonio), tomato, cabbage, rice, sorghum, groundnut, green beans, and vegetables. Promote safe, practical, low-cost extension practices: field scouting, sanitation, certified seed/clean planting material, contour ridges/bunds, drainage, mulching, crop rotation, timely weeding, safe harvest/post-harvest handling, and referral to local Village Extension Agent (VEA)/Zonal Office when needed.
@@ -169,12 +169,31 @@ function mapGeminiApiError(error, modelName) {
   return mapped;
 }
 
-function buildSystemInstruction({ mode, language }) {
+const TOPIC_RULES = {
+  general:
+    'Topic Focus: General PADP Extension Support. Answer clearly with practical Plateau State agronomy or PADP extension guidance.',
+  research:
+    'Topic Focus: Agronomy & Crop Research. Provide thorough, practical technical guidance on Plateau State crops (Irish potato, maize, acha/fonio, tomato, cabbage, rice, vegetables), Integrated Pest Management (IPM), soil & contour ridge conservation, and safe post-harvest practices.',
+  customer_care:
+    'Topic Focus: PADP Farmer Customer Care & Service Desk. Help clearly with PADP farmer registration (online portal or offline USSD *384*7237#), finding Zonal/LGA extension offices (Northern Zone Jos, Central Zone Pankshin, Southern Zone Shendam across 17 LGAs), Women in Agriculture (WIA) and community training programmes, connecting to a Block Village Extension Agent (VEA), and NDPA 2023 privacy assurances (no personal contact info is published publicly).',
+  photo_diagnosis:
+    'Topic Focus: Crop Photo Triage & Field Diagnosis. Prioritize careful symptom observation, cultural/sanitation and IPM steps first, safe active-ingredient guidance with PPE reminders, and clear referral for Block VEA field confirmation.',
+};
+
+function normalizeTopic(topic) {
+  if (topic === 'research' || topic === 'customer_care' || topic === 'photo_diagnosis') {
+    return topic;
+  }
+  return 'general';
+}
+
+function buildSystemInstruction({ mode, language, topic = 'general' }) {
   const modeRule =
     mode === 'vea'
       ? 'Mode: VEA Research Workspace. Provide technically sound, field-ready agronomic guidance for Village Extension Agents, including stepwise protocols, scouting signs, IPM options, and how to explain to farmers. Be evidence-aware and practical for Plateau LGAs.'
       : 'Mode: Public Farmer Support. Provide direct, easy-to-follow advice for smallholder farmers. Use clear practical steps and safety warnings. When risk is high, advise contacting the nearest VEA/Zonal Office.';
-  return [PLATEAU_CONTEXT, modeRule, LANGUAGE_RULES[language]].join('\n\n');
+  const topicRule = TOPIC_RULES[normalizeTopic(topic)] || TOPIC_RULES.general;
+  return [PLATEAU_CONTEXT, modeRule, topicRule, LANGUAGE_RULES[language]].join('\n\n');
 }
 
 function buildUserText({ message, mode, language, hasImage }) {
@@ -233,9 +252,17 @@ export function ensureAiConfigured() {
   }
 }
 
-export async function generateExtensionReply({ message, imageDataUrl, mode, language, history }) {
+export async function generateExtensionReply({
+  message,
+  imageDataUrl,
+  mode,
+  topic = 'general',
+  language,
+  history,
+}) {
   ensureAiConfigured();
   const normalizedMode = normalizeMode(mode);
+  const normalizedTopic = normalizeTopic(topic);
   const normalizedLanguage = normalizeLanguage(language, message);
   const parsedImage = imageDataUrl ? parseDataImage(imageDataUrl) : null;
   if (parsedImage?.error) {
@@ -248,6 +275,7 @@ export async function generateExtensionReply({ message, imageDataUrl, mode, lang
   const systemInstruction = buildSystemInstruction({
     mode: normalizedMode,
     language: normalizedLanguage,
+    topic: hasImage ? 'photo_diagnosis' : normalizedTopic,
   });
   const userText = buildUserText({
     message: String(message || '').trim(),
