@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Sprout } from 'lucide-react';
+import { api } from './api/client.js';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { LanguageProvider } from './context/LanguageContext.jsx';
 import Layout from './components/Layout.jsx';
+import PublicLayout from './components/PublicLayout.jsx';
 import PublicWebsitePage from './pages/PublicWebsitePage.jsx';
+import AboutPage from './pages/AboutPage.jsx';
+import ContactPage from './pages/ContactPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import FarmersPage from './pages/FarmersPage.jsx';
@@ -18,9 +22,114 @@ function isStaffRoute(loc = window.location) {
   return path === '/staff' || path.startsWith('/staff/') || hash === '#staff';
 }
 
+function getPublicRoute(loc = window.location) {
+  const normalized = (loc.pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
+  if (normalized === '/about') return '/about';
+  if (normalized === '/contact') return '/contact';
+  return '/';
+}
+
+function PublicSiteShell({ publicRoute, onNavigatePublic, onOpenPortal, pendingScroll, onScrollHandled }) {
+  const [overview, setOverview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [askAiOpen, setAskAiOpen] = useState(false);
+
+  const loadOverview = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await api.get('/public/overview');
+      setOverview(data);
+    } catch (err) {
+      setError(err.message || '__OVERVIEW_FALLBACK__');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  // Pre-warm a sleeping hosted backend silently on initial mount
+  useEffect(() => {
+    api.get('/health', undefined, { timeoutMs: 12_000 }).catch(() => {
+      // Silent background wake-up ping; ignore errors
+    });
+  }, []);
+
+  // Smoothly scroll to a target section once the homepage is mounted
+  useEffect(() => {
+    if (publicRoute !== '/' || !pendingScroll?.id) return undefined;
+    let cancelled = false;
+    const raf1 = window.requestAnimationFrame(() => {
+      const raf2 = window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        const target = document.getElementById(pendingScroll.id);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        if (onScrollHandled) onScrollHandled();
+      });
+      return () => window.cancelAnimationFrame(raf2);
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+    };
+  }, [publicRoute, pendingScroll, onScrollHandled]);
+
+  const zones = overview?.zones || [];
+
+  return (
+    <PublicLayout
+      currentPath={publicRoute}
+      onNavigate={onNavigatePublic}
+      onOpenPortal={onOpenPortal}
+      zones={zones}
+      onRegistrationSuccess={loadOverview}
+      registerOpen={registerOpen}
+      onOpenRegister={() => setRegisterOpen(true)}
+      onCloseRegister={() => setRegisterOpen(false)}
+      askAiOpen={askAiOpen}
+      onOpenAskAi={() => setAskAiOpen(true)}
+      onCloseAskAi={() => setAskAiOpen(false)}
+    >
+      {publicRoute === '/about' ? (
+        <AboutPage
+          zones={zones}
+          onOpenRegister={() => setRegisterOpen(true)}
+          onNavigate={onNavigatePublic}
+        />
+      ) : publicRoute === '/contact' ? (
+        <ContactPage onOpenAskAi={() => setAskAiOpen(true)} />
+      ) : (
+        <PublicWebsitePage
+          overview={overview}
+          loading={loading}
+          error={error}
+          onOpenRegister={() => setRegisterOpen(true)}
+          onOpenAskAi={() => setAskAiOpen(true)}
+          onNavigate={onNavigatePublic}
+        />
+      )}
+    </PublicLayout>
+  );
+}
+
 function AppShell() {
   const { user, loading, hasRole } = useAuth();
   const [viewMode, setViewMode] = useState(() => (isStaffRoute() ? 'portal' : 'public'));
+  const [publicRoute, setPublicRoute] = useState(() => getPublicRoute());
+  const [pendingScroll, setPendingScroll] = useState(() => {
+    const initialHash = (window.location.hash || '').replace(/^#/, '');
+    if (!isStaffRoute() && getPublicRoute() === '/' && initialHash && initialHash !== 'top') {
+      return { id: initialHash, seq: Date.now() };
+    }
+    return null;
+  });
   const [activeTab, setActiveTab] = useState('dashboard');
 
   const canAccessAdmin = hasRole('PM', 'ZONAL_SUPERVISOR');
@@ -35,15 +144,75 @@ function AppShell() {
 
   const openPublic = useCallback(() => {
     setViewMode('public');
+    setPublicRoute('/');
+    setPendingScroll(null);
     if (window.location.pathname !== '/' || window.location.hash === '#staff') {
       window.history.pushState({}, '', '/');
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
+  const navigatePublic = useCallback((href) => {
+    const raw = String(href || '/').trim();
+    const [pathPart, hashPart] = raw.split('#');
+    const normalizedPath = (pathPart || '/').toLowerCase().replace(/\/+$/, '') || '/';
+    const targetRoute =
+      normalizedPath === '/about'
+        ? '/about'
+        : normalizedPath === '/contact'
+          ? '/contact'
+          : '/';
+    const targetHash = (hashPart || '').trim();
+
+    setViewMode('public');
+
+    if (targetHash) {
+      const nextUrl = `${targetRoute}#${targetHash}`;
+      if (`${window.location.pathname}${window.location.hash}` !== nextUrl) {
+        window.history.pushState({}, '', nextUrl);
+      }
+      if (publicRoute === targetRoute) {
+        const el = document.getElementById(targetHash);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else {
+        setPublicRoute(targetRoute);
+        setPendingScroll({ id: targetHash, seq: Date.now() });
+      }
+      return;
+    }
+
+    if (window.location.pathname !== targetRoute || window.location.hash) {
+      window.history.pushState({}, '', targetRoute);
+    }
+
+    const routeChanged = publicRoute !== targetRoute;
+    setPublicRoute(targetRoute);
+    setPendingScroll(null);
+    window.scrollTo({ top: 0, behavior: routeChanged ? 'auto' : 'smooth' });
+  }, [publicRoute]);
+
+  const clearPendingScroll = useCallback(() => {
+    setPendingScroll(null);
+  }, []);
+
   useEffect(() => {
     const syncRoute = () => {
-      setViewMode(isStaffRoute() ? 'portal' : 'public');
+      if (isStaffRoute()) {
+        setViewMode('portal');
+        return;
+      }
+      setViewMode('public');
+      const nextRoute = getPublicRoute();
+      setPublicRoute(nextRoute);
+      const hash = (window.location.hash || '').replace(/^#/, '');
+      if (nextRoute === '/' && hash && hash !== 'top') {
+        setPendingScroll({ id: hash, seq: Date.now() });
+      } else {
+        setPendingScroll(null);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
     };
     window.addEventListener('popstate', syncRoute);
     window.addEventListener('hashchange', syncRoute);
@@ -79,7 +248,13 @@ function AppShell() {
   if (viewMode === 'public') {
     return (
       <LanguageProvider>
-        <PublicWebsitePage onOpenPortal={openPortal} />
+        <PublicSiteShell
+          publicRoute={publicRoute}
+          onNavigatePublic={navigatePublic}
+          onOpenPortal={openPortal}
+          pendingScroll={pendingScroll}
+          onScrollHandled={clearPendingScroll}
+        />
       </LanguageProvider>
     );
   }

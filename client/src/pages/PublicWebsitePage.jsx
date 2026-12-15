@@ -1,40 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   ChevronRight,
   MapPin,
-  Menu,
-  ShieldCheck,
-  Smartphone,
   Sprout,
-  UserPlus,
-  X,
 } from 'lucide-react';
-import { api } from '../api/client.js';
-import amaAvatar from '../assets/ama-avatar.svg';
-import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import {
-  formatLocalizedValidationBanner,
-  translateValidationMessage,
-} from '../i18n/translations.js';
 import Modal from '../components/Modal.jsx';
-import StatusBadge from '../components/StatusBadge.jsx';
 import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
-import VillageCombobox from '../components/VillageCombobox.jsx';
-import { formatLgaDisplayName, getVillagesForLga } from '../data/plateauVillages.js';
-import {
-  PUBLIC_FIELD_ORDER,
-  extractServerFieldErrors,
-  focusFirstInvalidField,
-  getRegistrationInputClass,
-  hasImmediateInvalidInput,
-  normalizePhoneForValidation,
-  validatePublicRegistrationField,
-  validatePublicRegistrationForm,
-} from '../utils/farmerRegistrationValidation.js';
 
 const HERO_SLIDES = [
   { src: '/hero/slide-1-farmer.jpg', position: 'object-top' },
@@ -72,6 +46,12 @@ const INSTITUTIONAL_PARTNERS = [
     logo: '/partnerLogo/IITA-Logo-finalll-1.png',
   },
 ];
+
+const CATEGORY_BADGE_STYLES = {
+  CROP_ADVISORIES: 'bg-emerald-50 text-emerald-800',
+  ANNOUNCEMENTS: 'bg-sky-50 text-sky-900',
+  FIELD_REPORTS: 'bg-stone-200 text-slate-800',
+};
 
 function AnimatedStatNumber({ target, active }) {
   const safeTarget = Number.isFinite(Number(target)) ? Math.max(0, Math.round(Number(target))) : 0;
@@ -122,30 +102,6 @@ function AnimatedStatNumber({ target, active }) {
   return displayValue.toLocaleString('en-NG');
 }
 
-const INITIAL_REG_FORM = {
-  full_name: '',
-  phone_number: '',
-  gender: 'Not Specified',
-  zone_id: '',
-  block_id: '',
-  village_name: '',
-  primary_crop: '',
-  farm_size_hectares: '',
-  consent_given: false,
-};
-
-const PUBLIC_REG_FIELD_IDS = {
-  full_name: 'public-reg-full-name',
-  phone_number: 'public-reg-phone',
-  zone_id: 'public-reg-zone',
-  block_id: 'public-reg-block',
-  village_name: 'public-reg-village',
-  gender: 'public-reg-gender',
-  primary_crop: 'public-reg-crops',
-  farm_size_hectares: 'public-reg-farm-size',
-  consent_given: 'public-reg-consent',
-};
-
 function formatDate(value, upcomingLabel = 'Upcoming') {
   if (!value) return upcomingLabel;
   const d = new Date(value);
@@ -168,20 +124,31 @@ function formatStatusLabel(status, statusMap = {}) {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-export default function PublicWebsitePage({ onOpenPortal }) {
-  const { lang, setLang, t } = useLanguage();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [overview, setOverview] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+function parseSortableTime(value) {
+  if (!value) return 0;
+  const t = new Date(value).getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
 
-  const navLinks = t('nav.links');
+export default function PublicWebsitePage({
+  overview = null,
+  loading = false,
+  error = '',
+  onOpenRegister,
+  onOpenAskAi,
+  onNavigate,
+}) {
+  const { t } = useLanguage();
+
   const disciplines = t('mission.disciplines');
   const serviceChain = t('coverage.steps');
   const quickActions = t('quickAccess.items');
   const categoryLabels = t('programmes.categories');
   const statusLabels = t('programmes.statuses');
-  const regFieldLabels = t('registration.fieldLabels');
+  const newsTabs = t('advisories.tabs');
+  const newsCategoryBadges = t('advisories.categoryBadges');
+  const localizedAnnouncements = t('advisories.announcements');
+  const localizedFieldReports = t('advisories.fieldReports');
 
   // Interactive sections
   const [activeSlide, setActiveSlide] = useState(0);
@@ -191,37 +158,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const statsSectionRef = useRef(null);
   const [activeDisciplineId, setActiveDisciplineId] = useState('crops');
   const [activeQuickAction, setActiveQuickAction] = useState(0);
-  const [selectedTopic, setSelectedTopic] = useState('ALL');
-  const [readingAdvisory, setReadingAdvisory] = useState(null);
+  const [selectedNewsCategory, setSelectedNewsCategory] = useState('ALL');
+  const [readingUpdate, setReadingUpdate] = useState(null);
   const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
   const [programmeScrollPct, setProgrammeScrollPct] = useState(0);
-  const [askAiOpen, setAskAiOpen] = useState(false);
-
-  // Public Web Farmer Registration Modal
-  const [registerOpen, setRegisterOpen] = useState(false);
-  const [regForm, setRegForm] = useState(INITIAL_REG_FORM);
-  const [regSubmitting, setRegSubmitting] = useState(false);
-  const [regError, setRegError] = useState('');
-  const [regFieldErrors, setRegFieldErrors] = useState({});
-  const [regTouched, setRegTouched] = useState({});
-  const [regReceipt, setRegReceipt] = useState(null);
-
-  const loadOverview = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await api.get('/public/overview');
-      setOverview(data);
-    } catch (err) {
-      setError(err.message || '__OVERVIEW_FALLBACK__');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
 
   // Trigger smooth Ken Burns transition on Slide 1 after initial paint
   useEffect(() => {
@@ -263,14 +203,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     setSlideTimerKey((k) => k + 1);
   };
 
-  // Pre-warm a sleeping hosted backend silently on initial page mount
-  useEffect(() => {
-    api.get('/health', undefined, { timeoutMs: 12_000 }).catch(() => {
-      // Silent background wake-up ping; ignore errors
-    });
-  }, []);
-
-  const advisories = overview?.advisories || [];
+  const liveAdvisories = overview?.advisories || [];
   const programmes = overview?.programmes || [];
   const zones = overview?.zones || [];
   const stats = overview?.stats || null;
@@ -280,247 +213,49 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     [disciplines, activeDisciplineId],
   );
 
-  const advisoryTopics = useMemo(
-    () => Array.from(new Set(advisories.map((a) => a.topic).filter(Boolean))),
-    [advisories],
-  );
-
-  const filteredAdvisories = useMemo(() => {
-    if (selectedTopic === 'ALL') return advisories;
-    return advisories.filter((a) => a.topic === selectedTopic);
-  }, [advisories, selectedTopic]);
-
-  const selectedRegZone = useMemo(
-    () => zones.find((z) => String(z.id) === String(regForm.zone_id)) || null,
-    [zones, regForm.zone_id],
-  );
-
-  const selectedRegBlock = useMemo(
-    () =>
-      (selectedRegZone?.blocks || []).find((b) => String(b.id) === String(regForm.block_id)) ||
-      null,
-    [selectedRegZone, regForm.block_id],
-  );
-
-  const selectedRegLgaName = selectedRegBlock?.lga || selectedRegBlock?.name || '';
-  const selectedRegLgaLabel = selectedRegLgaName ? formatLgaDisplayName(selectedRegLgaName) : '';
-
-  const publicVillageOptions = useMemo(
-    () =>
-      selectedRegBlock
-        ? getVillagesForLga(selectedRegLgaName, selectedRegBlock.villages || [])
-        : [],
-    [selectedRegBlock, selectedRegLgaName],
-  );
-
-  const openRegisterModal = () => {
-    setRegError('');
-    setRegFieldErrors({});
-    setRegTouched({});
-    setRegReceipt(null);
-    setRegForm({
-      ...INITIAL_REG_FORM,
-      zone_id: zones[0] ? String(zones[0].id) : '',
-    });
-    setRegisterOpen(true);
-  };
-
-  const getPublicValidationContext = (formSnapshot) => {
-    const matchedZone = zones.find((z) => String(z.id) === String(formSnapshot.zone_id));
-    const blocks = matchedZone?.blocks || [];
-    const matchedBlock = blocks.find((b) => String(b.id) === String(formSnapshot.block_id)) || null;
-    return {
-      zones,
-      blocks,
-      selectedLgaName: matchedBlock?.lga || matchedBlock?.name || '',
-      extraAllowedVillages: matchedBlock?.villages || [],
-    };
-  };
-
-  const validateRegField = (fieldName, formSnapshot, clearedFields = []) => {
-    const context = getPublicValidationContext(formSnapshot);
-    const message = validatePublicRegistrationField(fieldName, formSnapshot, context);
-    setRegTouched((prev) => (prev[fieldName] ? prev : { ...prev, [fieldName]: true }));
-
-    const nextErrors = { ...regFieldErrors };
-    for (const cleared of clearedFields) {
-      delete nextErrors[cleared];
-    }
-    if (!message) {
-      delete nextErrors[fieldName];
-    } else {
-      nextErrors[fieldName] = message;
-    }
-    setRegFieldErrors(nextErrors);
-
-    if (regError) {
-      const remainingKeys = Object.keys(nextErrors);
-      setRegError(
-        remainingKeys.length === 0
-          ? ''
-          : formatLocalizedValidationBanner(
-              nextErrors,
-              regFieldLabels,
-              PUBLIC_FIELD_ORDER,
-              lang,
-              t('registration.fallbackValidationBanner'),
-            ),
-      );
-    }
-    return message;
-  };
-
-  const handleRegFieldChange = (fieldName, value) => {
-    const nextForm =
-      fieldName === 'zone_id'
-        ? { ...regForm, zone_id: value, block_id: '', village_name: '' }
-        : { ...regForm, [fieldName]: value };
-
-    setRegForm(nextForm);
-
-    const context = getPublicValidationContext(nextForm);
-
-    if (fieldName === 'block_id') {
-      const nextTouched = { ...regTouched, block_id: true };
-      const nextErrors = { ...regFieldErrors };
-
-      const blockMsg = validatePublicRegistrationField('block_id', nextForm, context);
-      if (blockMsg) {
-        nextErrors.block_id = blockMsg;
-      } else {
-        delete nextErrors.block_id;
-      }
-
-      if (nextForm.village_name.trim()) {
-        nextTouched.village_name = true;
-        const villageMsg = validatePublicRegistrationField('village_name', nextForm, context);
-        if (villageMsg) {
-          nextErrors.village_name = villageMsg;
-        } else {
-          delete nextErrors.village_name;
-        }
-      } else {
-        delete nextErrors.village_name;
-      }
-
-      setRegTouched(nextTouched);
-      setRegFieldErrors(nextErrors);
-
-      if (regError) {
-        const remainingKeys = Object.keys(nextErrors);
-        setRegError(
-          remainingKeys.length === 0
-            ? ''
-            : formatLocalizedValidationBanner(
-                nextErrors,
-                regFieldLabels,
-                PUBLIC_FIELD_ORDER,
-                lang,
-                t('registration.fallbackValidationBanner'),
-              ),
-        );
-      }
-      return;
-    }
-
-    const clearedFields = fieldName === 'zone_id' ? ['block_id', 'village_name'] : [];
-    const shouldValidateNow =
-      Boolean(regTouched[fieldName]) ||
-      Boolean(regFieldErrors[fieldName]) ||
-      hasImmediateInvalidInput(fieldName, value, context);
-
-    if (shouldValidateNow) {
-      validateRegField(fieldName, nextForm, clearedFields);
-    } else if (clearedFields.some((k) => regFieldErrors[k])) {
-      const nextErrors = { ...regFieldErrors };
-      for (const cleared of clearedFields) {
-        delete nextErrors[cleared];
-      }
-      setRegFieldErrors(nextErrors);
-    }
-  };
-
-  const getRegFieldError = (fieldName) =>
-    regTouched[fieldName] && regFieldErrors[fieldName]
-      ? translateValidationMessage(regFieldErrors[fieldName], lang)
-      : '';
-
-  const getRegInputClass = (fieldName) =>
-    getRegistrationInputClass(Boolean(getRegFieldError(fieldName)), 'mt-1.5');
-
-  const handlePublicRegister = async (event) => {
-    event.preventDefault();
-    setRegError('');
-
-    const allTouched = PUBLIC_FIELD_ORDER.reduce((acc, key) => {
-      acc[key] = true;
-      return acc;
-    }, {});
-    setRegTouched(allTouched);
-
-    const validationErrors = validatePublicRegistrationForm(
-      regForm,
-      getPublicValidationContext(regForm),
+  // Combine live Crop Advisories from /api/public/overview with bilingual Announcements & Field Reports
+  const allNewsItems = useMemo(() => {
+    const mappedAdvisories = liveAdvisories.map((adv) => ({
+      ...adv,
+      id: `adv-${adv.id}`,
+      category: 'CROP_ADVISORIES',
+    }));
+    const announcements = Array.isArray(localizedAnnouncements) ? localizedAnnouncements : [];
+    const fieldReports = Array.isArray(localizedFieldReports) ? localizedFieldReports : [];
+    return [...mappedAdvisories, ...announcements, ...fieldReports].sort(
+      (a, b) => parseSortableTime(b.published_at) - parseSortableTime(a.published_at),
     );
+  }, [liveAdvisories, localizedAnnouncements, localizedFieldReports]);
 
-    if (Object.keys(validationErrors).length > 0) {
-      setRegFieldErrors(validationErrors);
-      setRegError(
-        formatLocalizedValidationBanner(
-          validationErrors,
-          regFieldLabels,
-          PUBLIC_FIELD_ORDER,
-          lang,
-          t('registration.fallbackValidationBanner'),
-        ),
-      );
-      focusFirstInvalidField(validationErrors, PUBLIC_REG_FIELD_IDS, PUBLIC_FIELD_ORDER);
-      return;
-    }
+  const filteredNewsItems = useMemo(() => {
+    if (selectedNewsCategory === 'ALL') return allNewsItems;
+    return allNewsItems.filter((item) => item.category === selectedNewsCategory);
+  }, [allNewsItems, selectedNewsCategory]);
 
-    setRegFieldErrors({});
-    setRegSubmitting(true);
-    try {
-      const res = await api.post('/public/register', {
-        full_name: regForm.full_name.trim(),
-        phone_number: normalizePhoneForValidation(regForm.phone_number),
-        gender: regForm.gender,
-        zone_id: Number(regForm.zone_id),
-        block_id: regForm.block_id ? Number(regForm.block_id) : null,
-        village_name: regForm.village_name.trim(),
-        primary_crop: regForm.primary_crop.trim(),
-        farm_size_hectares:
-          regForm.farm_size_hectares === '' ? null : Number(regForm.farm_size_hectares),
-        consent_given: regForm.consent_given,
-      });
-      setRegReceipt(res);
-      await loadOverview();
-    } catch (err) {
-      const serverErrors = extractServerFieldErrors(err);
-      if (Object.keys(serverErrors).length > 0) {
-        setRegFieldErrors(serverErrors);
-        setRegTouched((prev) => {
-          const next = { ...prev };
-          for (const key of Object.keys(serverErrors)) {
-            next[key] = true;
-          }
-          return next;
-        });
-        setRegError(
-          formatLocalizedValidationBanner(
-            serverErrors,
-            regFieldLabels,
-            PUBLIC_FIELD_ORDER,
-            lang,
-            err.message || t('registration.fallbackValidationBanner'),
-          ),
-        );
-        focusFirstInvalidField(serverErrors, PUBLIC_REG_FIELD_IDS, PUBLIC_FIELD_ORDER);
-      } else {
-        setRegError(err.message || t('registration.fallbackSubmitError'));
+  const scrollToCropAdvisories = (event) => {
+    if (event) event.preventDefault();
+    setSelectedNewsCategory('CROP_ADVISORIES');
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({}, '', '/#news');
+      const target = document.getElementById('news');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    } finally {
-      setRegSubmitting(false);
+    }
+  };
+
+  const handleInternalLink = (event, href) => {
+    if (
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      event.preventDefault();
+      if (onNavigate) {
+        onNavigate(href);
+      }
     }
   };
 
@@ -538,152 +273,8 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     setProgrammeScrollPct(Math.min(1, Math.max(0, el.scrollLeft / maxScroll)));
   };
 
-  const handlePortalLinkClick = (event) => {
-    event.preventDefault();
-    onOpenPortal();
-  };
-
   return (
-    <div id="top" className="min-h-screen bg-white text-slate-900">
-      {/* CLEAN TOP NAVIGATION BAR — 5 LINKS + EN/HA SWITCHER + REGISTER CTA */}
-      <header className="sticky top-0 z-40 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
-          <a href="#top" className="flex shrink-0 items-center gap-3">
-            <img
-              src="/partnerLogo/plateau%20state%20government.webp"
-              alt="Plateau State Government"
-              className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11"
-            />
-            <div>
-              <p className="text-xl font-bold leading-none tracking-tight text-slate-900">PADP</p>
-              <p className="mt-0.5 whitespace-nowrap text-xs font-medium text-slate-500">
-                {t('nav.brandSubtitle')}
-              </p>
-            </div>
-          </a>
-
-          <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary navigation">
-            {navLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="whitespace-nowrap text-sm font-medium text-slate-700 transition hover:text-emerald-700 xl:text-base"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2.5">
-            <div
-              className="hidden shrink-0 items-center rounded-full border border-stone-200 bg-stone-100 p-0.5 sm:inline-flex"
-              role="group"
-              aria-label={t('nav.languageSwitcherAria')}
-            >
-              {[
-                { code: 'en', label: 'EN', aria: 'English' },
-                { code: 'ha', label: 'HA', aria: 'Hausa' },
-              ].map((opt) => (
-                <button
-                  key={opt.code}
-                  type="button"
-                  onClick={() => setLang(opt.code)}
-                  aria-label={opt.aria}
-                  aria-pressed={lang === opt.code}
-                  className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                    lang === opt.code
-                      ? 'bg-emerald-800 text-white'
-                      : 'text-slate-700 hover:text-emerald-800'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={openRegisterModal}
-              className="btn-primary hidden min-h-[42px] shrink-0 whitespace-nowrap px-5 py-2 text-sm sm:inline-flex"
-            >
-              <UserPlus className="h-4 w-4 shrink-0" />
-              {t('nav.registerShort')}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              className="inline-flex min-h-[46px] min-w-[46px] shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-white text-slate-700 hover:bg-stone-50 lg:hidden"
-              aria-label={t('nav.toggleMenuAria')}
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
-        </div>
-
-        {mobileMenuOpen && (
-          <div className="bg-white px-5 py-4 lg:hidden">
-            <nav className="flex flex-col space-y-1">
-              {navLinks.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl px-4 py-3 text-base font-medium text-slate-800 hover:bg-emerald-50 hover:text-emerald-800"
-                >
-                  {link.label}
-                </a>
-              ))}
-            </nav>
-
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3">
-              <span className="text-sm font-medium text-slate-600">
-                {lang === 'ha' ? 'Harshe' : 'Language'}
-              </span>
-              <div
-                className="inline-flex shrink-0 items-center rounded-full border border-stone-200 bg-stone-100 p-0.5"
-                role="group"
-                aria-label={t('nav.languageSwitcherAria')}
-              >
-                {[
-                  { code: 'en', label: 'EN', aria: 'English' },
-                  { code: 'ha', label: 'HA', aria: 'Hausa' },
-                ].map((opt) => (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    onClick={() => setLang(opt.code)}
-                    aria-label={opt.aria}
-                    aria-pressed={lang === opt.code}
-                    className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                      lang === opt.code
-                        ? 'bg-emerald-800 text-white'
-                        : 'text-slate-700 hover:text-emerald-800'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-3 space-y-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  openRegisterModal();
-                }}
-                className="btn-primary w-full whitespace-nowrap"
-              >
-                <UserPlus className="h-4 w-4 shrink-0" />
-                {t('nav.registerFarmer')}
-              </button>
-            </div>
-          </div>
-        )}
-      </header>
-
+    <div>
       {/* FULL-VIEWPORT-HEIGHT 3-SLIDE LIVING HERO */}
       <section className="relative flex min-h-[max(580px,calc(100svh-76px))] items-center justify-center overflow-hidden bg-emerald-950">
         {/* 3-Slide Crossfade + Subtle Ken Burns Background Layers */}
@@ -724,14 +315,15 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           <div className="hero-fade-up-3 mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
-              onClick={openRegisterModal}
+              onClick={onOpenRegister}
               className="rounded-xl bg-emerald-700 px-6 py-3.5 text-base font-semibold text-white transition-colors hover:bg-emerald-600 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-emerald-950"
             >
               {t('hero.primaryCta')}
             </button>
 
             <a
-              href="#advisories"
+              href="/#news"
+              onClick={scrollToCropAdvisories}
               className="rounded-xl bg-white px-6 py-3.5 text-base font-semibold text-slate-900 transition-colors hover:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-emerald-950"
             >
               {t('hero.secondaryCta')}
@@ -860,27 +452,39 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {error && (
-        <div className="mx-auto mt-8 max-w-7xl px-5 sm:px-6 lg:px-8">
-          <div className="flex items-start gap-3 rounded-2xl border border-stone-300 bg-stone-50 px-5 py-4 text-base text-slate-800">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-            <span>{error === '__OVERVIEW_FALLBACK__' ? t('errors.overviewFallback') : error}</span>
+        <div className="bg-white pt-8">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+            <div className="flex items-start gap-3 rounded-2xl border border-stone-300 bg-stone-50 px-5 py-4 text-base text-slate-800">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+              <span>{error === '__OVERVIEW_FALLBACK__' ? t('errors.overviewFallback') : error}</span>
+            </div>
           </div>
         </div>
       )}
 
-      {/* AUTHENTIC PADP MISSION & INTERACTIVE 7-DISCIPLINE SWITCHER */}
-      <section id="mission" className="scroll-mt-24 bg-white py-12">
+      {/* CONCISE ABOUT PADP SUMMARY + INTERACTIVE 7-DISCIPLINE SWITCHER */}
+      <section id="mission" className="scroll-mt-24 bg-white py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-              {t('mission.eyebrow')}
-            </p>
-            <h2 className="mt-2 max-w-2xl text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
-              {t('mission.headline')}
-            </h2>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
-              {t('mission.subheadline')}
-            </p>
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+            <div className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
+                {t('mission.eyebrow')}
+              </p>
+              <h2 className="mt-2 max-w-2xl text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
+                {t('mission.headline')}
+              </h2>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
+                {t('mission.subheadline')}
+              </p>
+            </div>
+
+            <a
+              href="/about"
+              onClick={(e) => handleInternalLink(e, '/about')}
+              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl border border-emerald-800 bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
+            >
+              {t('mission.learnMoreCta')}
+            </a>
           </div>
 
           {/* Interactive 7-Discipline Switcher */}
@@ -958,14 +562,16 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
                 <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 text-sm font-semibold">
                   <a
-                    href="#advisories"
+                    href="/#news"
+                    onClick={scrollToCropAdvisories}
                     className="inline-flex items-center gap-1.5 text-emerald-800 hover:underline"
                   >
                     {t('mission.readAdvisories')}
                     <ArrowRight className="h-4 w-4" />
                   </a>
                   <a
-                    href="#coverage"
+                    href="/#coverage"
+                    onClick={(e) => handleInternalLink(e, '/#coverage')}
                     className="inline-flex items-center gap-1 text-slate-700 hover:text-emerald-800 hover:underline"
                   >
                     {t('mission.findZoneOffice')}
@@ -979,7 +585,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* QUICK ACCESS — INTERACTIVE TWO-COLUMN SPLIT SELECTOR */}
-      <section className="bg-stone-50 py-12">
+      <section className="bg-stone-50 py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
@@ -1083,7 +689,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                         {selected.action === 'register' ? (
                           <button
                             type="button"
-                            onClick={openRegisterModal}
+                            onClick={onOpenRegister}
                             className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
                           >
                             {selected.ctaLabel} →
@@ -1091,14 +697,23 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                         ) : selected.action === 'ask-ai' ? (
                           <button
                             type="button"
-                            onClick={() => setAskAiOpen(true)}
+                            onClick={onOpenAskAi}
                             className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
                           >
                             {selected.ctaLabel} →
                           </button>
+                        ) : selected.action === 'news-advisories' ? (
+                          <a
+                            href="/#news"
+                            onClick={scrollToCropAdvisories}
+                            className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
+                          >
+                            {selected.ctaLabel} →
+                          </a>
                         ) : (
                           <a
                             href={selected.href}
+                            onClick={(e) => handleInternalLink(e, selected.href)}
                             className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
                           >
                             {selected.ctaLabel} →
@@ -1115,7 +730,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* COVERAGE & FIELD DELIVERY PIPELINE */}
-      <section id="coverage" className="scroll-mt-24 bg-white py-12">
+      <section id="coverage" className="scroll-mt-24 bg-white py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
@@ -1187,11 +802,9 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
-      {/* AGRICULTURAL INFORMATION CENTRE — LIVE ADVISORIES */}
-      <section
-        id="advisories"
-        className="scroll-mt-24 bg-white py-12 sm:py-16"
-      >
+      {/* FILTERABLE NEWS & UPDATES (SUPPORTS BOTH #news AND #advisories) */}
+      <section id="news" className="scroll-mt-24 bg-stone-50 py-14 sm:py-16">
+        <span id="advisories" className="scroll-mt-24" aria-hidden="true" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
@@ -1205,106 +818,120 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </p>
           </div>
 
-          {advisoryTopics.length > 0 && (
-            <div className="mt-6 flex shrink-0 flex-wrap items-center gap-2.5 lg:flex-nowrap">
-              <button
-                type="button"
-                onClick={() => setSelectedTopic('ALL')}
-                className={`whitespace-nowrap rounded-xl border px-4 py-2 text-sm transition ${
-                  selectedTopic === 'ALL'
-                    ? 'border-emerald-800 bg-emerald-800 font-semibold text-white'
-                    : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300'
-                }`}
-              >
-                {t('advisories.allTopics')}
-              </button>
-              {advisoryTopics.map((topic) => (
+          {/* 4 Flat Pill Filter Tabs */}
+          <div
+            className="mt-6 flex flex-wrap items-center gap-2.5"
+            role="tablist"
+            aria-label={t('advisories.tabsAria')}
+          >
+            {newsTabs.map((tab) => {
+              const isActive = selectedNewsCategory === tab.id;
+              return (
                 <button
-                  key={topic}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setSelectedTopic(topic)}
-                  className={`whitespace-nowrap rounded-xl border px-4 py-2 text-sm transition ${
-                    selectedTopic === topic
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setSelectedNewsCategory(tab.id)}
+                  className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm transition ${
+                    isActive
                       ? 'border-emerald-800 bg-emerald-800 font-semibold text-white'
-                      : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300'
+                      : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300 hover:text-emerald-800'
                   }`}
                 >
-                  {topic}
+                  {tab.label}
                 </button>
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </div>
 
           <div className="mt-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-            {loading && advisories.length === 0 ? (
+            {loading && selectedNewsCategory === 'CROP_ADVISORIES' && liveAdvisories.length === 0 ? (
               Array.from({ length: 2 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-64 animate-pulse rounded-2xl border border-stone-200 bg-stone-50 p-6"
+                  className="h-64 animate-pulse rounded-2xl border border-stone-200 bg-white p-6"
                 />
               ))
-            ) : filteredAdvisories.length === 0 ? (
-              <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-stone-50 p-10 text-center text-base text-slate-500">
+            ) : filteredNewsItems.length === 0 ? (
+              <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
                 {t('advisories.empty')}
               </div>
             ) : (
-              filteredAdvisories.map((adv) => (
-                <article
-                  key={adv.id}
-                  className="flex h-full flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                        {adv.topic}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
-                        <MapPin className="h-4 w-4 text-slate-400" />
-                        {cleanZoneName(adv.zone_name, t('advisories.stateWide'))}
-                      </span>
+              filteredNewsItems.map((item) => {
+                const badgeClass =
+                  CATEGORY_BADGE_STYLES[item.category] || 'bg-emerald-50 text-emerald-800';
+                const badgeLabel =
+                  newsCategoryBadges[item.category] || item.topic || t('advisories.modalFallbackTitle');
+                return (
+                  <article
+                    key={item.id}
+                    className="flex h-full flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${badgeClass}`}
+                          >
+                            {badgeLabel}
+                          </span>
+                          {item.topic && item.topic !== badgeLabel && (
+                            <span className="inline-flex rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                              {item.topic}
+                            </span>
+                          )}
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
+                          <MapPin className="h-4 w-4 text-slate-400" />
+                          {cleanZoneName(item.zone_name, t('advisories.stateWide'))}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-4 text-xl font-bold leading-snug text-slate-900">
+                        {item.title}
+                      </h3>
+
+                      {item.crop_focus && (
+                        <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
+                          <Sprout className="h-4 w-4 shrink-0" />
+                          <span>
+                            {t('advisories.cropsPrefix')} {item.crop_focus}
+                          </span>
+                        </p>
+                      )}
+
+                      <p className="mt-3 line-clamp-3 text-base leading-relaxed text-slate-600">
+                        {item.body}
+                      </p>
                     </div>
 
-                    <h3 className="mt-4 text-xl font-bold leading-snug text-slate-900">
-                      {adv.title}
-                    </h3>
-
-                    {adv.crop_focus && (
-                      <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
-                        <Sprout className="h-4 w-4" />
-                        {t('advisories.cropsPrefix')} {adv.crop_focus}
+                    <div className="mt-5 flex items-center justify-between gap-4 pt-4">
+                      <p className="min-w-0 truncate text-sm text-slate-500">
+                        <span className="font-semibold text-slate-800">{item.author_title}</span>
+                        <span className="mx-1.5" aria-hidden="true">
+                          •
+                        </span>
+                        <span>{formatDate(item.published_at, t('advisories.upcoming'))}</span>
                       </p>
-                    )}
-
-                    <p className="mt-3 line-clamp-3 text-base leading-relaxed text-slate-600">
-                      {adv.body}
-                    </p>
-                  </div>
-
-                  <div className="mt-5 flex items-center justify-between gap-4 pt-4">
-                    <p className="min-w-0 truncate text-sm text-slate-500">
-                      <span className="font-semibold text-slate-800">{adv.author_title}</span>
-                      <span className="mx-1.5" aria-hidden="true">
-                        •
-                      </span>
-                      <span>{formatDate(adv.published_at, t('advisories.upcoming'))}</span>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setReadingAdvisory(adv)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-700 hover:bg-emerald-50"
-                    >
-                      {t('advisories.readFull')}
-                    </button>
-                  </div>
-                </article>
-              ))
+                      <button
+                        type="button"
+                        onClick={() => setReadingUpdate(item)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-700 hover:bg-emerald-50"
+                      >
+                        {t('advisories.readFull')}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })
             )}
           </div>
         </div>
       </section>
 
       {/* ACTIVE & UPCOMING PROGRAMMES */}
-      <section id="programmes" className="scroll-mt-24 bg-stone-50 py-12">
+      <section id="programmes" className="scroll-mt-24 bg-white py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="max-w-2xl">
@@ -1321,7 +948,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
             <button
               type="button"
-              onClick={openRegisterModal}
+              onClick={onOpenRegister}
               className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
             >
               {t('programmes.registerCta')}
@@ -1333,12 +960,12 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               {Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-56 w-[340px] shrink-0 animate-pulse rounded-2xl border border-stone-200 bg-white p-6 sm:w-[400px] lg:w-[420px]"
+                  className="h-56 w-[340px] shrink-0 animate-pulse rounded-2xl border border-stone-200 bg-stone-50 p-6 sm:w-[400px] lg:w-[420px]"
                 />
               ))}
             </div>
           ) : programmes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50 p-10 text-center text-base text-slate-500">
               {t('programmes.empty')}
             </div>
           ) : (
@@ -1350,14 +977,14 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 {programmes.map((prog) => (
                   <article
                     key={prog.id}
-                    className="flex w-[340px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 sm:w-[400px] lg:w-[420px]"
+                    className="flex w-[340px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-stone-200 bg-stone-50 p-6 sm:w-[400px] lg:w-[420px]"
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                           {categoryLabels[prog.category] || prog.category}
                         </span>
-                        <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        <span className="inline-flex rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
                           {formatStatusLabel(prog.status, statusLabels)}
                         </span>
                       </div>
@@ -1413,7 +1040,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* COMPACT, FLAT SOLID-COLOR USSD SECTION FOR BASIC NON-INTERNET PHONES */}
-      <section id="ussd" className="scroll-mt-20 bg-white px-4 py-12 sm:px-6 lg:py-14">
+      <section id="ussd" className="scroll-mt-20 bg-stone-50 px-4 py-14 sm:px-6 lg:py-16">
         <div className="mx-auto max-w-5xl rounded-3xl bg-emerald-950 px-6 py-10 text-white sm:px-10 lg:px-12 lg:py-12">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
             {/* Left Column */}
@@ -1469,568 +1096,45 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         </div>
       </section>
 
-      {/* CLEAN INSTITUTIONAL FOOTER */}
-      <footer className="bg-slate-950 text-slate-300">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12 lg:gap-10">
-            {/* Column 1 — Brand */}
-            <div className="lg:col-span-4">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/partnerLogo/plateau%20state%20government.webp"
-                  alt="Plateau State Government"
-                  className="h-10 w-10 shrink-0 object-contain"
-                />
-                <div>
-                  <p className="text-lg font-bold text-white">PADP</p>
-                  <p className="text-sm text-slate-400">{t('footer.brandSubtitle')}</p>
-                </div>
-              </div>
-              <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-400">
-                {t('footer.tagline')}
-              </p>
-            </div>
-
-            {/* Column 2 — Explore PADP */}
-            <div className="lg:col-span-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                {t('footer.exploreHeading')}
-              </h3>
-              <ul className="mt-4 space-y-2.5 text-sm">
-                {navLinks.map((link) => (
-                  <li key={link.href}>
-                    <a href={link.href} className="text-slate-400 transition hover:text-white">
-                      {link.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Column 3 — Office & Contact */}
-            <div className="lg:col-span-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                {t('footer.officeHeading')}
-              </h3>
-              <div className="mt-4 space-y-2 text-sm leading-relaxed text-slate-400">
-                <p className="font-semibold text-white">{t('footer.hqTitle')}</p>
-                <p>{t('footer.hqAddress')}</p>
-                <p>{t('footer.hqOffices')}</p>
-              </div>
-              <a
-                href="https://www.facebook.com/adpjos/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-emerald-400 transition hover:text-emerald-300"
-              >
-                <svg
-                  className="h-4 w-4 shrink-0"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.78-1.63 1.57v1.88h2.77l-.44 2.91h-2.33V22c4.78-.76 8.43-4.92 8.43-9.94z" />
-                </svg>
-                {t('footer.facebookLabel')}
-              </a>
-            </div>
-
-            {/* Column 4 — Administration */}
-            <div className="lg:col-span-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                {t('footer.adminHeading')}
-              </h3>
-              <p className="mt-4 text-sm leading-relaxed text-slate-400">
-                {t('footer.adminDesc')}
-              </p>
-              <a
-                href="/staff"
-                onClick={handlePortalLinkClick}
-                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 underline decoration-slate-600 underline-offset-4 transition hover:text-white hover:decoration-white"
-              >
-                {t('footer.staffPortal')}
-                <ChevronRight className="h-3.5 w-3.5" />
-              </a>
-            </div>
-          </div>
-
-          <div className="mt-12 text-sm leading-relaxed text-slate-400">
-            <p className="max-w-4xl">
-              <strong className="text-slate-300">{t('footer.noticeLabel')}</strong>{' '}
-              {t('footer.noticeBody')}
-            </p>
-          </div>
-        </div>
-      </footer>
-
-      {/* Public Web Farmer Registration Modal */}
+      {/* Read Full News / Advisory Modal */}
       <Modal
-        isOpen={registerOpen}
-        onClose={() => setRegisterOpen(false)}
-        title={t('registration.modalTitle')}
-        subtitle={t('registration.modalSubtitle')}
-        size="lg"
-      >
-        {regReceipt ? (
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
-              <div className="flex items-center gap-2.5 text-emerald-800">
-                <CheckCircle2 className="h-6 w-6 shrink-0" />
-                <h3 className="text-lg font-bold">{t('registration.receiptHeading')}</h3>
-              </div>
-
-              <p className="mt-3 text-base leading-relaxed text-slate-700">
-                {lang === 'ha'
-                  ? t('registration.receiptDefaultMessage')
-                  : regReceipt.message || t('registration.receiptDefaultMessage')}
-              </p>
-
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-white px-5 py-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    {t('registration.referenceIdLabel')}
-                  </p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-emerald-800">
-                    {regReceipt.farmer_code}
-                  </p>
-                </div>
-                <StatusBadge value={regReceipt.verification_status || 'PENDING'} />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4">
-              <button
-                type="button"
-                onClick={openRegisterModal}
-                className="btn-secondary min-h-[44px] px-4 py-2 text-sm"
-              >
-                {t('registration.registerAnother')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRegisterOpen(false)}
-                className="btn-primary min-h-[44px] px-5 py-2 text-sm"
-              >
-                {t('registration.done')}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form noValidate onSubmit={handlePublicRegister} className="space-y-4">
-            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-950">
-              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-800" />
-              <span>{t('registration.ussdFallbackNotice')}</span>
-            </div>
-
-            {regError && (
-              <div
-                className="flex items-start gap-2.5 rounded-xl border-2 border-red-600 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
-                role="alert"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                <span>{regError}</span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="public-reg-full-name"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  {t('registration.fields.fullName')}
-                </label>
-                <input
-                  id="public-reg-full-name"
-                  type="text"
-                  required
-                  value={regForm.full_name}
-                  onChange={(e) => handleRegFieldChange('full_name', e.target.value)}
-                  onBlur={() => validateRegField('full_name', regForm)}
-                  aria-invalid={Boolean(getRegFieldError('full_name'))}
-                  aria-describedby={
-                    getRegFieldError('full_name') ? 'public-reg-full-name-error' : undefined
-                  }
-                  placeholder={t('registration.fields.fullNamePlaceholder')}
-                  className={getRegInputClass('full_name')}
-                />
-                {getRegFieldError('full_name') && (
-                  <p
-                    id="public-reg-full-name-error"
-                    className="mt-1.5 text-xs font-medium text-red-600"
-                    role="alert"
-                  >
-                    {getRegFieldError('full_name')}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="public-reg-phone"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  {t('registration.fields.phone')}
-                </label>
-                <input
-                  id="public-reg-phone"
-                  type="tel"
-                  required
-                  value={regForm.phone_number}
-                  onChange={(e) => handleRegFieldChange('phone_number', e.target.value)}
-                  onBlur={() => validateRegField('phone_number', regForm)}
-                  aria-invalid={Boolean(getRegFieldError('phone_number'))}
-                  aria-describedby={
-                    getRegFieldError('phone_number') ? 'public-reg-phone-error' : undefined
-                  }
-                  placeholder={t('registration.fields.phonePlaceholder')}
-                  className={getRegInputClass('phone_number')}
-                />
-                {getRegFieldError('phone_number') && (
-                  <p
-                    id="public-reg-phone-error"
-                    className="mt-1.5 text-xs font-medium text-red-600"
-                    role="alert"
-                  >
-                    {getRegFieldError('phone_number')}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="public-reg-zone"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  {t('registration.fields.zone')}
-                </label>
-                <select
-                  id="public-reg-zone"
-                  required
-                  value={regForm.zone_id}
-                  onChange={(e) => handleRegFieldChange('zone_id', e.target.value)}
-                  onBlur={() => validateRegField('zone_id', regForm)}
-                  aria-invalid={Boolean(getRegFieldError('zone_id'))}
-                  aria-describedby={getRegFieldError('zone_id') ? 'public-reg-zone-error' : undefined}
-                  className={getRegInputClass('zone_id')}
-                >
-                  <option value="">{t('registration.fields.zonePlaceholder')}</option>
-                  {zones.map((z) => (
-                    <option key={z.id} value={z.id}>
-                      {z.name}
-                    </option>
-                  ))}
-                </select>
-                {getRegFieldError('zone_id') && (
-                  <p
-                    id="public-reg-zone-error"
-                    className="mt-1.5 text-xs font-medium text-red-600"
-                    role="alert"
-                  >
-                    {getRegFieldError('zone_id')}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="public-reg-block"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  {t('registration.fields.block')}
-                </label>
-                <select
-                  id="public-reg-block"
-                  required
-                  disabled={!selectedRegZone || !selectedRegZone.blocks?.length}
-                  value={regForm.block_id}
-                  onChange={(e) => handleRegFieldChange('block_id', e.target.value)}
-                  onBlur={() => validateRegField('block_id', regForm)}
-                  aria-invalid={Boolean(getRegFieldError('block_id'))}
-                  aria-describedby={
-                    getRegFieldError('block_id') ? 'public-reg-block-error' : undefined
-                  }
-                  className={getRegInputClass('block_id')}
-                >
-                  <option value="">{t('registration.fields.blockPlaceholder')}</option>
-                  {(selectedRegZone?.blocks || []).map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} {b.lga ? `(${b.lga} ${t('registration.fields.lgaSuffix')})` : ''}
-                    </option>
-                  ))}
-                </select>
-                {getRegFieldError('block_id') && (
-                  <p
-                    id="public-reg-block-error"
-                    className="mt-1.5 text-xs font-medium text-red-600"
-                    role="alert"
-                  >
-                    {getRegFieldError('block_id')}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="public-reg-village"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  {t('registration.fields.village')}
-                </label>
-                <VillageCombobox
-                  id="public-reg-village"
-                  required
-                  disabled={!regForm.block_id}
-                  value={regForm.village_name}
-                  onChange={(val) => handleRegFieldChange('village_name', val)}
-                  onBlur={() => validateRegField('village_name', regForm)}
-                  options={publicVillageOptions}
-                  lgaLabel={selectedRegLgaLabel}
-                  disabledPlaceholder={t('registration.fields.villageDisabledPlaceholder')}
-                  placeholder={
-                    selectedRegLgaLabel
-                      ? t('registration.fields.villagePlaceholderWithLga', {
-                          lga: selectedRegLgaLabel,
-                        })
-                      : t('registration.fields.villagePlaceholder')
-                  }
-                  isInvalid={Boolean(getRegFieldError('village_name'))}
-                  errorId="public-reg-village-error"
-                  marginClass="mt-1.5"
-                />
-                {getRegFieldError('village_name') && (
-                  <p
-                    id="public-reg-village-error"
-                    className="mt-1.5 text-xs font-medium text-red-600"
-                    role="alert"
-                  >
-                    {getRegFieldError('village_name')}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="public-reg-gender"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  {t('registration.fields.gender')}
-                </label>
-                <select
-                  id="public-reg-gender"
-                  value={regForm.gender}
-                  onChange={(e) => handleRegFieldChange('gender', e.target.value)}
-                  onBlur={() => validateRegField('gender', regForm)}
-                  aria-invalid={Boolean(getRegFieldError('gender'))}
-                  aria-describedby={
-                    getRegFieldError('gender') ? 'public-reg-gender-error' : undefined
-                  }
-                  className={getRegInputClass('gender')}
-                >
-                  <option value="Not Specified">
-                    {t('registration.fields.genderOptions.Not Specified')}
-                  </option>
-                  <option value="Female">{t('registration.fields.genderOptions.Female')}</option>
-                  <option value="Male">{t('registration.fields.genderOptions.Male')}</option>
-                </select>
-                {getRegFieldError('gender') && (
-                  <p
-                    id="public-reg-gender-error"
-                    className="mt-1.5 text-xs font-medium text-red-600"
-                    role="alert"
-                  >
-                    {getRegFieldError('gender')}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="public-reg-crops"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  {t('registration.fields.crops')}
-                </label>
-                <input
-                  id="public-reg-crops"
-                  type="text"
-                  required
-                  value={regForm.primary_crop}
-                  onChange={(e) => handleRegFieldChange('primary_crop', e.target.value)}
-                  onBlur={() => validateRegField('primary_crop', regForm)}
-                  aria-invalid={Boolean(getRegFieldError('primary_crop'))}
-                  aria-describedby={
-                    getRegFieldError('primary_crop') ? 'public-reg-crops-error' : undefined
-                  }
-                  placeholder={t('registration.fields.cropsPlaceholder')}
-                  className={getRegInputClass('primary_crop')}
-                />
-                {getRegFieldError('primary_crop') && (
-                  <p
-                    id="public-reg-crops-error"
-                    className="mt-1.5 text-xs font-medium text-red-600"
-                    role="alert"
-                  >
-                    {getRegFieldError('primary_crop')}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="public-reg-farm-size"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  {t('registration.fields.farmSize')}
-                </label>
-                <input
-                  id="public-reg-farm-size"
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  max="10000"
-                  value={regForm.farm_size_hectares}
-                  onChange={(e) => handleRegFieldChange('farm_size_hectares', e.target.value)}
-                  onBlur={() => validateRegField('farm_size_hectares', regForm)}
-                  aria-invalid={Boolean(getRegFieldError('farm_size_hectares'))}
-                  aria-describedby={
-                    getRegFieldError('farm_size_hectares')
-                      ? 'public-reg-farm-size-error'
-                      : undefined
-                  }
-                  placeholder={t('registration.fields.farmSizePlaceholder')}
-                  className={getRegInputClass('farm_size_hectares')}
-                />
-                {getRegFieldError('farm_size_hectares') && (
-                  <p
-                    id="public-reg-farm-size-error"
-                    className="mt-1.5 text-xs font-medium text-red-600"
-                    role="alert"
-                  >
-                    {getRegFieldError('farm_size_hectares')}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* NDPA 2023 Explicit Consent Checkbox */}
-            <div>
-              <div
-                className={
-                  getRegFieldError('consent_given')
-                    ? 'rounded-xl border-2 border-red-600 bg-red-50/60 p-4'
-                    : 'rounded-xl border border-stone-200 bg-stone-50 p-4'
-                }
-              >
-                <label
-                  className={`flex cursor-pointer items-start gap-3 text-sm leading-relaxed ${
-                    getRegFieldError('consent_given') ? 'text-red-700' : 'text-slate-700'
-                  }`}
-                >
-                  <input
-                    id="public-reg-consent"
-                    type="checkbox"
-                    required
-                    checked={regForm.consent_given}
-                    onChange={(e) => handleRegFieldChange('consent_given', e.target.checked)}
-                    onBlur={() => validateRegField('consent_given', regForm)}
-                    aria-invalid={Boolean(getRegFieldError('consent_given'))}
-                    aria-describedby={
-                      getRegFieldError('consent_given') ? 'public-reg-consent-error' : undefined
-                    }
-                    className={`mt-1 h-4 w-4 shrink-0 rounded ${
-                      getRegFieldError('consent_given')
-                        ? 'border-red-600 text-red-600 focus:ring-red-600'
-                        : 'border-stone-300 text-emerald-700 focus:ring-emerald-700'
-                    }`}
-                  />
-                  <span>
-                    <strong
-                      className={`inline-flex items-center gap-1 ${
-                        getRegFieldError('consent_given') ? 'text-red-700' : 'text-slate-900'
-                      }`}
-                    >
-                      <ShieldCheck
-                        className={`h-4 w-4 ${
-                          getRegFieldError('consent_given') ? 'text-red-600' : 'text-emerald-700'
-                        }`}
-                      />
-                      {t('registration.ndpaTitle')}
-                    </strong>{' '}
-                    {t('registration.ndpaBody')}
-                  </span>
-                </label>
-              </div>
-              {getRegFieldError('consent_given') && (
-                <p
-                  id="public-reg-consent-error"
-                  className="mt-1.5 text-xs font-medium text-red-600"
-                  role="alert"
-                >
-                  {getRegFieldError('consent_given')}
-                </p>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4">
-              <button
-                type="button"
-                onClick={() => setRegisterOpen(false)}
-                className="btn-secondary min-h-[44px] px-5 py-2 text-sm"
-              >
-                {t('registration.cancel')}
-              </button>
-              <button
-                type="submit"
-                disabled={regSubmitting}
-                className="btn-primary min-h-[44px] px-6 py-2 text-sm"
-              >
-                {regSubmitting ? t('registration.submitting') : t('registration.submit')}
-              </button>
-            </div>
-          </form>
-        )}
-      </Modal>
-
-      {/* Read Full Advisory Modal */}
-      <Modal
-        isOpen={Boolean(readingAdvisory)}
-        onClose={() => setReadingAdvisory(null)}
-        title={readingAdvisory?.title || t('advisories.modalFallbackTitle')}
+        isOpen={Boolean(readingUpdate)}
+        onClose={() => setReadingUpdate(null)}
+        title={readingUpdate?.title || t('advisories.modalFallbackTitle')}
         subtitle={
-          readingAdvisory
-            ? `${readingAdvisory.topic} • ${cleanZoneName(
-                readingAdvisory.zone_name,
+          readingUpdate
+            ? `${newsCategoryBadges[readingUpdate.category] || readingUpdate.topic} • ${cleanZoneName(
+                readingUpdate.zone_name,
                 t('advisories.stateWide'),
               )} • ${t('advisories.publishedLabel')} ${formatDate(
-                readingAdvisory.published_at,
+                readingUpdate.published_at,
                 t('advisories.upcoming'),
               )}`
             : ''
         }
         size="lg"
       >
-        {readingAdvisory && (
+        {readingUpdate && (
           <div className="space-y-5">
-            {readingAdvisory.crop_focus && (
+            {readingUpdate.crop_focus && (
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
                 <Sprout className="h-4 w-4" />
-                {t('advisories.cropFocusLabel')} {readingAdvisory.crop_focus}
+                {t('advisories.cropFocusLabel')} {readingUpdate.crop_focus}
               </div>
             )}
 
             <div className="whitespace-pre-line text-[17px] leading-relaxed text-slate-700">
-              {readingAdvisory.body}
+              {readingUpdate.body}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-slate-500">
               <span>
                 {t('advisories.issuedByLabel')}{' '}
-                <strong className="text-slate-800">{readingAdvisory.author_title}</strong>
+                <strong className="text-slate-800">{readingUpdate.author_title}</strong>
               </span>
               <button
                 type="button"
-                onClick={() => setReadingAdvisory(null)}
+                onClick={() => setReadingUpdate(null)}
                 className="btn-secondary min-h-[44px] px-5 py-2 text-base"
               >
                 {t('advisories.closeAdvisory')}
@@ -2039,28 +1143,6 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           </div>
         )}
       </Modal>
-
-      <button
-        type="button"
-        onClick={() => setAskAiOpen(true)}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 rounded-full bg-emerald-800 py-2 pl-2 pr-4 text-sm font-semibold text-white shadow-lg transition-colors hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
-        aria-label={t('floatingAi.ariaLabel')}
-      >
-        <img
-          src={amaAvatar}
-          alt=""
-          aria-hidden="true"
-          className="h-8 w-8 rounded-full border border-emerald-600 bg-emerald-100 object-cover"
-        />
-        <span>{t('floatingAi.label')}</span>
-      </button>
-
-      <AskPadpAiDrawer
-        open={askAiOpen}
-        onClose={() => setAskAiOpen(false)}
-        initialLanguage={lang}
-        zones={overview?.zones || []}
-      />
     </div>
   );
 }
