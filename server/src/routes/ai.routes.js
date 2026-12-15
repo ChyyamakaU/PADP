@@ -8,7 +8,12 @@ import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateCaseRef, normalizeNigerianPhone } from '../utils/codes.js';
 import { createHttpError } from '../utils/scope.js';
-import { buildEscalationSummary, generatePadpAiResponse, parseDataImage } from '../services/aiService.js';
+import {
+  MISSING_API_KEY_ERROR,
+  buildEscalationSummary,
+  generatePadpAiResponse,
+  parseDataImage,
+} from '../services/aiService.js';
 
 const router = Router();
 
@@ -32,8 +37,8 @@ const optionalId = z.union([z.coerce.number().int().positive(), z.null(), z.lite
 const uuidSchema = z.string().uuid();
 
 const historyItemSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  content: z.string().trim().min(1).max(2000),
+  role: z.enum(['user', 'assistant', 'model']),
+  content: z.string().trim().min(1).max(6000),
 });
 
 const assistSchema = z.object({
@@ -41,7 +46,7 @@ const assistSchema = z.object({
   image: z.string().trim().max(8_000_000).optional().nullable(),
   mode: z.enum(['farmer', 'vea']).optional().default('farmer'),
   language: z.enum(['en', 'ha', 'auto']).optional(),
-  history: z.array(historyItemSchema).max(10).optional().default([]),
+  history: z.array(historyItemSchema).max(20).optional().default([]),
   farmer_phone: z.string().trim().max(30).optional().nullable(),
   zone_id: optionalId,
   block_id: optionalId,
@@ -259,7 +264,7 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
     }
 
     if (!env.GEMINI_API_KEY) {
-      return res.status(503).json({ error: 'PADP AI is not configured yet. Please contact PADP ICT support.' });
+      return res.status(503).json({ error: MISSING_API_KEY_ERROR });
     }
 
     const zoneId = cleanOptionalId(body.zone_id) ?? (user?.zone_id ? Number(user.zone_id) : null);
@@ -275,14 +280,13 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
       history: body.history,
     });
 
-    await ensureAiTablesOnce();
-
     const caseRef = generateCaseRef('AID');
     const diagnosisJson = aiResult.diagnosis ? aiResult.diagnosis : {};
     const source = user ? 'STAFF' : 'PUBLIC';
 
     let diagnosisCaseId = null;
     try {
+      await ensureAiTablesOnce();
       const insertRes = await query(
         `INSERT INTO ai_diagnosis_cases (
            case_ref, source, mode, language, farmer_phone, zone_id, block_id,
@@ -331,6 +335,7 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
     return res.json({
       ...aiResult,
       case_ref: caseRef,
+      diagnosis_id: diagnosisCaseId,
       diagnosis_case_id: diagnosisCaseId,
     });
   } catch (error) {

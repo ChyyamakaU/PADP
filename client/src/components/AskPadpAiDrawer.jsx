@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, CheckCircle2, Loader2, MessageCircle, Send, ShieldCheck, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Camera,
+  CheckCircle2,
+  Loader2,
+  MessageCircle,
+  Send,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { api } from '../api/client.js';
 
 const UI_TEXT = {
@@ -469,14 +478,25 @@ export default function AskPadpAiDrawer({
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, loading]);
 
-  const history = useMemo(
-    () =>
-      messages
-        .filter((m) => m.role === 'user' || m.role === 'assistant')
-        .slice(-8)
-        .map((m) => ({ role: m.role, content: m.content })),
-    [messages],
-  );
+  const history = useMemo(() => {
+    const turns = messages
+      .filter(
+        (m) =>
+          !m.isWelcome &&
+          (m.role === 'user' || m.role === 'assistant') &&
+          typeof m.content === 'string' &&
+          m.content.trim().length > 0,
+      )
+      .slice(-10)
+      .map((m) => ({
+        role: m.role,
+        content: m.content.trim().slice(0, 2000),
+      }));
+    while (turns.length > 0 && turns[0].role === 'assistant') {
+      turns.shift();
+    }
+    return turns;
+  }, [messages]);
 
   const handleToggleLanguage = (nextLang) => {
     setLanguage(nextLang);
@@ -536,25 +556,27 @@ export default function AskPadpAiDrawer({
           language: isPinned ? currentLang : 'auto',
           history,
         });
-        const detectedLang = res.language === 'ha' || res.language === 'en' ? res.language : currentLang;
+        const detectedLang = res?.language === 'ha' || res?.language === 'en' ? res.language : currentLang;
+        const replyText = String(res?.reply || res?.answer || res?.message || '').trim();
+        const resolvedDiagnosisId = res?.diagnosis_id || res?.diagnosis_case_id || null;
         const assistantMsg = {
           id: crypto.randomUUID(),
           role: 'assistant',
-          content: res.reply || t.noReply,
-          diagnosis: res.diagnosis || null,
+          content: replyText || t.noReply,
+          diagnosis: res?.diagnosis || null,
           meta: {
-            case_ref: res.case_ref,
-            diagnosis_case_id: res.diagnosis_case_id,
+            case_ref: res?.case_ref || null,
+            diagnosis_case_id: resolvedDiagnosisId,
             language: detectedLang,
           },
           question: message,
         };
         setMessages((prev) => [...prev, assistantMsg]);
-        if (res.language === 'ha' || res.language === 'en') {
+        if (res?.language === 'ha' || res?.language === 'en') {
           setLanguage(res.language);
         }
       } catch (e) {
-        setError(e.message || t.error);
+        setError(e?.message || e?.data?.error || t.error);
       } finally {
         setLoading(false);
       }
@@ -715,9 +737,23 @@ export default function AskPadpAiDrawer({
 
         <div className="bg-stone-50 px-4 py-3 sm:px-5">
           {error && (
-            <p className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {error}
-            </p>
+            <div
+              role="alert"
+              className="mb-2.5 flex items-start justify-between gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setError('')}
+                className="shrink-0 rounded-md p-0.5 text-red-600 hover:bg-red-100 hover:text-red-900"
+                aria-label="Dismiss error"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           )}
           {imageDataUrl && (
             <div className="mb-2 flex items-center gap-3 rounded-lg border border-stone-200 bg-white p-2">
