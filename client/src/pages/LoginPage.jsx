@@ -3,8 +3,9 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  ChevronDown,
-  ChevronUp,
+  Building2,
+  Layers,
+  Loader2,
   Lock,
   Mail,
   ShieldCheck,
@@ -13,68 +14,40 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const HIERARCHY_DEMO_GROUPS = [
+const DEMO_PASSWORD = 'PadpDemo2026!';
+
+const DEMO_ROLE_CARDS = [
   {
-    level: 'Level 1 (HQ) — HQ Admin / Programme Manager (Statewide)',
-    summary:
-      'Statewide read/write across all zones, Org & Audit administration, CSV export, and statewide farmer verification.',
-    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/20',
-    accounts: [
-      {
-        label: 'Dr. Bitrus Gyang Pam • Programme Manager (HQ)',
-        scope: 'All Plateau State Zones',
-        email: 'pm@padp.demo',
-      },
-    ],
+    id: 'level-1',
+    title: 'Level 1 • HQ Admin',
+    pill: 'HQ Admin',
+    scope: 'Jos HQ • Full Access',
+    email: 'pm@padp.demo',
+    icon: Building2,
   },
   {
-    level: 'Level 2 (Zone) — Zonal Manager / Supervisor (Zone-Scoped)',
-    summary:
-      'Zone-scoped farmer registration & verification/escalation, zonal programmes, zonal advisories, and zone CSV export.',
-    badgeClass: 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-700/20',
-    accounts: [
-      {
-        label: 'Engr. Hauwa Danjuma • Zonal Manager (Northern)',
-        scope: 'Northern Zone',
-        email: 'zonal.north@padp.demo',
-      },
-      {
-        label: 'Engr. Nankpak Goar • Zonal Supervisor (Central)',
-        scope: 'Central Zone',
-        email: 'zonal.central@padp.demo',
-      },
-    ],
+    id: 'level-2',
+    title: 'Level 2 • Zonal Manager',
+    pill: 'Zonal',
+    scope: 'Northern Zone • Barkin Ladi',
+    email: 'zonal.north@padp.demo',
+    icon: Layers,
   },
   {
-    level: 'Level 3 (Block / LGA) — Block Extension Supervisor / BES (Block-Scoped)',
-    summary:
-      'Primary frontline farmer verifier (Pending → Verified) for assigned Block/LGA; reviews visits, follow-ups, queries, AI cases, and participants.',
-    badgeClass: 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-700/20',
-    accounts: [
-      {
-        label: 'Mr. Dung Pam Gyang • BES-BLD (Block Supervisor)',
-        scope: 'Northern › Barkin Ladi Block',
-        email: 'bes.barkinladi@padp.demo',
-      },
-    ],
+    id: 'level-3',
+    title: 'Level 3 • Block Supervisor',
+    pill: 'Block',
+    scope: 'Jos South Block • Primary Verifier',
+    email: 'bes.barkinladi@padp.demo',
+    icon: ShieldCheck,
   },
   {
-    level: 'Level 4 (Field / VEA) — Field Officer / VEA (Cell & Village-Scoped)',
-    summary:
-      'Cell-scoped farmer registration (submitted as Pending), field visits, follow-ups, queries, VEA AI cases, and attendance (cannot self-verify).',
-    badgeClass: 'bg-stone-100 text-slate-800 ring-1 ring-inset ring-stone-500/20',
-    accounts: [
-      {
-        label: 'Mrs. Talatu Dalyop • VEA-GSH (Field Officer)',
-        scope: 'Northern › Barkin Ladi › Gashish Cell',
-        email: 'vea.gashish@padp.demo',
-      },
-      {
-        label: 'Chuwang Davou Dalyop • VEA-HPG (Field Officer)',
-        scope: 'Northern › Barkin Ladi › Heipang Cell',
-        email: 'officer.heipang@padp.demo',
-      },
-    ],
+    id: 'level-4',
+    title: 'Level 4 • Field Officer (VEA)',
+    pill: 'Field/VEA',
+    scope: 'Riyom Cell • Farmer Registration',
+    email: 'vea.gashish@padp.demo',
+    icon: Sprout,
   },
 ];
 
@@ -82,9 +55,10 @@ export default function LoginPage({ onBackToPublic }) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showDemoCredentials, setShowDemoCredentials] = useState(false);
+  const [showManualLogin, setShowManualLogin] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [demoLoadingId, setDemoLoadingId] = useState(null);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -99,10 +73,17 @@ export default function LoginPage({ onBackToPublic }) {
     }
   };
 
-  const handleFillDemo = (demoEmail) => {
-    setEmail(demoEmail);
-    setPassword('PadpDemo2026!');
+  const handleDemoSignIn = async (account) => {
+    if (demoLoadingId) return;
     setError('');
+    setDemoLoadingId(account.id);
+    try {
+      await login(account.email, DEMO_PASSWORD);
+      // Auth state updates immediately; App swaps this page for the portal.
+    } catch (err) {
+      setError(err.message || 'One-click demo sign in failed. Please try again.');
+      setDemoLoadingId(null);
+    }
   };
 
   return (
@@ -137,15 +118,15 @@ export default function LoginPage({ onBackToPublic }) {
             </div>
           </div>
 
-          {/* Main Sign-In Form */}
+          {/* Main Sign-In Card */}
           <div className="p-7 sm:p-9">
             <div>
               <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
                 Sign in to your account
               </h2>
               <p className="mt-1.5 text-[15px] text-slate-600">
-                Enter your official PADP email address and password. Role and geographic permissions
-                are enforced automatically on the server.
+                Choose a demo role below for instant access, or sign in manually with your official
+                PADP email address and password.
               </p>
             </div>
 
@@ -159,130 +140,136 @@ export default function LoginPage({ onBackToPublic }) {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-              <div>
-                <label
-                  htmlFor="login-email"
-                  className="block text-[15px] font-semibold text-slate-800"
-                >
-                  Email Address
-                </label>
-                <div className="relative mt-1.5">
-                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="login-email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your PADP email address"
-                    className="input-field pl-11"
-                  />
-                </div>
-              </div>
+            {/* One-Click Demo Role Grid */}
+            <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {DEMO_ROLE_CARDS.map((account) => {
+                const Icon = account.icon;
+                const isBusy = demoLoadingId === account.id;
+                const isDisabled = Boolean(demoLoadingId);
 
-              <div>
-                <label
-                  htmlFor="login-password"
-                  className="block text-[15px] font-semibold text-slate-800"
-                >
-                  Password
-                </label>
-                <div className="relative mt-1.5">
-                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="login-password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    className="input-field pl-11"
-                  />
-                </div>
-              </div>
-
-              <button type="submit" disabled={submitting} className="btn-primary w-full text-base">
-                {submitting ? 'Signing in...' : 'Sign In to PADP Staff Portal'}
-                {!submitting && <ArrowRight className="h-5 w-5" />}
-              </button>
-            </form>
-
-            {/* Collapsed-by-Default Team Testing Credentials */}
-            <div className="mt-7 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowDemoCredentials((open) => !open)}
-                className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] px-4 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-padp-50 hover:text-padp-800"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <UserCheck className="h-4 w-4 text-padp-600" />
-                  MVP Demo Credentials (For Team Testing)
-                </span>
-                {showDemoCredentials ? (
-                  <ChevronUp className="h-4 w-4 text-slate-500" />
-                ) : (
-                  <ChevronDown className="h-4 w-4 text-slate-500" />
-                )}
-              </button>
-
-              {showDemoCredentials && (
-                <div className="mt-4 space-y-4 rounded-2xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
-                  <p className="text-[13px] text-slate-600">
-                    Click any account below to fill the sign-in form (demo password:{' '}
-                    <span className="rounded bg-white px-1.5 py-0.5 font-mono font-bold text-slate-900 ring-1 ring-[#E7E5DF]">
-                      PadpDemo2026!
-                    </span>
-                    ).
-                  </p>
-
-                  {HIERARCHY_DEMO_GROUPS.map((group) => (
-                    <div
-                      key={group.level}
-                      className="rounded-xl border border-[#E7E5DF] bg-white p-4"
-                    >
-                      <span
-                        className={`inline-flex rounded-full px-3 py-1 text-[13px] font-bold ${group.badgeClass}`}
-                      >
-                        {group.level}
+                return (
+                  <button
+                    key={account.id}
+                    type="button"
+                    onClick={() => handleDemoSignIn(account)}
+                    disabled={isDisabled}
+                    aria-busy={isBusy}
+                    className={`flex flex-col rounded-2xl border border-stone-200 bg-white p-4 text-left transition hover:border-emerald-700/40 hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-700/30 disabled:cursor-not-allowed ${
+                      isBusy ? 'bg-emerald-50/60' : ''
+                    } ${isDisabled && !isBusy ? 'opacity-60' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+                        <Icon className="h-5 w-5" />
                       </span>
-                      <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
-                        {group.summary}
-                      </p>
-
-                      <div className="mt-3 space-y-2">
-                        {group.accounts.map((acct) => (
-                          <button
-                            key={acct.email}
-                            type="button"
-                            onClick={() => handleFillDemo(acct.email)}
-                            className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] px-3.5 py-2 text-left transition hover:border-padp-600/40 hover:bg-padp-50/50"
-                          >
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-bold text-slate-900">
-                                {acct.label}
-                              </p>
-                              <p className="truncate text-[13px] text-slate-500">
-                                {acct.email} • {acct.scope}
-                              </p>
-                            </div>
-                            <span className="shrink-0 text-[13px] font-semibold text-padp-700">
-                              Use
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                        {account.pill}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              )}
 
-              <div className="mt-4 flex items-center gap-2 text-[13px] text-slate-500">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-padp-600" />
-                <span>4-tier hierarchical RBAC (HQ → Zone → Block → Field/VEA) &amp; geographic isolation enforced server-side.</span>
-              </div>
+                    <p className="mt-3 text-sm font-bold text-slate-900">{account.title}</p>
+                    <p className="mt-1 text-xs text-slate-600">{account.scope}</p>
+
+                    <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                      {isBusy ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Signing in...</span>
+                        </>
+                      ) : (
+                        <>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                          <span>Sign in</span>
+                        </>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Manual Login Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setShowManualLogin((open) => !open);
+                setError('');
+              }}
+              aria-expanded={showManualLogin}
+              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-emerald-800 transition hover:text-emerald-900 hover:underline"
+            >
+              <UserCheck className="h-4 w-4 shrink-0" />
+              <span>
+                {showManualLogin
+                  ? 'Hide manual email & password form'
+                  : 'Sign in manually with email & password →'}
+              </span>
+            </button>
+
+            {/* Standard Manual Email & Password Form */}
+            {showManualLogin && (
+              <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+                <div>
+                  <label
+                    htmlFor="login-email"
+                    className="block text-[15px] font-semibold text-slate-800"
+                  >
+                    Email Address
+                  </label>
+                  <div className="relative mt-1.5">
+                    <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="login-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Enter your PADP email address"
+                      className="input-field pl-11"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="login-password"
+                    className="block text-[15px] font-semibold text-slate-800"
+                  >
+                    Password
+                  </label>
+                  <div className="relative mt-1.5">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      id="login-password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="input-field pl-11"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="btn-primary w-full text-base"
+                >
+                  {submitting ? 'Signing in...' : 'Sign In to PADP Staff Portal'}
+                  {!submitting && <ArrowRight className="h-5 w-5" />}
+                </button>
+              </form>
+            )}
+
+            <div className="mt-5 flex items-center gap-2 text-[13px] text-slate-500">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-padp-600" />
+              <span>
+                4-tier hierarchical RBAC (HQ → Zone → Block → Field/VEA) &amp; geographic isolation
+                enforced server-side.
+              </span>
             </div>
           </div>
         </div>
