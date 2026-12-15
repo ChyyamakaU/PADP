@@ -9,6 +9,8 @@ const __dirname = path.dirname(__filename);
 const SCHEMA_PATH = path.resolve(__dirname, '../../sql/schema.sql');
 
 const TABLES_IN_DROP_ORDER = [
+  'ai_escalation_cases',
+  'ai_diagnosis_cases',
   'audit_logs',
   'ussd_logs',
   'programme_enrollments',

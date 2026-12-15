@@ -4,9 +4,10 @@ const BADGE_STYLES = {
   PENDING: 'bg-stone-100 text-slate-700 ring-1 ring-inset ring-stone-400/30',
   REJECTED: 'bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-600/25',
 
-  // Support query statuses
+  // Support query & AI escalation statuses
   OPEN: 'bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-600/25',
   IN_PROGRESS: 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/25',
+  IN_REVIEW: 'bg-sky-50 text-sky-800 border border-sky-200',
   RESOLVED: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/20',
 
   // Programme & advisory statuses
@@ -39,6 +40,7 @@ const LABELS = {
   OFFICER_ASSISTED: 'Officer Assisted',
   WEB_PUBLIC: 'Web Registration',
   IN_PROGRESS: 'In Progress',
+  IN_REVIEW: 'In Review',
   ZONAL_SUPERVISOR: 'Zonal Supervisor',
   FIELD_OFFICER: 'Field Officer',
   PM: 'Programme Manager',

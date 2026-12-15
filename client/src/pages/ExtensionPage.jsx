@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowUpRight,
   Bot,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   Clock,
   HelpCircle,
@@ -19,6 +22,13 @@ import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
+
+const VEA_QUICK_PROMPTS = [
+  'Integrated Pest Management for Irish potato and tomato',
+  'Safe pesticide application and PPE checklist',
+  'Post-harvest handling for maize and vegetables',
+  'Soil and ridge conservation on Plateau slopes',
+];
 
 const QUERY_CATEGORIES = [
   'Pest & Disease Diagnostics',
@@ -51,6 +61,10 @@ export default function ExtensionPage() {
   const [aiError, setAiError] = useState('');
   const [aiOpen, setAiOpen] = useState(false);
   const [aiActionId, setAiActionId] = useState('');
+  const [veaLang, setVeaLang] = useState('en');
+  const [veaPendingPrompt, setVeaPendingPrompt] = useState(null);
+  const [expandedCaseIds, setExpandedCaseIds] = useState({});
+  const [caseNotesDraft, setCaseNotesDraft] = useState({});
   const [visits, setVisits] = useState([]);
   const [queries, setQueries] = useState([]);
   const [advisories, setAdvisories] = useState([]);
@@ -114,6 +128,29 @@ export default function ExtensionPage() {
   const [advisoryError, setAdvisoryError] = useState('');
   const [advisorySubmitting, setAdvisorySubmitting] = useState(false);
 
+  const loadAiCases = useCallback(async () => {
+    setAiLoading(true);
+    setAiError('');
+    try {
+      const res = await api.get('/ai/escalations');
+      const cases = res.cases || [];
+      setAiCases(cases);
+      setCaseNotesDraft((prev) => {
+        const next = { ...prev };
+        for (const item of cases) {
+          if (next[item.id] === undefined) {
+            next[item.id] = item.review_notes || '';
+          }
+        }
+        return next;
+      });
+    } catch (err) {
+      setAiError(err.message || 'Failed to load escalated AI cases');
+    } finally {
+      setAiLoading(false);
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -124,6 +161,7 @@ export default function ExtensionPage() {
         api.get('/extension/advisories'),
         api.get('/farmers'),
         api.get('/geography/tree'),
+        loadAiCases(),
       ]);
       setVisits(visitsRes.visits || []);
       setQueries(queriesRes.queries || []);
@@ -135,32 +173,40 @@ export default function ExtensionPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadAiCases]);
 
-  const loadAiCases = useCallback(async () => {
-    setAiLoading(true);
+  const updateAiCase = async (id, status, reviewNotes) => {
+    setAiActionId(id + (status || 'NOTES'));
     setAiError('');
     try {
-      const res = await api.get('/ai/escalations');
-      setAiCases(res.cases || []);
-    } catch (err) {
-      setAiError(err.message || 'Failed to load escalated AI cases');
-    } finally {
-      setAiLoading(false);
-    }
-  }, []);
-
-  const updateAiCase = async (id, status) => {
-    setAiActionId(id + status);
-    setAiError('');
-    try {
-      await api.patch(`/ai/escalations/${id}`, { status });
+      const payload = {};
+      if (status) payload.status = status;
+      if (reviewNotes !== undefined) {
+        payload.review_notes = reviewNotes.trim() || null;
+      }
+      await api.patch(`/ai/escalations/${id}`, payload);
       await loadAiCases();
     } catch (err) {
       setAiError(err.message || 'Could not update case');
     } finally {
       setAiActionId('');
     }
+  };
+
+  const launchVeaPrompt = (promptText) => {
+    setVeaPendingPrompt({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      text: promptText,
+      language: veaLang,
+    });
+    setAiOpen(true);
+  };
+
+  const toggleCaseExpanded = (caseItem) => {
+    setExpandedCaseIds((prev) => ({ ...prev, [caseItem.id]: !prev[caseItem.id] }));
+    setCaseNotesDraft((prev) =>
+      prev[caseItem.id] === undefined ? { ...prev, [caseItem.id]: caseItem.review_notes || '' } : prev,
+    );
   };
 
   useEffect(() => {
@@ -352,6 +398,7 @@ export default function ExtensionPage() {
   };
 
   const openQueriesCount = queries.filter((q) => q.status === 'OPEN').length;
+  const pendingAiCasesCount = aiCases.filter((c) => c.status === 'PENDING').length;
 
   return (
     <div className="space-y-5">
@@ -469,9 +516,18 @@ export default function ExtensionPage() {
           }`}
         >
           <Bot className="h-4 w-4" />
-          VEA Research & AI Cases
-          <span className={`rounded-full px-2 py-0.5 text-sm ${subTab === 'ai' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'}`}>
-            {aiCases.length}
+          VEA Research &amp; AI Cases
+          <span
+            className={`rounded-full px-2 py-0.5 text-sm ${
+              subTab === 'ai'
+                ? 'bg-white/20 text-white'
+                : pendingAiCasesCount > 0
+                  ? 'bg-rose-100 text-rose-700'
+                  : 'bg-slate-100 text-slate-700'
+            }`}
+            title={`${pendingAiCasesCount} pending AI escalation case(s)`}
+          >
+            {pendingAiCasesCount}
           </span>
         </button>
       </div>
@@ -734,64 +790,366 @@ export default function ExtensionPage() {
             <div className="space-y-4">
               <div className="grid gap-4 lg:grid-cols-3">
                 <div className="rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm lg:col-span-1">
-                  <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">VEA Research Workspace</p>
-                  <h3 className="mt-2 text-lg font-bold text-slate-900">Ask PADP AI for field guidance</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">Get updated agronomic and pest-control guidance in English or Hausa. Use it to prepare field advice and share clear steps with farmers.</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                      VEA Research Workspace
+                    </p>
+                    <div
+                      className="inline-flex rounded-lg border border-stone-300 bg-stone-50 p-0.5"
+                      role="group"
+                      aria-label="VEA Research AI language"
+                    >
+                      {['en', 'ha'].map((langOption) => (
+                        <button
+                          key={langOption}
+                          type="button"
+                          onClick={() => setVeaLang(langOption)}
+                          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                            veaLang === langOption
+                              ? 'bg-emerald-800 text-white'
+                              : 'text-slate-700 hover:bg-white'
+                          }`}
+                        >
+                          {langOption === 'en' ? 'English' : 'Hausa'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <h3 className="mt-2 text-lg font-bold text-slate-900">
+                    Ask PADP AI for field guidance
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    Get updated agronomic and pest-control guidance in English or Hausa. Select a
+                    quick topic below to launch a VEA research session immediately.
+                  </p>
                   <div className="mt-4 space-y-2">
-                    {['Integrated Pest Management for Irish potato and tomato', 'Safe pesticide application and PPE checklist', 'Post-harvest handling for maize and vegetables', 'Soil and ridge conservation on Plateau slopes'].map((tip) => (
-                      <div key={tip} className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-slate-700">{tip}</div>
+                    {VEA_QUICK_PROMPTS.map((tip) => (
+                      <button
+                        key={tip}
+                        type="button"
+                        onClick={() => launchVeaPrompt(tip)}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-left text-sm font-medium text-slate-800 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-700/25"
+                      >
+                        <span>{tip}</span>
+                        <ArrowUpRight className="h-4 w-4 shrink-0 text-emerald-700" />
+                      </button>
                     ))}
                   </div>
-                  <button type="button" onClick={() => setAiOpen(true)} className="btn-primary mt-4 w-full">
+                  <button
+                    type="button"
+                    onClick={() => setAiOpen(true)}
+                    className="btn-primary mt-4 w-full"
+                  >
                     <Bot className="h-4 w-4" /> Open VEA Research AI
                   </button>
                 </div>
 
                 <div className="rounded-2xl border border-[#E7E5DF] bg-white shadow-sm lg:col-span-2">
-                  <div className="flex items-center justify-between gap-3 px-5 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                     <div>
-                      <h3 className="text-base font-semibold text-slate-900">Escalated Farmer AI Cases</h3>
-                      <p className="text-sm text-slate-500">Cases logged for Block VEA review.</p>
+                      <h3 className="text-base font-semibold text-slate-900">
+                        Escalated Farmer AI Cases
+                      </h3>
+                      <p className="text-sm text-slate-500">
+                        {pendingAiCasesCount} pending • {aiCases.length} total cases logged for
+                        Block VEA review.
+                      </p>
                     </div>
-                    <button type="button" onClick={loadAiCases} className="btn-secondary min-h-[40px] px-3 py-2 text-sm">Refresh</button>
+                    <button
+                      type="button"
+                      onClick={loadAiCases}
+                      className="btn-secondary min-h-[40px] px-3 py-2 text-sm"
+                    >
+                      Refresh
+                    </button>
                   </div>
-                  {aiError && <div className="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{aiError}</div>}
+                  {aiError && (
+                    <div className="mx-4 mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                      {aiError}
+                    </div>
+                  )}
                   {aiLoading ? (
                     <div className="p-8 text-sm text-slate-500">Loading AI cases...</div>
                   ) : aiCases.length === 0 ? (
                     <div className="p-8 text-sm text-slate-500">No escalated AI cases yet.</div>
                   ) : (
                     <div className="space-y-3 p-4 pt-0">
-                      {aiCases.map((c) => (
-                        <div key={c.id} className="rounded-xl border border-stone-200 p-4">
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="font-semibold text-slate-900">{c.case_ref}</p>
-                                <StatusBadge value={c.status} />
-                                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{c.preferred_language === 'ha' ? 'Hausa' : 'English'}</span>
+                      {aiCases.map((c) => {
+                        const isExpanded = Boolean(expandedCaseIds[c.id]);
+                        const diag = c.diagnosis_json || {};
+                        const nonChemical =
+                          Array.isArray(diag.non_chemical_first) && diag.non_chemical_first.length > 0
+                            ? diag.non_chemical_first
+                            : diag.pesticide_input_guidance?.non_chemical_first || [];
+                        const immediateActions = diag.immediate_actions || [];
+                        const activeIngredients =
+                          diag.pesticide_input_guidance?.recommended_active_ingredients || [];
+                        const safeUseNotes = diag.pesticide_input_guidance?.safe_use_notes || [];
+                        const notesValue =
+                          caseNotesDraft[c.id] !== undefined
+                            ? caseNotesDraft[c.id]
+                            : c.review_notes || '';
+
+                        return (
+                          <div key={c.id} className="rounded-xl border border-stone-200 bg-white p-4">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="font-mono text-sm font-bold text-slate-900">
+                                    {c.case_ref}
+                                  </p>
+                                  <StatusBadge value={c.status} />
+                                  <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                                    {c.preferred_language === 'ha' ? 'Hausa' : 'English'}
+                                  </span>
+                                  {!c.zone_id && (
+                                    <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                                      Zone Unassigned
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 text-sm text-slate-600">
+                                  {c.farmer_name || 'Public Farmer'}
+                                  {c.farmer_phone ? ` • ${c.farmer_phone}` : ''}
+                                  {c.zone_name ? ` • ${c.zone_name}` : ''}
+                                  {c.block_name ? ` / ${c.block_name}` : ''}
+                                </p>
                               </div>
-                              <p className="mt-1 text-sm text-slate-600">{c.farmer_name || 'Farmer'} {c.farmer_phone ? `• ${c.farmer_phone}` : ''} {c.zone_name ? `• ${c.zone_name}` : ''}{c.block_name ? ` / ${c.block_name}` : ''}</p>
+                              <div className="flex items-center gap-2">
+                                <p className="text-xs text-slate-500">{formatDate(c.created_at)}</p>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleCaseExpanded(c)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
+                                >
+                                  {isExpanded ? 'Hide Details' : 'Inspect & Review'}
+                                  {isExpanded ? (
+                                    <ChevronUp className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <ChevronDown className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              </div>
                             </div>
-                            <p className="text-xs text-slate-500">{formatDate(c.created_at)}</p>
-                          </div>
-                          <p className="mt-3 text-sm text-slate-800"><span className="font-semibold">Question:</span> {c.question}</p>
-                          <p className="mt-2 text-sm text-slate-700"><span className="font-semibold">AI summary:</span> {c.ai_response_summary}</p>
-                          {c.diagnosis_json?.likely_issue && (
-                            <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-slate-700">
-                              <p><span className="font-semibold">Likely issue:</span> {c.diagnosis_json.likely_issue} ({c.diagnosis_json.confidence || 'Low'})</p>
-                            </div>
-                          )}
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {c.status !== 'IN_REVIEW' && c.status !== 'RESOLVED' && (
-                              <button type="button" disabled={aiActionId===c.id+'IN_REVIEW'} onClick={() => updateAiCase(c.id, 'IN_REVIEW')} className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs">Mark In Review</button>
+
+                            <p className="mt-3 text-sm text-slate-800">
+                              <span className="font-semibold">Question:</span> {c.question}
+                            </p>
+                            <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
+                              <span className="font-semibold">AI summary:</span>{' '}
+                              {c.ai_response_summary}
+                            </p>
+
+                            {diag.likely_issue && (
+                              <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-slate-700">
+                                <p>
+                                  <span className="font-semibold text-slate-900">Likely issue:</span>{' '}
+                                  {diag.likely_issue}{' '}
+                                  <span className="ml-1 inline-flex rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-stone-300">
+                                    {diag.confidence || 'Low'} confidence
+                                  </span>
+                                </p>
+                                {diag.confidence_note && (
+                                  <p className="mt-1 text-xs text-slate-600">
+                                    {diag.confidence_note}
+                                  </p>
+                                )}
+                              </div>
                             )}
-                            {c.status !== 'RESOLVED' && (
-                              <button type="button" disabled={aiActionId===c.id+'RESOLVED'} onClick={() => updateAiCase(c.id, 'RESOLVED')} className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs">Mark Resolved</button>
+
+                            {c.review_notes && !isExpanded && (
+                              <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-sm text-emerald-950">
+                                <span className="font-semibold">VEA Review Notes: </span>
+                                {c.review_notes}
+                                {c.assigned_officer_name && (
+                                  <span className="ml-2 text-xs text-emerald-800">
+                                    — {c.assigned_officer_name}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {isExpanded && (
+                              <div className="mt-3 space-y-3 rounded-xl bg-stone-50 p-3.5">
+                                {(nonChemical.length > 0 ||
+                                  immediateActions.length > 0 ||
+                                  activeIngredients.length > 0 ||
+                                  safeUseNotes.length > 0) && (
+                                  <div className="grid gap-3 md:grid-cols-2">
+                                    <div className="rounded-lg border border-stone-200 bg-white p-3">
+                                      <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                                        Immediate Field Actions
+                                      </p>
+                                      {immediateActions.length > 0 ? (
+                                        <ul className="mt-1.5 space-y-1 text-sm text-slate-700">
+                                          {immediateActions.map((step, idx) => (
+                                            <li key={idx}>• {step}</li>
+                                          ))}
+                                        </ul>
+                                      ) : (
+                                        <p className="mt-1 text-xs text-slate-500">
+                                          None recorded.
+                                        </p>
+                                      )}
+
+                                      {nonChemical.length > 0 && (
+                                        <div className="mt-3 rounded-lg bg-emerald-50/70 p-2.5">
+                                          <p className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+                                            Non-Chemical / IPM First
+                                          </p>
+                                          <ul className="mt-1 space-y-1 text-sm text-slate-700">
+                                            {nonChemical.map((step, idx) => (
+                                              <li key={idx}>• {step}</li>
+                                            ))}
+                                          </ul>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    <div className="rounded-lg border border-stone-200 bg-white p-3">
+                                      <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                                        Pesticide &amp; Input Guidance
+                                      </p>
+                                      <p className="mt-1.5 text-xs font-semibold text-slate-600">
+                                        Active Ingredients / Types:
+                                      </p>
+                                      {activeIngredients.length > 0 ? (
+                                        <ul className="mt-1 space-y-1 text-sm text-slate-700">
+                                          {activeIngredients.map((item, idx) => (
+                                            <li key={idx}>• {item}</li>
+                                          ))}
+                                        </ul>
+                                      ) : (
+                                        <p className="mt-1 text-xs text-slate-500">
+                                          None recorded.
+                                        </p>
+                                      )}
+
+                                      <p className="mt-2.5 text-xs font-semibold text-slate-600">
+                                        PPE &amp; Safe-Use Notes:
+                                      </p>
+                                      {safeUseNotes.length > 0 ? (
+                                        <ul className="mt-1 space-y-1 text-sm text-slate-700">
+                                          {safeUseNotes.map((note, idx) => (
+                                            <li key={idx}>• {note}</li>
+                                          ))}
+                                        </ul>
+                                      ) : (
+                                        <p className="mt-1 text-xs text-slate-500">
+                                          None recorded.
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {diag.when_to_escalate && (
+                                  <p className="text-xs text-slate-600">
+                                    <span className="font-semibold text-slate-800">
+                                      Escalation guidance:
+                                    </span>{' '}
+                                    {diag.when_to_escalate}
+                                  </p>
+                                )}
+
+                                <div className="rounded-lg border border-stone-200 bg-white p-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <label
+                                      htmlFor={`case-notes-${c.id}`}
+                                      className="text-xs font-bold uppercase tracking-wide text-slate-700"
+                                    >
+                                      VEA Field Verification &amp; Review Notes
+                                    </label>
+                                    {c.assigned_officer_name && (
+                                      <span className="text-xs text-slate-500">
+                                        Assigned: {c.assigned_officer_name}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <textarea
+                                    id={`case-notes-${c.id}`}
+                                    rows={3}
+                                    value={notesValue}
+                                    onChange={(e) =>
+                                      setCaseNotesDraft((prev) => ({
+                                        ...prev,
+                                        [c.id]: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Record field confirmation findings, farm visit date, or advice shared with the farmer..."
+                                    className="input-field mt-2 min-h-[76px] py-2 text-sm"
+                                  />
+                                  <div className="mt-2.5 flex flex-wrap gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(aiActionId)}
+                                      onClick={() => updateAiCase(c.id, undefined, notesValue)}
+                                      className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs"
+                                    >
+                                      {aiActionId === c.id + 'NOTES'
+                                        ? 'Saving...'
+                                        : 'Save Review Notes'}
+                                    </button>
+                                    {c.status !== 'IN_REVIEW' && c.status !== 'RESOLVED' && (
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(aiActionId)}
+                                        onClick={() => updateAiCase(c.id, 'IN_REVIEW', notesValue)}
+                                        className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs"
+                                      >
+                                        {aiActionId === c.id + 'IN_REVIEW'
+                                          ? 'Updating...'
+                                          : 'Mark In Review'}
+                                      </button>
+                                    )}
+                                    {c.status !== 'RESOLVED' && (
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(aiActionId)}
+                                        onClick={() => updateAiCase(c.id, 'RESOLVED', notesValue)}
+                                        className="btn-primary min-h-[36px] px-3 py-1.5 text-xs"
+                                      >
+                                        {aiActionId === c.id + 'RESOLVED'
+                                          ? 'Updating...'
+                                          : 'Mark Resolved'}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {!isExpanded && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {c.status !== 'IN_REVIEW' && c.status !== 'RESOLVED' && (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(aiActionId)}
+                                    onClick={() => updateAiCase(c.id, 'IN_REVIEW', notesValue)}
+                                    className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs"
+                                  >
+                                    {aiActionId === c.id + 'IN_REVIEW'
+                                      ? 'Updating...'
+                                      : 'Mark In Review'}
+                                  </button>
+                                )}
+                                {c.status !== 'RESOLVED' && (
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(aiActionId)}
+                                    onClick={() => updateAiCase(c.id, 'RESOLVED', notesValue)}
+                                    className="btn-primary min-h-[36px] px-3 py-1.5 text-xs"
+                                  >
+                                    {aiActionId === c.id + 'RESOLVED'
+                                      ? 'Updating...'
+                                      : 'Mark Resolved'}
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1275,7 +1633,14 @@ export default function ExtensionPage() {
         </form>
       </Modal>
 
-      <AskPadpAiDrawer open={aiOpen} onClose={() => setAiOpen(false)} initialLanguage="en" mode="vea" />
+      <AskPadpAiDrawer
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        initialLanguage={veaLang}
+        mode="vea"
+        pendingPrompt={veaPendingPrompt}
+        onPromptConsumed={() => setVeaPendingPrompt(null)}
+      />
     </div>
   );
 }

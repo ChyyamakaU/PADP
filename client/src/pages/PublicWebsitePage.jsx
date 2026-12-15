@@ -209,20 +209,6 @@ const QUICK_ACTIONS = [
   },
   {
     number: '02',
-    title: 'Ask PADP AI',
-    pill: '24/7 FARMER SUPPORT • ENGLISH & HAUSA',
-    summary:
-      'Ask farming questions anytime and get clear extension guidance when a VEA is not nearby. You can also upload a crop photo for pest or disease diagnosis.',
-    highlights: [
-      'Answers common farming and PADP extension questions in English or Hausa',
-      'Crop photo diagnosis with practical next steps',
-      'Option to log a case for Block VEA review',
-    ],
-    ctaLabel: 'Ask PADP AI',
-    action: 'ask-ai',
-  },
-  {
-    number: '03',
     title: 'Read Crop Advisories',
     pill: 'SEASONAL EXTENSION BULLETINS',
     summary:
@@ -236,7 +222,7 @@ const QUICK_ACTIONS = [
     href: '#advisories',
   },
   {
-    number: '04',
+    number: '03',
     title: 'Training & WIA Programmes',
     pill: 'FIELD DEMONSTRATIONS & WOMEN IN AGRICULTURE',
     summary:
@@ -248,6 +234,34 @@ const QUICK_ACTIONS = [
     ],
     ctaLabel: 'View programmes',
     href: '#programmes',
+  },
+  {
+    number: '04',
+    title: 'Find Your Zone & LGA',
+    pill: '3 AGRICULTURAL ZONES • 17 LGAS',
+    summary:
+      'Locate your agricultural zone, zonal headquarters, and local Village Extension Agent coverage across Northern, Central, and Southern Plateau.',
+    highlights: [
+      'Northern Zone (Jos), Central Zone (Pankshin), and Southern Zone (Shendam)',
+      'Full directory of all 17 Local Government Areas',
+      'Direct connection to zonal extension coordination offices',
+    ],
+    ctaLabel: 'Explore coverage',
+    href: '#coverage',
+  },
+  {
+    number: '05',
+    title: 'Get Help',
+    pill: '24/7 BILINGUAL AI EXTENSION DESK',
+    summary:
+      'Ask farming questions in English or Hausa, upload a crop photo for instant pest and disease guidance, or escalate complex field issues to a Block Village Extension Agent (VEA).',
+    highlights: [
+      'Instant bilingual farming support in English and Hausa',
+      'Crop pest and disease photo diagnosis with immediate field actions',
+      'One-click escalation to your Block Village Extension Agent (VEA)',
+    ],
+    ctaLabel: 'Get help now',
+    action: 'ask-ai',
   },
 ];
 const CATEGORY_LABELS = {
@@ -994,7 +1008,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
               {/* Left Column — Interactive Numbered Action List */}
               <div
-                className="flex flex-col gap-3 lg:col-span-5"
+                className="flex flex-col space-y-2.5 lg:col-span-5"
                 role="tablist"
                 aria-label="Quick access actions"
               >
@@ -1008,7 +1022,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                       aria-selected={isActive}
                       onClick={() => setActiveQuickAction(index)}
                       onFocus={() => setActiveQuickAction(index)}
-                      className={`flex w-full flex-1 items-center justify-between gap-3 rounded-xl border px-5 py-4 text-left transition-colors ${
+                      className={`flex w-full flex-1 items-center justify-between gap-3 rounded-xl border px-5 py-3.5 text-left transition-colors ${
                         isActive
                           ? 'border-emerald-800 bg-emerald-800 text-white'
                           : 'border-stone-200 bg-white text-slate-900 hover:bg-stone-50'
@@ -1936,7 +1950,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         <span>Ask PADP AI</span>
       </button>
 
-      <AskPadpAiDrawer open={askAiOpen} onClose={() => setAskAiOpen(false)} />
+      <AskPadpAiDrawer
+        open={askAiOpen}
+        onClose={() => setAskAiOpen(false)}
+        zones={overview?.zones || []}
+      />
     </div>
   );
 }

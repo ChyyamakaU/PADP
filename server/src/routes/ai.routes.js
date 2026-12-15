@@ -7,7 +7,7 @@ import { authenticate, requireRoles } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateCaseRef, normalizeNigerianPhone } from '../utils/codes.js';
-import { applyGeoScope, assertRecordInGeoScope, createHttpError, validateHierarchyAndScope } from '../utils/scope.js';
+import { createHttpError } from '../utils/scope.js';
 import { buildEscalationSummary, generatePadpAiResponse, parseDataImage } from '../services/aiService.js';
 
 const router = Router();
@@ -40,7 +40,7 @@ const assistSchema = z.object({
   message: z.string().trim().max(4000).optional().default(''),
   image: z.string().trim().max(8_000_000).optional().nullable(),
   mode: z.enum(['farmer', 'vea']).optional().default('farmer'),
-  language: z.enum(['en', 'ha']).optional(),
+  language: z.enum(['en', 'ha', 'auto']).optional(),
   history: z.array(historyItemSchema).max(10).optional().default([]),
   farmer_phone: z.string().trim().max(30).optional().nullable(),
   zone_id: optionalId,
@@ -63,6 +63,7 @@ const escalateSchema = z.object({
   zone_id: optionalId,
   block_id: optionalId,
   diagnosis_case_id: z.union([z.string().uuid(), z.null(), z.literal('')]).optional(),
+  diagnosis_id: z.union([z.string().uuid(), z.null(), z.literal('')]).optional(),
   source: z.enum(['PUBLIC_AI', 'STAFF_AI']).optional().default('PUBLIC_AI'),
 });
 
@@ -157,6 +158,91 @@ function cleanOptionalId(value) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+/**
+ * Validates zone_id and block_id referential integrity and enforces AI table
+ * geographic scope (zone_id / block_id only — ai_diagnosis_cases and
+ * ai_escalation_cases do not have a cell_id column).
+ */
+async function validateAiGeoScope(user, { zone_id = null, block_id = null } = {}) {
+  const zoneId = cleanOptionalId(zone_id);
+  const blockId = cleanOptionalId(block_id);
+
+  if (zoneId !== null) {
+    const zoneRes = await query('SELECT id FROM zones WHERE id = $1 LIMIT 1', [zoneId]);
+    if (zoneRes.rowCount === 0) {
+      throw createHttpError(400, 'Selected zone does not exist');
+    }
+  }
+
+  if (blockId !== null) {
+    if (zoneId === null) {
+      throw createHttpError(400, 'zone_id is required when block_id is provided');
+    }
+    const blockRes = await query('SELECT id, zone_id FROM blocks WHERE id = $1 LIMIT 1', [blockId]);
+    if (blockRes.rowCount === 0) {
+      throw createHttpError(400, 'Selected block does not exist');
+    }
+    if (Number(blockRes.rows[0].zone_id) !== zoneId) {
+      throw createHttpError(400, 'Selected block does not belong to the specified zone');
+    }
+  }
+
+  if (user && user.role !== 'PM') {
+    if (!user.zone_id) {
+      throw createHttpError(403, 'Your account is not assigned to an operational zone');
+    }
+    if (zoneId !== null && zoneId !== Number(user.zone_id)) {
+      throw createHttpError(403, 'Access denied: cannot access outside your assigned zone');
+    }
+    if (user.role === 'FIELD_OFFICER' && user.block_id) {
+      if (blockId !== null && blockId !== Number(user.block_id)) {
+        throw createHttpError(403, 'Access denied: cannot access outside your assigned block');
+      }
+    }
+  }
+
+  return { zone_id: zoneId, block_id: blockId };
+}
+
+function assertEscalationAccess(user, existing) {
+  if (!user) {
+    throw createHttpError(401, 'Authentication required');
+  }
+  if (user.role === 'PM') {
+    return;
+  }
+
+  const existingZoneId = existing.zone_id != null ? Number(existing.zone_id) : null;
+  const existingBlockId = existing.block_id != null ? Number(existing.block_id) : null;
+  const userZoneId = user.zone_id != null ? Number(user.zone_id) : null;
+  const userBlockId = user.block_id != null ? Number(user.block_id) : null;
+
+  if (user.role === 'ZONAL_SUPERVISOR') {
+    if (userZoneId !== null && (existingZoneId === userZoneId || existingZoneId === null)) {
+      return;
+    }
+    throw createHttpError(403, 'Access denied: escalation case is outside your assigned zone');
+  }
+
+  if (user.role === 'FIELD_OFFICER') {
+    if (userBlockId !== null) {
+      const inAssignedBlock = existingBlockId !== null && existingBlockId === userBlockId;
+      const unassignedBlockInScope =
+        existingBlockId === null && (existingZoneId === userZoneId || existingZoneId === null);
+      if (inAssignedBlock || unassignedBlockInScope) {
+        return;
+      }
+      throw createHttpError(403, 'Access denied: escalation case is outside your assigned block');
+    }
+    if (userZoneId !== null && (existingZoneId === userZoneId || existingZoneId === null)) {
+      return;
+    }
+    throw createHttpError(403, 'Access denied: escalation case is outside your assigned zone');
+  }
+
+  throw createHttpError(403, 'Insufficient permissions for this escalation case');
+}
+
 router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(assistSchema), async (req, res, next) => {
   try {
     const user = maybeUser(req);
@@ -178,13 +264,7 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
 
     const zoneId = cleanOptionalId(body.zone_id) ?? (user?.zone_id ? Number(user.zone_id) : null);
     const blockId = cleanOptionalId(body.block_id) ?? (user?.block_id ? Number(user.block_id) : null);
-    if (user) {
-      // enforce geo scope for any supplied zone/block
-      await validateHierarchyAndScope(null, user, { zone_id: zoneId, block_id: blockId, cell_id: null, village_id: null });
-    } else if (zoneId || blockId) {
-      // public caller may only provide valid existing zone/block pair
-      await validateHierarchyAndScope(null, { role: 'PM' }, { zone_id: zoneId, block_id: blockId, cell_id: null, village_id: null });
-    }
+    await validateAiGeoScope(user, { zone_id: zoneId, block_id: blockId });
 
     const normalizedPhone = body.farmer_phone ? normalizeNigerianPhone(body.farmer_phone) : null;
     const aiResult = await generatePadpAiResponse({
@@ -279,11 +359,7 @@ router.post('/escalate', aiEscalateRateLimiter, optionalAuthenticate, validateBo
     const zoneId = cleanOptionalId(body.zone_id) ?? (user?.zone_id ? Number(user.zone_id) : null);
     const blockId = cleanOptionalId(body.block_id) ?? (user?.block_id ? Number(user.block_id) : null);
 
-    if (user) {
-      await validateHierarchyAndScope(null, user, { zone_id: zoneId, block_id: blockId, cell_id: null, village_id: null });
-    } else {
-      await validateHierarchyAndScope(null, { role: 'PM' }, { zone_id: zoneId, block_id: blockId, cell_id: null, village_id: null });
-    }
+    await validateAiGeoScope(user, { zone_id: zoneId, block_id: blockId });
 
     const summary = buildEscalationSummary({
       question: body.question,
@@ -291,8 +367,9 @@ router.post('/escalate', aiEscalateRateLimiter, optionalAuthenticate, validateBo
       diagnosis: body.diagnosis,
     });
 
-    const diagnosisCaseId = body.diagnosis_case_id && uuidSchema.safeParse(body.diagnosis_case_id).success
-      ? body.diagnosis_case_id
+    const rawDiagnosisId = body.diagnosis_case_id || body.diagnosis_id || null;
+    const diagnosisCaseId = rawDiagnosisId && uuidSchema.safeParse(rawDiagnosisId).success
+      ? rawDiagnosisId
       : null;
 
     const created = await withTransaction(async (client) => {
@@ -365,7 +442,35 @@ router.get('/escalations', authenticate, requireRoles('PM', 'ZONAL_SUPERVISOR', 
     await ensureAiTablesOnce();
     const params = [];
     const conditions = [];
-    applyGeoScope(req.user, 'e', params, conditions);
+    const includeUnassigned = String(req.query.include_unassigned ?? 'true').toLowerCase() !== 'false';
+
+    if (req.user.role === 'ZONAL_SUPERVISOR') {
+      if (!req.user.zone_id) {
+        conditions.push('1 = 0');
+      } else {
+        params.push(Number(req.user.zone_id));
+        const zIdx = params.length;
+        conditions.push(includeUnassigned ? `(e.zone_id = $${zIdx} OR e.zone_id IS NULL)` : `e.zone_id = $${zIdx}`);
+      }
+    } else if (req.user.role === 'FIELD_OFFICER') {
+      if (!req.user.zone_id) {
+        conditions.push('1 = 0');
+      } else if (req.user.block_id) {
+        params.push(Number(req.user.zone_id));
+        const zIdx = params.length;
+        params.push(Number(req.user.block_id));
+        const bIdx = params.length;
+        conditions.push(
+          includeUnassigned
+            ? `((e.zone_id = $${zIdx} AND (e.block_id = $${bIdx} OR e.block_id IS NULL)) OR e.zone_id IS NULL)`
+            : `(e.zone_id = $${zIdx} AND e.block_id = $${bIdx})`,
+        );
+      } else {
+        params.push(Number(req.user.zone_id));
+        const zIdx = params.length;
+        conditions.push(includeUnassigned ? `(e.zone_id = $${zIdx} OR e.zone_id IS NULL)` : `e.zone_id = $${zIdx}`);
+      }
+    }
 
     if (typeof req.query.status === 'string' && ['PENDING', 'IN_REVIEW', 'RESOLVED'].includes(req.query.status.toUpperCase())) {
       params.push(req.query.status.toUpperCase());
@@ -410,11 +515,14 @@ router.patch('/escalations/:id', authenticate, requireRoles('PM', 'ZONAL_SUPERVI
       const existingRes = await client.query('SELECT * FROM ai_escalation_cases WHERE id = $1 LIMIT 1', [caseId]);
       if (existingRes.rowCount === 0) throw createHttpError(404, 'Escalation case not found');
       const existing = existingRes.rows[0];
-      assertRecordInGeoScope(req.user, existing, 'escalation case');
+      assertEscalationAccess(req.user, existing);
 
       const nextStatus = status ?? existing.status;
       const nextNotes = review_notes !== undefined ? review_notes : existing.review_notes;
-      const nextAssigned = assigned_officer_id !== undefined ? assigned_officer_id : existing.assigned_officer_id;
+      const nextAssigned =
+        assigned_officer_id !== undefined
+          ? assigned_officer_id
+          : existing.assigned_officer_id || req.user.id;
 
       if (nextAssigned) {
         const officerRes = await client.query('SELECT id FROM users WHERE id = $1 AND is_active = TRUE LIMIT 1', [nextAssigned]);

@@ -24,10 +24,23 @@ function normalizeMode(mode) {
 }
 
 function normalizeLanguage(language, message = '') {
-  if (language === 'ha' || language === 'en') return language;
-  // light heuristic: if message contains common Hausa words, reply in Hausa
-  const haHints = /\b(ina|yaya|wata|wani|me|don|ciki|gona|shuka|kwari|cutar|amu|noma|sannu|lafiya|da|ba|ne|ce|za|ga|kai|kana)\b/i;
-  return haHints.test(String(message)) ? 'ha' : 'en';
+  if (language === 'ha') return 'ha';
+  if (language === 'en') return 'en';
+
+  const text = String(message || '').trim();
+  if (!text) return 'en';
+
+  // Strong Hausa greeting, question, and Plateau agricultural cues
+  const haStrongHints = /\b(sannu|ina\s+kwana|ina\s+wuni|me\s+ya\s*sa|ta\s+yaya|don\s+allah|amfanin\s+gona|gona|gonaki|masara|dankali|tumatir|kabeji|shinkafa|kwari|cuta|cutar|cututtuka|taki|shuka|noma|ruwa|yaya|yadda|magani|maganin|ganye|ganyen|manomi|manoma|shawara|taimako|tambaya|damina|rani|girbi|lafiya|dawa|gero|gyada|wake|tsiro|tsirrai|hoton|kasa)\b/i;
+  if (haStrongHints.test(text)) return 'ha';
+
+  // Secondary Hausa grammatical words (require at least 2 distinct matches to avoid English false positives)
+  const haSecondaryMatches = text.match(/\b(ina|kana|muna|suna|wani|wata|cikin|ciki|kuma|amma|saboda|yanzu|domin|shin|nawa|zamu|zaka|zaki|duba)\b/gi);
+  if (haSecondaryMatches && new Set(haSecondaryMatches.map((w) => w.toLowerCase())).size >= 2) {
+    return 'ha';
+  }
+
+  return 'en';
 }
 
 function buildSystemInstruction({ mode, language }) {
@@ -115,21 +128,48 @@ function extractJsonObject(text) {
   }
 }
 
+function looksLikeJsonPayload(text) {
+  const t = String(text || '').trim();
+  if (!t) return false;
+  return (
+    t.startsWith('{') ||
+    t.startsWith('```') ||
+    /"reply"\s*:/.test(t) ||
+    /"diagnosis"\s*:/.test(t)
+  );
+}
+
+function salvagePartialReply(text) {
+  if (typeof text !== 'string') return '';
+  const match = text.match(/"reply"\s*:\s*"((?:\\.|[^"\\])*)"/);
+  if (!match) return '';
+  try {
+    return JSON.parse(`"${match[1]}"`).trim();
+  } catch {
+    return match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').trim();
+  }
+}
+
 function normalizeDiagnosis(d, hasImage) {
   if (!hasImage || !d || typeof d !== 'object') return null;
   const safeArr = (v, max = 6) => Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, max) : [];
   const confRaw = String(d.confidence || '').toLowerCase();
   const confidence = confRaw.includes('high') ? 'High' : confRaw.includes('medium') ? 'Medium' : 'Low';
   const pig = d.pesticide_input_guidance && typeof d.pesticide_input_guidance === 'object' ? d.pesticide_input_guidance : {};
+  const nonChemicalFirst = safeArr(
+    d.non_chemical_first || d.nonChemicalFirst || pig.non_chemical_first || pig.nonChemicalFirst,
+    6,
+  );
   return {
     likely_issue: String(d.likely_issue || d.likelyIssue || 'Possible crop stress / pest or disease (needs confirmation)').slice(0, 200),
     confidence,
     confidence_note: String(d.confidence_note || d.confidenceNote || 'This is an AI-assisted guide. Confirm in the field with a local VEA before major action.').slice(0, 300),
     immediate_actions: safeArr(d.immediate_actions || d.immediateActions, 6),
+    non_chemical_first: nonChemicalFirst,
     pesticide_input_guidance: {
       recommended_active_ingredients: safeArr(pig.recommended_active_ingredients || pig.recommendedActiveIngredients, 6),
       safe_use_notes: safeArr(pig.safe_use_notes || pig.safeUseNotes, 8),
-      non_chemical_first: safeArr(pig.non_chemical_first || pig.nonChemicalFirst, 6),
+      non_chemical_first: nonChemicalFirst,
     },
     when_to_escalate: String(d.when_to_escalate || d.whenToEscalate || 'Escalate to your Block VEA/Zonal Office if damage spreads, you are unsure, or safe treatment is unclear.').slice(0, 300),
   };
@@ -177,14 +217,21 @@ export async function generatePadpAiResponse({ message, imageDataUrl, mode, lang
       systemInstruction,
       temperature: 0.4,
       topP: 0.9,
-      maxOutputTokens: 900,
+      maxOutputTokens: 2048,
       responseMimeType: 'application/json',
     },
   });
 
   const text = typeof response?.text === 'string' ? response.text : (response?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n');
   const parsed = extractJsonObject(text || '');
-  const reply = String(parsed?.reply || (parsed ? '' : text) || '').trim();
+  let reply = '';
+  if (parsed && typeof parsed === 'object') {
+    reply = String(parsed.reply || '').trim();
+  } else if (looksLikeJsonPayload(text)) {
+    reply = salvagePartialReply(text);
+  } else {
+    reply = String(text || '').trim();
+  }
   const diagnosis = normalizeDiagnosis(parsed?.diagnosis, hasImage);
 
   if (!reply && !diagnosis) {
