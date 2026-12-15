@@ -125,17 +125,6 @@ function isModelNotFoundError(meta) {
   );
 }
 
-function isThinkingConfigError(meta) {
-  const combined = `${meta.code} ${meta.safeMessage}`.toUpperCase();
-  return (
-    combined.includes('THINKINGCONFIG') ||
-    combined.includes('THINKING_CONFIG') ||
-    combined.includes('THINKINGBUDGET') ||
-    combined.includes('THINKING_BUDGET') ||
-    (meta.status === 400 && combined.includes('THINKING'))
-  );
-}
-
 function isTimeoutError(error, meta) {
   const combined = `${meta.code} ${meta.safeMessage}`.toUpperCase();
   return (
@@ -350,8 +339,8 @@ export async function generateExtensionReply({
     const candidateModel = candidates[i];
     lastModel = candidateModel;
 
-    const invokeModel = (includeThinkingConfig) =>
-      runWithTimeout(
+    try {
+      response = await runWithTimeout(
         (abortSignal) =>
           ai.models.generateContent({
             model: candidateModel,
@@ -359,34 +348,17 @@ export async function generateExtensionReply({
             config: {
               systemInstruction,
               temperature: 0.3,
-              topP: 0.9,
               maxOutputTokens: 1024,
               responseMimeType: 'application/json',
               abortSignal,
-              ...(includeThinkingConfig ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
             },
           }),
         GEMINI_ATTEMPT_TIMEOUT_MS,
       );
-
-    try {
-      response = await invokeModel(true);
       usedModel = candidateModel;
       lastError = null;
       break;
     } catch (err) {
-      const meta = extractGeminiErrorMeta(err);
-      if (isThinkingConfigError(meta)) {
-        try {
-          response = await invokeModel(false);
-          usedModel = candidateModel;
-          lastError = null;
-          break;
-        } catch (retryErr) {
-          err = retryErr;
-        }
-      }
-
       lastError = err;
       const finalMeta = extractGeminiErrorMeta(err);
       console.error('[PADP AI Error]', {
