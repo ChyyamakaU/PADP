@@ -39,8 +39,13 @@ const UI_TEXT = {
     caseRefLabel: 'Case Reference',
     noReply: 'No response received.',
     error: 'PADP AI could not respond right now. Please try again.',
+    escalateError: 'Could not log case for Block VEA review.',
+    imageError: 'Could not process image.',
     photoReady: 'Photo ready for diagnosis',
     langLabel: 'Language',
+    closeAria: 'Close',
+    dismissErrorAria: 'Dismiss error',
+    confidenceLabels: { High: 'High', Medium: 'Medium', Low: 'Low' },
   },
   ha: {
     title: 'Tambayi PADP AI',
@@ -69,8 +74,13 @@ const UI_TEXT = {
     caseRefLabel: 'Lambar Case',
     noReply: 'Ba a samu amsa ba.',
     error: 'PADP AI bai iya amsawa yanzu ba. Sake gwadawa.',
+    escalateError: 'Ba a iya tura wannan case ga Block VEA ba.',
+    imageError: 'Ba a iya sarrafa hoton ba.',
     photoReady: 'Hoto ya shirya don dubawa',
     langLabel: 'Harshe',
+    closeAria: 'Rufe',
+    dismissErrorAria: 'Rufe sanarwar kuskure',
+    confidenceLabels: { High: 'Babba', Medium: 'Matsakaici', Low: 'Karami' },
   },
 };
 
@@ -180,7 +190,7 @@ function DiagnosisCard({
       });
       setFormOpen(false);
     } catch (err) {
-      setFormError(err?.message || 'Could not log case for Block VEA review.');
+      setFormError(err?.message || t.escalateError);
     }
   };
 
@@ -191,7 +201,7 @@ function DiagnosisCard({
           {lang === 'ha' ? 'Sakamakon duba amfanin gona' : 'Crop diagnosis'}
         </p>
         <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${confClass}`}>
-          {diagnosis.confidence || 'Low'}
+          {t.confidenceLabels?.[diagnosis.confidence || 'Low'] || diagnosis.confidence || 'Low'}
         </span>
       </div>
       <p className="mt-2 text-sm text-slate-800">
@@ -442,6 +452,11 @@ export default function AskPadpAiDrawer({
   const activeZones = providedZones.length > 0 ? providedZones : publicZones;
 
   useEffect(() => {
+    setLanguage(initialLanguage);
+    setLanguagePinned(initialLanguage === 'ha');
+  }, [initialLanguage]);
+
+  useEffect(() => {
     if (open) {
       setLanguage(initialLanguage);
       setLanguagePinned(initialLanguage === 'ha');
@@ -519,7 +534,7 @@ export default function AskPadpAiDrawer({
       setImageDataUrl(compressed);
       setImageName(file.name);
     } catch (e) {
-      setError(e.message || 'Could not process image.');
+      setError(e.message || t.imageError);
     }
   };
 
@@ -622,7 +637,7 @@ export default function AskPadpAiDrawer({
       const caseRef = res?.case?.case_ref || 'LOGGED';
       setEscalatedRefs((prev) => ({ ...prev, [msg.id]: caseRef }));
     } catch (e) {
-      setError(e.message || 'Could not log case for VEA review.');
+      setError(e.message || t.escalateError);
       throw e;
     } finally {
       setEscalatingId('');
@@ -675,7 +690,7 @@ export default function AskPadpAiDrawer({
               type="button"
               onClick={onClose}
               className="rounded-lg p-2 text-slate-500 hover:bg-stone-100 hover:text-slate-800"
-              aria-label="Close"
+              aria-label={t.closeAria}
             >
               <X className="h-5 w-5" />
             </button>
@@ -749,7 +764,7 @@ export default function AskPadpAiDrawer({
                 type="button"
                 onClick={() => setError('')}
                 className="shrink-0 rounded-md p-0.5 text-red-600 hover:bg-red-100 hover:text-red-900"
-                aria-label="Dismiss error"
+                aria-label={t.dismissErrorAria}
               >
                 <X className="h-4 w-4" />
               </button>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Sprout } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { LanguageProvider } from './context/LanguageContext.jsx';
 import Layout from './components/Layout.jsx';
 import PublicWebsitePage from './pages/PublicWebsitePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
@@ -76,7 +77,11 @@ function AppShell() {
   }
 
   if (viewMode === 'public') {
-    return <PublicWebsitePage onOpenPortal={openPortal} />;
+    return (
+      <LanguageProvider>
+        <PublicWebsitePage onOpenPortal={openPortal} />
+      </LanguageProvider>
+    );
   }
 
   if (!user) {

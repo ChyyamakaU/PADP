@@ -17,31 +17,26 @@ import {
 import { api } from '../api/client.js';
 import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
+import {
+  formatLocalizedValidationBanner,
+  translateValidationMessage,
+} from '../i18n/translations.js';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
 import VillageCombobox from '../components/VillageCombobox.jsx';
 import { formatLgaDisplayName, getVillagesForLga } from '../data/plateauVillages.js';
 import {
-  PUBLIC_FIELD_LABELS,
   PUBLIC_FIELD_ORDER,
   extractServerFieldErrors,
   focusFirstInvalidField,
-  formatValidationBannerMessage,
   getRegistrationInputClass,
   hasImmediateInvalidInput,
   normalizePhoneForValidation,
   validatePublicRegistrationField,
   validatePublicRegistrationForm,
 } from '../utils/farmerRegistrationValidation.js';
-
-const NAV_LINKS = [
-  { href: '#top', label: 'Home' },
-  { href: '#mission', label: 'Mission' },
-  { href: '#coverage', label: 'Coverage' },
-  { href: '#advisories', label: 'Advisories' },
-  { href: '#programmes', label: 'Programmes' },
-];
 
 const INSTITUTIONAL_PARTNERS = [
   {
@@ -80,198 +75,6 @@ const INSTITUTIONAL_PARTNERS = [
   },
 ];
 
-const PADP_DISCIPLINES = [
-  {
-    id: 'crops',
-    name: 'Crops',
-    headline: 'Modern Climate-Smart Crop Agronomy',
-    description:
-      'Practical guidance on ridge spacing, crop rotation, and field scouting for Irish potato, maize, acha, and rice.',
-    highlights: [
-      'Contour ridge spacing and drainage for heavy rains',
-      'Early-morning scouting to spot blight and pests early',
-      'Hands-on learning at contact-farmer demonstration plots',
-    ],
-    seasonalGuidance:
-      'Field demonstrations on ridge drainage and early pest scouting are running across Northern, Central, and Southern zones.',
-  },
-  {
-    id: 'livestock',
-    name: 'Livestock',
-    headline: 'Productive Smallholder Livestock Systems',
-    description:
-      'Hands-on support for organized housing, shelter hygiene, pasture care, and early disease reporting for cattle, poultry, sheep, and goats.',
-    highlights: [
-      'Clean livestock housing ventilation and biosecurity routines',
-      'Dry-season fodder conservation and residue feeding',
-      'Early field referral for signs of animal illness',
-    ],
-    seasonalGuidance:
-      'Zonal officers are holding dry-season fodder planning and shelter hygiene sessions across all three agricultural zones.',
-  },
-  {
-    id: 'agroforestry',
-    name: 'Agroforestry',
-    headline: 'Trees & Farms for Resilient Landscapes',
-    description:
-      'Combining productive trees, windbreaks, and soil-holding vegetation alongside food crops to protect Plateau highland slopes.',
-    highlights: [
-      'Boundary windbreaks to reduce soil and water erosion',
-      'Watershed protection on highland and valley plots',
-      'Long-term shade and micro-climate farm stewardship',
-    ],
-    seasonalGuidance:
-      'Slope-protection and boundary tree walk-throughs are active across Northern, Central, and Southern farming communities.',
-  },
-  {
-    id: 'home-economics',
-    name: 'Home & Rural Economics',
-    headline: 'Women in Agriculture (WIA) & Value Addition',
-    description:
-      'Helping women farmers and rural households add value through hygienic processing, solar drying, grading, and group record-keeping.',
-    highlights: [
-      'WIA post-harvest processing and clean packaging clinics',
-      'Household nutrition planning using local Plateau staples',
-      'Cooperative bookkeeping and collective market readiness',
-    ],
-    seasonalGuidance:
-      'WIA extension desks are running post-harvest sorting, solar drying, and cooperative record-keeping clinics statewide.',
-  },
-  {
-    id: 'horticulture',
-    name: 'Horticulture',
-    headline: 'Year-Round Highland Vegetable & Fruit Care',
-    description:
-      'Raised-bed nursery care, mulching, and careful harvesting for tomatoes, cabbages, carrots, green beans, and orchard crops.',
-    highlights: [
-      'Raised beds and mulching to retain soil moisture',
-      'Gentle harvesting and sorting to cut spoilage',
-      'Seasonal scheduling for stronger market windows',
-    ],
-    seasonalGuidance:
-      'Extension agents are demonstrating raised-bed moisture retention and gentle vegetable handling across all three zones.',
-  },
-  {
-    id: 'engineering',
-    name: 'Engineering',
-    headline: 'Land Conservation & Rural Water Management',
-    description:
-      'Simple farm engineering practices covering graded furrow layouts, erosion-control bunds, and hygienic post-harvest drying floors.',
-    highlights: [
-      'Graded furrow layouts for dry-season water conservation',
-      'Contour bunding to stabilize sloped highland plots',
-      'Clean threshing and drying floor setup guidance',
-    ],
-    seasonalGuidance:
-      'Technical extension teams are guiding farmer groups on contour bunding and clean drying-floor layouts statewide.',
-  },
-  {
-    id: 'extension',
-    name: 'Extension Services Delivery',
-    headline: 'Research Connected Directly to Every Village',
-    description:
-      'Regular Village Extension Agent (VEA) visits, farmer field days, and offline USSD access connecting every village to PADP.',
-    highlights: [
-      'Five-level State HQ to Village extension chain',
-      'Scheduled farm follow-ups and tracked support queries',
-      'Offline *384*7237# USSD access for basic phones',
-    ],
-    seasonalGuidance:
-      'Scheduled village visits and contact-farmer field days run year-round across Northern, Central, and Southern zones.',
-  },
-];
-
-const SERVICE_CHAIN = [
-  {
-    step: '01',
-    title: 'Zonal Coordination',
-    subtitle: 'Northern Zone — Jos • Central Zone — Pankshin • Southern Zone — Shendam',
-  },
-  { step: '02', title: 'Block Supervision', subtitle: 'LGA-level Field Oversight' },
-  { step: '03', title: 'Extension Cell', subtitle: 'Village Extension Agent (VEA)' },
-  { step: '04', title: 'Farming Communities', subtitle: 'Villages, WIA Groups & Farmers' },
-];
-
-const QUICK_ACTIONS = [
-  {
-    number: '01',
-    title: 'Register as a Farmer',
-    pill: 'ONLINE PORTAL & OFFLINE USSD',
-    summary:
-      'Submit your farm profile online to join Plateau State’s official farmer database and receive your PADP reference ID for extension support and crop advisories.',
-    highlights: [
-      'Free online registration taking less than 5 minutes',
-      'PADP Reference ID issued upon submission',
-      'Offline USSD access via *384*7237# for non-smartphone users',
-    ],
-    ctaLabel: 'Start registration',
-    action: 'register',
-  },
-  {
-    number: '02',
-    title: 'Read Crop Advisories',
-    pill: 'SEASONAL EXTENSION BULLETINS',
-    summary:
-      'Browse timely agronomic guidance, planting calendars, and pest or weather alerts tailored to Plateau State’s ecological zones.',
-    highlights: [
-      'Updated seasonal guidance for Irish potato, maize, rice, and acha',
-      'Early pest scouting and disease prevention alerts',
-      'Practical field recommendations from PADP subject-matter specialists',
-    ],
-    ctaLabel: 'Open advisories',
-    href: '#advisories',
-  },
-  {
-    number: '03',
-    title: 'Training & WIA Programmes',
-    pill: 'FIELD DEMONSTRATIONS & WOMEN IN AGRICULTURE',
-    summary:
-      'Explore upcoming farmer field schools, Women in Agriculture (WIA) nutrition and processing clinics, and on-farm demonstration schedules.',
-    highlights: [
-      'Hands-on plot demonstrations led by Village Extension Agents',
-      'Dedicated Women in Agriculture (WIA) value-addition workshops',
-      'Open to registered smallholder groups across all 17 LGAs',
-    ],
-    ctaLabel: 'View programmes',
-    href: '#programmes',
-  },
-  {
-    number: '04',
-    title: 'Find Your Zone & LGA',
-    pill: '3 AGRICULTURAL ZONES • 17 LGAS',
-    summary:
-      'Locate your agricultural zone, zonal headquarters, and local Village Extension Agent coverage across Northern, Central, and Southern Plateau.',
-    highlights: [
-      'Northern Zone (Jos), Central Zone (Pankshin), and Southern Zone (Shendam)',
-      'Full directory of all 17 Local Government Areas',
-      'Direct connection to zonal extension coordination offices',
-    ],
-    ctaLabel: 'Explore coverage',
-    href: '#coverage',
-  },
-  {
-    number: '05',
-    title: 'Get Help',
-    pill: '24/7 BILINGUAL AI EXTENSION DESK',
-    summary:
-      'Ask farming questions in English or Hausa, upload a crop photo for instant pest and disease guidance, or escalate complex field issues to your Block Village Extension Agent (VEA).',
-    highlights: [
-      'Instant bilingual farming support in English and Hausa',
-      'Crop pest and disease photo diagnosis with immediate field actions',
-      'One-click escalation to your Block Village Extension Agent (VEA)',
-    ],
-    ctaLabel: 'Get help now',
-    action: 'ask-ai',
-  },
-];
-const CATEGORY_LABELS = {
-  TRAINING_WORKSHOP: 'Training Workshop',
-  WIA_INITIATIVE: 'WIA Initiative',
-  CROP_DEMONSTRATION: 'Crop Demo Plot',
-  ON_FARM_TRIAL: 'On-Farm Trial',
-  COMMUNITY_OUTREACH: 'Community Outreach',
-};
-
 const INITIAL_REG_FORM = {
   full_name: '',
   phone_number: '',
@@ -296,20 +99,22 @@ const PUBLIC_REG_FIELD_IDS = {
   consent_given: 'public-reg-consent',
 };
 
-function formatDate(value) {
-  if (!value) return 'Upcoming';
+function formatDate(value, upcomingLabel = 'Upcoming') {
+  if (!value) return upcomingLabel;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
   return d.toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-function cleanZoneName(name) {
-  if (!name) return 'State-wide';
+function cleanZoneName(name, fallback = 'State-wide') {
+  if (!name) return fallback;
   return String(name).replace(/\s*\(Demo\)\s*/gi, '').trim();
 }
 
-function formatStatusLabel(status) {
-  if (!status) return 'Active';
+function formatStatusLabel(status, statusMap = {}) {
+  const key = String(status || '').toUpperCase();
+  if (statusMap[key]) return statusMap[key];
+  if (!status) return statusMap.ACTIVE || 'Active';
   return String(status)
     .toLowerCase()
     .replace(/_/g, ' ')
@@ -318,13 +123,22 @@ function formatStatusLabel(status) {
 
 export default function PublicWebsitePage({ onOpenPortal }) {
   const { user } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const navLinks = t('nav.links');
+  const disciplines = t('mission.disciplines');
+  const serviceChain = t('coverage.steps');
+  const quickActions = t('quickAccess.items');
+  const categoryLabels = t('programmes.categories');
+  const statusLabels = t('programmes.statuses');
+  const regFieldLabels = t('registration.fieldLabels');
+
   // Interactive sections
-  const [activeDisciplineId, setActiveDisciplineId] = useState(PADP_DISCIPLINES[0].id);
+  const [activeDisciplineId, setActiveDisciplineId] = useState('crops');
   const [activeQuickAction, setActiveQuickAction] = useState(0);
   const [selectedTopic, setSelectedTopic] = useState('ALL');
   const [readingAdvisory, setReadingAdvisory] = useState(null);
@@ -349,10 +163,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       const data = await api.get('/public/overview');
       setOverview(data);
     } catch (err) {
-      setError(
-        err.message ||
-          'Unable to load live programme updates right now. Please refresh in a moment.',
-      );
+      setError(err.message || '__OVERVIEW_FALLBACK__');
     } finally {
       setLoading(false);
     }
@@ -368,8 +179,8 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const stats = overview?.stats || null;
 
   const activeDiscipline = useMemo(
-    () => PADP_DISCIPLINES.find((d) => d.id === activeDisciplineId) || PADP_DISCIPLINES[0],
-    [activeDisciplineId],
+    () => disciplines.find((d) => d.id === activeDisciplineId) || disciplines[0],
+    [disciplines, activeDisciplineId],
   );
 
   const advisoryTopics = useMemo(
@@ -450,7 +261,13 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       setRegError(
         remainingKeys.length === 0
           ? ''
-          : formatValidationBannerMessage(nextErrors, PUBLIC_FIELD_LABELS, PUBLIC_FIELD_ORDER),
+          : formatLocalizedValidationBanner(
+              nextErrors,
+              regFieldLabels,
+              PUBLIC_FIELD_ORDER,
+              lang,
+              t('registration.fallbackValidationBanner'),
+            ),
       );
     }
     return message;
@@ -497,7 +314,13 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         setRegError(
           remainingKeys.length === 0
             ? ''
-            : formatValidationBannerMessage(nextErrors, PUBLIC_FIELD_LABELS, PUBLIC_FIELD_ORDER),
+            : formatLocalizedValidationBanner(
+                nextErrors,
+                regFieldLabels,
+                PUBLIC_FIELD_ORDER,
+                lang,
+                t('registration.fallbackValidationBanner'),
+              ),
         );
       }
       return;
@@ -521,7 +344,9 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   };
 
   const getRegFieldError = (fieldName) =>
-    regTouched[fieldName] && regFieldErrors[fieldName] ? regFieldErrors[fieldName] : '';
+    regTouched[fieldName] && regFieldErrors[fieldName]
+      ? translateValidationMessage(regFieldErrors[fieldName], lang)
+      : '';
 
   const getRegInputClass = (fieldName) =>
     getRegistrationInputClass(Boolean(getRegFieldError(fieldName)), 'mt-1.5');
@@ -544,7 +369,13 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     if (Object.keys(validationErrors).length > 0) {
       setRegFieldErrors(validationErrors);
       setRegError(
-        formatValidationBannerMessage(validationErrors, PUBLIC_FIELD_LABELS, PUBLIC_FIELD_ORDER),
+        formatLocalizedValidationBanner(
+          validationErrors,
+          regFieldLabels,
+          PUBLIC_FIELD_ORDER,
+          lang,
+          t('registration.fallbackValidationBanner'),
+        ),
       );
       focusFirstInvalidField(validationErrors, PUBLIC_REG_FIELD_IDS, PUBLIC_FIELD_ORDER);
       return;
@@ -579,16 +410,17 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           return next;
         });
         setRegError(
-          formatValidationBannerMessage(
+          formatLocalizedValidationBanner(
             serverErrors,
-            PUBLIC_FIELD_LABELS,
+            regFieldLabels,
             PUBLIC_FIELD_ORDER,
-            err.message || 'Please correct the highlighted registration fields.',
+            lang,
+            err.message || t('registration.fallbackValidationBanner'),
           ),
         );
         focusFirstInvalidField(serverErrors, PUBLIC_REG_FIELD_IDS, PUBLIC_FIELD_ORDER);
       } else {
-        setRegError(err.message || 'Could not complete registration. Please check your details.');
+        setRegError(err.message || t('registration.fallbackSubmitError'));
       }
     } finally {
       setRegSubmitting(false);
@@ -616,7 +448,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
   return (
     <div id="top" className="min-h-screen bg-white text-slate-900">
-      {/* CLEAN TOP NAVIGATION BAR — 5 LINKS + REGISTER CTA */}
+      {/* CLEAN TOP NAVIGATION BAR — 5 LINKS + LANGUAGE SWITCHER + STAFF PORTAL + REGISTER CTA */}
       <header className="sticky top-0 z-40 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
           <a href="#top" className="flex items-center gap-3">
@@ -624,17 +456,17 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             <div>
               <p className="text-xl font-bold leading-none tracking-tight text-slate-900">PADP</p>
               <p className="mt-0.5 text-xs font-medium text-slate-500">
-                Plateau Agricultural Development Programme
+                {t('nav.brandSubtitle')}
               </p>
             </div>
           </a>
 
-          <nav className="hidden items-center gap-7 lg:flex" aria-label="Primary navigation">
-            {NAV_LINKS.map((link) => (
+          <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary navigation">
+            {navLinks.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                className="text-base font-medium text-slate-700 transition hover:text-emerald-700"
+                className="text-sm font-medium text-slate-700 transition hover:text-emerald-700 xl:text-base"
               >
                 {link.label}
               </a>
@@ -642,15 +474,45 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            {user && (
+            <div
+              className="hidden items-center rounded-full border border-stone-200 bg-stone-100 p-0.5 sm:inline-flex"
+              role="group"
+              aria-label={t('nav.languageSwitcherAria')}
+            >
+              {['en', 'ha'].map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setLang(code)}
+                  aria-pressed={lang === code}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    lang === code
+                      ? 'bg-emerald-800 text-white'
+                      : 'text-slate-700 hover:text-emerald-800'
+                  }`}
+                >
+                  {code === 'en' ? 'English' : 'Hausa'}
+                </button>
+              ))}
+            </div>
+
+            {user ? (
               <button
                 type="button"
                 onClick={onOpenPortal}
                 className="btn-secondary hidden min-h-[42px] px-4 py-2 text-sm sm:inline-flex"
               >
                 <LayoutDashboard className="h-4 w-4 text-emerald-700" />
-                Return to Staff Portal
+                {t('nav.returnToStaffPortal')}
               </button>
+            ) : (
+              <a
+                href="/staff"
+                onClick={handlePortalLinkClick}
+                className="hidden items-center rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-stone-100 hover:text-emerald-800 sm:inline-flex"
+              >
+                {t('nav.staffPortal')}
+              </a>
             )}
 
             <button
@@ -659,14 +521,14 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               className="btn-primary hidden min-h-[42px] px-5 py-2 text-sm sm:inline-flex"
             >
               <UserPlus className="h-4 w-4" />
-              Register
+              {t('nav.registerShort')}
             </button>
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
               className="inline-flex min-h-[46px] min-w-[46px] items-center justify-center rounded-xl border border-stone-300 bg-white text-slate-700 hover:bg-stone-50 lg:hidden"
-              aria-label="Toggle navigation menu"
+              aria-label={t('nav.toggleMenuAria')}
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -676,7 +538,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         {mobileMenuOpen && (
           <div className="bg-white px-5 py-4 lg:hidden">
             <nav className="flex flex-col space-y-1">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
@@ -687,7 +549,58 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 </a>
               ))}
             </nav>
-            <div className="mt-3 space-y-2 pt-3">
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenPortal();
+                  }}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800 hover:text-emerald-800"
+                >
+                  <LayoutDashboard className="h-4 w-4 text-emerald-700" />
+                  {t('nav.returnToStaffPortal')}
+                </button>
+              ) : (
+                <a
+                  href="/staff"
+                  onClick={(e) => {
+                    setMobileMenuOpen(false);
+                    handlePortalLinkClick(e);
+                  }}
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-slate-800 hover:text-emerald-800"
+                >
+                  {t('nav.staffPortal')}
+                  <ChevronRight className="h-4 w-4 text-emerald-700" />
+                </a>
+              )}
+
+              <div
+                className="inline-flex items-center rounded-full border border-stone-200 bg-stone-100 p-0.5"
+                role="group"
+                aria-label={t('nav.languageSwitcherAria')}
+              >
+                {['en', 'ha'].map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setLang(code)}
+                    aria-pressed={lang === code}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                      lang === code
+                        ? 'bg-emerald-800 text-white'
+                        : 'text-slate-700 hover:text-emerald-800'
+                    }`}
+                  >
+                    {code === 'en' ? 'English' : 'Hausa'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-3 space-y-2 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -697,21 +610,8 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 className="btn-primary w-full"
               >
                 <UserPlus className="h-4 w-4" />
-                Register as a Farmer
+                {t('nav.registerFarmer')}
               </button>
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onOpenPortal();
-                  }}
-                  className="btn-secondary w-full"
-                >
-                  <LayoutDashboard className="h-4 w-4 text-emerald-700" />
-                  Return to Staff Portal
-                </button>
-              )}
             </div>
           </div>
         )}
@@ -723,17 +623,15 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           {/* Left Editorial Copy */}
           <div className="lg:col-span-6">
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-              PLATEAU STATE AGRICULTURAL DEVELOPMENT PROGRAMME • JOS
+              {t('hero.eyebrow')}
             </p>
 
             <h1 className="mt-3 text-3xl font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
-              Helping Plateau farmers move to modern agriculture.
+              {t('hero.headline')}
             </h1>
 
             <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
-              PADP connects farming communities across Plateau State with trained Village Extension
-              Agents, Women in Agriculture (WIA) groups, and practical field demonstrations.
-              Register online or explore timely seasonal crop advisories built for local conditions.
+              {t('hero.subheadline')}
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -743,11 +641,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 className="btn-primary px-6 py-3 text-base"
               >
                 <UserPlus className="h-5 w-5" />
-                Register as a Farmer
+                {t('hero.primaryCta')}
               </button>
 
               <a href="#advisories" className="btn-secondary px-6 py-3 text-base">
-                Read Crop Advisories
+                {t('hero.secondaryCta')}
                 <ArrowRight className="h-5 w-5 text-emerald-700" />
               </a>
             </div>
@@ -755,15 +653,15 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 text-sm font-medium text-slate-600 lg:flex-nowrap lg:whitespace-nowrap">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
-                Free Crop Advisories
+                {t('hero.highlights.advisories')}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
-                Village Extension Agents
+                {t('hero.highlights.veas')}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
-                {USSD_SERVICE_CODE} Offline Access
+                {USSD_SERVICE_CODE} {t('hero.highlights.offlineAccess')}
               </span>
             </div>
           </div>
@@ -774,7 +672,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               {!heroImgError ? (
                 <img
                   src="/image/hero-farmer.jpeg"
-                  alt="Plateau State farmer in the field supported by PADP agricultural extension"
+                  alt={t('hero.imageAlt')}
                   onError={() => setHeroImgError(true)}
                   className="h-[380px] w-full rounded-2xl border border-stone-200 object-cover object-top sm:h-[420px]"
                 />
@@ -782,7 +680,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 <div className="flex h-[380px] w-full flex-col items-center justify-center rounded-2xl border border-stone-200 bg-stone-100 p-6 text-center text-slate-500 sm:h-[420px]">
                   <Sprout className="h-10 w-10 text-emerald-700" />
                   <p className="mt-2 text-sm font-medium text-slate-700">
-                    Plateau State Agricultural Extension
+                    {t('hero.fallbackCaption')}
                   </p>
                 </div>
               )}
@@ -791,22 +689,24 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               <div className="absolute bottom-4 left-4 right-4 grid grid-cols-2 divide-x divide-stone-200 rounded-xl border border-stone-200 bg-white px-5 py-3.5 shadow-sm sm:right-auto sm:min-w-[300px]">
                 <div className="pr-5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    VERIFIED FARMERS
+                    {t('hero.stats.verifiedFarmersLabel')}
                   </p>
                   <p className="mt-1 text-2xl font-bold leading-none text-emerald-800">
                     {stats?.verified_farmers ?? stats?.total_farmers ?? 0}
                   </p>
-                  <p className="mt-1 text-xs font-medium text-slate-500">Across Plateau State</p>
+                  <p className="mt-1 text-xs font-medium text-slate-500">
+                    {t('hero.stats.verifiedFarmersSub')}
+                  </p>
                 </div>
                 <div className="pl-5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    AGRICULTURAL ZONES
+                    {t('hero.stats.zonesLabel')}
                   </p>
                   <p className="mt-1 text-2xl font-bold leading-none text-slate-900">
                     {stats?.total_zones ?? stats?.zones_count ?? 3}
                   </p>
                   <p className="mt-1 text-xs font-medium text-slate-500">
-                    Northern, Central &amp; Southern
+                    {t('hero.stats.zonesSub')}
                   </p>
                 </div>
               </div>
@@ -816,13 +716,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       </section>
 
       {/* INSTITUTIONAL & DEVELOPMENT PARTNERS MARQUEE STRIP */}
-      <section
-        className="bg-stone-50 py-8 sm:py-10"
-        aria-label="Institutional and Development Partners"
-      >
+      <section className="bg-stone-50 py-8 sm:py-10" aria-label={t('partners.ariaLabel')}>
         <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
           <p className="mb-5 text-center text-xs font-extrabold uppercase tracking-[0.14em] text-slate-900 sm:text-sm">
-            Institutional &amp; Development Partners
+            {t('partners.heading')}
           </p>
 
           <div className="partner-marquee-container overflow-hidden">
@@ -876,7 +773,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         <div className="mx-auto mt-8 max-w-7xl px-5 sm:px-6 lg:px-8">
           <div className="flex items-start gap-3 rounded-2xl border border-stone-300 bg-stone-50 px-5 py-4 text-base text-slate-800">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-            <span>{error}</span>
+            <span>{error === '__OVERVIEW_FALLBACK__' ? t('errors.overviewFallback') : error}</span>
           </div>
         </div>
       )}
@@ -886,14 +783,13 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-              OUR MISSION
+              {t('mission.eyebrow')}
             </p>
             <h2 className="mt-2 max-w-2xl text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
-              Shifting farmers’ mindset from old habits to modern agriculture.
+              {t('mission.headline')}
             </h2>
             <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
-              PADP delivers practical training and extension across seven core agricultural
-              disciplines in Plateau State.
+              {t('mission.subheadline')}
             </p>
           </div>
 
@@ -901,9 +797,9 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           <div
             className="mb-6 mt-7 flex flex-wrap gap-2.5"
             role="tablist"
-            aria-label="PADP agricultural focus areas"
+            aria-label={t('mission.tabsAria')}
           >
-            {PADP_DISCIPLINES.map((disc) => {
+            {disciplines.map((disc) => {
               const isActive = disc.id === activeDiscipline.id;
               return (
                 <button
@@ -930,7 +826,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               <div className="flex flex-col justify-between lg:col-span-7">
                 <div>
                   <span className="inline-flex w-fit items-center rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                    ACTIVE DISCIPLINE FOCUS
+                    {t('mission.activeDisciplinePill')}
                   </span>
                   <h3 className="mt-3 text-xl font-bold text-slate-900 sm:text-2xl">
                     {activeDiscipline.headline}
@@ -942,7 +838,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
                 <div>
                   <p className="mb-3 mt-6 text-xs font-bold uppercase tracking-wider text-slate-900">
-                    KEY GUIDANCE
+                    {t('mission.keyGuidanceLabel')}
                   </p>
                   <ul className="space-y-2.5 text-sm text-slate-700 sm:text-[15px]">
                     {activeDiscipline.highlights.map((point) => (
@@ -963,7 +859,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               <div className="flex flex-col justify-between rounded-xl border border-stone-200/80 bg-stone-50 p-6 lg:col-span-5">
                 <div>
                   <h4 className="text-base font-bold text-slate-900 sm:text-lg">
-                    Plateau State Farmer Guidance
+                    {t('mission.farmerGuidanceHeading')}
                   </h4>
                   <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-[15px]">
                     {activeDiscipline.seasonalGuidance}
@@ -975,14 +871,14 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     href="#advisories"
                     className="inline-flex items-center gap-1.5 text-emerald-800 hover:underline"
                   >
-                    Read Crop Advisories
+                    {t('mission.readAdvisories')}
                     <ArrowRight className="h-4 w-4" />
                   </a>
                   <a
                     href="#coverage"
                     className="inline-flex items-center gap-1 text-slate-700 hover:text-emerald-800 hover:underline"
                   >
-                    Find Your Zone Office
+                    {t('mission.findZoneOffice')}
                     <ChevronRight className="h-4 w-4" />
                   </a>
                 </div>
@@ -997,10 +893,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-              QUICK ACCESS
+              {t('quickAccess.eyebrow')}
             </p>
             <h2 className="mb-7 mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              What would you like to do?
+              {t('quickAccess.heading')}
             </h2>
           </div>
 
@@ -1010,9 +906,9 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               <div
                 className="flex flex-col space-y-2.5 lg:col-span-5"
                 role="tablist"
-                aria-label="Quick access actions"
+                aria-label={t('quickAccess.tablistAria')}
               >
-                {QUICK_ACTIONS.map((item, index) => {
+                {quickActions.map((item, index) => {
                   const isActive = index === activeQuickAction;
                   return (
                     <button
@@ -1044,7 +940,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                       <span className="flex shrink-0 items-center gap-2.5">
                         {isActive && (
                           <span className="rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-medium text-emerald-50">
-                            Active
+                            {t('quickAccess.activeBadge')}
                           </span>
                         )}
                         <span
@@ -1064,7 +960,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               {/* Right Column — Live Action Preview */}
               <div className="flex lg:col-span-7">
                 {(() => {
-                  const selected = QUICK_ACTIONS[activeQuickAction] || QUICK_ACTIONS[0];
+                  const selected = quickActions[activeQuickAction] || quickActions[0];
                   return (
                     <div className="flex h-full w-full flex-col justify-between rounded-xl border border-stone-200/80 bg-stone-50 p-6 sm:p-8">
                       <div>
@@ -1133,21 +1029,20 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-              COVERAGE &amp; DELIVERY
+              {t('coverage.eyebrow')}
             </p>
             <h2 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              How PADP reaches every farming village
+              {t('coverage.heading')}
             </h2>
             <p className="mt-2 max-w-2xl text-base text-slate-600">
-              A connected field extension network linking zonal coordination straight to rural
-              households across all 17 LGAs.
+              {t('coverage.description')}
             </p>
           </div>
 
           {/* Connected 4-Step Field Delivery Pipeline */}
           <div className="mt-6 rounded-2xl border border-stone-200 bg-white p-6 sm:p-8">
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {SERVICE_CHAIN.map((node) => (
+              {serviceChain.map((node) => (
                 <div key={node.step} className="flex flex-col">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-800 font-mono text-xs font-bold text-white">
                     {node.step}
@@ -1158,6 +1053,47 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               ))}
             </div>
           </div>
+
+          {zones.length > 0 && (
+            <div className="mt-6">
+              <h3 className="mb-4 text-base font-bold text-slate-900">
+                {t('coverage.directoryHeading')}
+              </h3>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {zones.map((zone) => (
+                  <div
+                    key={zone.id}
+                    className="rounded-2xl border border-stone-200 bg-stone-50 p-5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="text-base font-bold text-slate-900">
+                        {cleanZoneName(zone.name, t('advisories.stateWide'))}
+                      </h4>
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                        {zone.blocks_count ?? zone.blocks?.length ?? 0} {t('coverage.blocksLabel')}
+                      </span>
+                    </div>
+                    {zone.headquarters_town && (
+                      <p className="mt-1.5 text-sm text-slate-600">
+                        <span className="font-semibold text-slate-800">
+                          {t('coverage.headquartersLabel')}
+                        </span>{' '}
+                        {zone.headquarters_town}
+                      </p>
+                    )}
+                    {Array.isArray(zone.lgas) && zone.lgas.length > 0 && (
+                      <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                        <span className="font-semibold text-slate-800">
+                          {t('coverage.lgasLabel')}
+                        </span>{' '}
+                        {zone.lgas.join(', ')}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -1169,13 +1105,13 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-              ADVISORIES
+              {t('advisories.eyebrow')}
             </p>
             <h2 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              Latest farmer advisories &amp; field alerts.
+              {t('advisories.heading')}
             </h2>
             <p className="mt-2 text-base leading-relaxed text-slate-600">
-              Clear, verified agronomic guidance written by PADP technical specialists.
+              {t('advisories.description')}
             </p>
           </div>
 
@@ -1190,7 +1126,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300'
                 }`}
               >
-                All Topics
+                {t('advisories.allTopics')}
               </button>
               {advisoryTopics.map((topic) => (
                 <button
@@ -1219,7 +1155,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               ))
             ) : filteredAdvisories.length === 0 ? (
               <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-stone-50 p-10 text-center text-base text-slate-500">
-                No published advisories match this topic right now.
+                {t('advisories.empty')}
               </div>
             ) : (
               filteredAdvisories.map((adv) => (
@@ -1234,7 +1170,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
                         <MapPin className="h-4 w-4 text-slate-400" />
-                        {cleanZoneName(adv.zone_name)}
+                        {cleanZoneName(adv.zone_name, t('advisories.stateWide'))}
                       </span>
                     </div>
 
@@ -1245,7 +1181,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     {adv.crop_focus && (
                       <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
                         <Sprout className="h-4 w-4" />
-                        Crops: {adv.crop_focus}
+                        {t('advisories.cropsPrefix')} {adv.crop_focus}
                       </p>
                     )}
 
@@ -1260,14 +1196,14 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                       <span className="mx-1.5" aria-hidden="true">
                         •
                       </span>
-                      <span>{formatDate(adv.published_at)}</span>
+                      <span>{formatDate(adv.published_at, t('advisories.upcoming'))}</span>
                     </p>
                     <button
                       type="button"
                       onClick={() => setReadingAdvisory(adv)}
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-700 hover:bg-emerald-50"
                     >
-                      Read Full →
+                      {t('advisories.readFull')}
                     </button>
                   </div>
                 </article>
@@ -1283,14 +1219,13 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="max-w-2xl">
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
-                PROGRAMMES
+                {t('programmes.eyebrow')}
               </p>
               <h2 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-                Active &amp; upcoming community programmes.
+                {t('programmes.heading')}
               </h2>
               <p className="mt-2 text-base leading-relaxed text-slate-600">
-                Workshops, Women in Agriculture clinics, and field demonstrations across Plateau
-                State.
+                {t('programmes.description')}
               </p>
             </div>
 
@@ -1299,7 +1234,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               onClick={openRegisterModal}
               className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
             >
-              Register as a Farmer →
+              {t('programmes.registerCta')}
             </button>
           </div>
 
@@ -1314,7 +1249,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             </div>
           ) : programmes.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
-              No active or upcoming programmes listed at this time.
+              {t('programmes.empty')}
             </div>
           ) : (
             <>
@@ -1330,10 +1265,10 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                          {CATEGORY_LABELS[prog.category] || prog.category}
+                          {categoryLabels[prog.category] || prog.category}
                         </span>
                         <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                          {formatStatusLabel(prog.status)}
+                          {formatStatusLabel(prog.status, statusLabels)}
                         </span>
                       </div>
 
@@ -1350,9 +1285,9 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
                     <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
                       <span>
-                        Scope:{' '}
+                        {t('programmes.scopeLabel')}{' '}
                         <strong className="font-semibold text-slate-900">
-                          {cleanZoneName(prog.zone_name)}
+                          {cleanZoneName(prog.zone_name, t('advisories.stateWide'))}
                         </strong>
                       </span>
                       {prog.department_name && (
@@ -1361,7 +1296,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                             •
                           </span>
                           <span>
-                            Lead Unit:{' '}
+                            {t('programmes.leadUnitLabel')}{' '}
                             <strong className="font-semibold text-slate-900">
                               {prog.department_name}
                             </strong>
@@ -1394,31 +1329,24 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             {/* Left Column */}
             <div className="lg:col-span-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                Offline Phone Access
+                {t('ussd.eyebrow')}
               </p>
 
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:leading-[1.15]">
-                No smartphone? No internet? Dial{' '}
+                {t('ussd.headlinePrefix')}{' '}
                 <span className="font-mono text-emerald-300">{USSD_SERVICE_CODE}</span>.
               </h2>
 
               <p className="mt-4 text-[17px] leading-relaxed text-emerald-100">
-                Built specifically for farmers using basic GSM keypad phones without internet
-                access. Watch a sample registration play automatically, or tap any option to
-                explore.
+                {t('ussd.description')}
               </p>
 
               <div className="mt-7">
                 <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300/90">
-                  Jump directly to a feature
+                  {t('ussd.jumpLabel')}
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
-                  {[
-                    { key: '1', label: '1. Register' },
-                    { key: '2', label: '2. Extension Help' },
-                    { key: '3', label: '3. Check Status' },
-                    { key: '4', label: '4. Programmes' },
-                  ].map((feat) => (
+                  {t('ussd.features').map((feat) => (
                     <button
                       key={feat.key}
                       type="button"
@@ -1431,9 +1359,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 </div>
               </div>
 
-              <p className="mt-6 text-sm text-emerald-200/75">
-                Demo shortcode — ready for MTN &amp; Airtel network activation.
-              </p>
+              <p className="mt-6 text-sm text-emerald-200/75">{t('ussd.note')}</p>
             </div>
 
             {/* Right Column: Compact Auto-Playing + Interactive Phone */}
@@ -1463,23 +1389,21 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 rounded-xl" />
                 <div>
                   <p className="text-lg font-bold text-white">PADP</p>
-                  <p className="text-sm text-slate-400">
-                    Plateau Agricultural Development Programme
-                  </p>
+                  <p className="text-sm text-slate-400">{t('footer.brandSubtitle')}</p>
                 </div>
               </div>
               <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-400">
-                Agricultural extension and farmer advisory services across Plateau State.
+                {t('footer.tagline')}
               </p>
             </div>
 
             {/* Column 2 — Explore PADP */}
             <div className="lg:col-span-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                Explore PADP
+                {t('footer.exploreHeading')}
               </h3>
               <ul className="mt-4 space-y-2.5 text-sm">
-                {NAV_LINKS.map((link) => (
+                {navLinks.map((link) => (
                   <li key={link.href}>
                     <a href={link.href} className="text-slate-400 transition hover:text-white">
                       {link.label}
@@ -1492,12 +1416,12 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             {/* Column 3 — Office & Contact */}
             <div className="lg:col-span-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                Office &amp; Contact
+                {t('footer.officeHeading')}
               </h3>
               <div className="mt-4 space-y-2 text-sm leading-relaxed text-slate-400">
-                <p className="font-semibold text-white">PADP Headquarters</p>
-                <p>PMB 2119, Dogon Dutse, Jos, Plateau State, Nigeria</p>
-                <p>Zonal Offices &amp; Cell Village Extension Agents (VEAs)</p>
+                <p className="font-semibold text-white">{t('footer.hqTitle')}</p>
+                <p>{t('footer.hqAddress')}</p>
+                <p>{t('footer.hqOffices')}</p>
               </div>
               <a
                 href="https://www.facebook.com/adpjos/"
@@ -1513,24 +1437,24 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 >
                   <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5.02 3.66 9.18 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.78-3.91 1.09 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.78-1.63 1.57v1.88h2.77l-.44 2.91h-2.33V22c4.78-.76 8.43-4.92 8.43-9.94z" />
                 </svg>
-                Official Facebook: @adpjos
+                {t('footer.facebookLabel')}
               </a>
             </div>
 
             {/* Column 4 — Administration */}
             <div className="lg:col-span-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-                Administration
+                {t('footer.adminHeading')}
               </h3>
               <p className="mt-4 text-sm leading-relaxed text-slate-400">
-                Internal data management and M&amp;E workspace for authorized PADP staff.
+                {t('footer.adminDesc')}
               </p>
               <a
                 href="/staff"
                 onClick={handlePortalLinkClick}
                 className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 underline decoration-slate-600 underline-offset-4 transition hover:text-white hover:decoration-white"
               >
-                Staff Portal
+                {t('footer.staffPortal')}
                 <ChevronRight className="h-3.5 w-3.5" />
               </a>
             </div>
@@ -1538,11 +1462,8 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
           <div className="mt-12 text-sm leading-relaxed text-slate-400">
             <p className="max-w-4xl">
-              <strong className="text-slate-300">Prototype / MVP Notice:</strong> This portal is an
-              MVP prototype for PADP extension management and public agricultural information. Demo
-              zones and sample records are shown pending official Plateau State boundary validation.
-              In line with NDPA 2023 privacy rules, no personal farmer or staff contact details are
-              published here.
+              <strong className="text-slate-300">{t('footer.noticeLabel')}</strong>{' '}
+              {t('footer.noticeBody')}
             </p>
           </div>
         </div>
@@ -1552,8 +1473,8 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       <Modal
         isOpen={registerOpen}
         onClose={() => setRegisterOpen(false)}
-        title="Register as a Plateau State Farmer"
-        subtitle="Submit your details to join the PADP extension directory. A Zonal Supervisor or VEA will verify your registration."
+        title={t('registration.modalTitle')}
+        subtitle={t('registration.modalSubtitle')}
         size="lg"
       >
         {regReceipt ? (
@@ -1561,17 +1482,19 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
               <div className="flex items-center gap-2.5 text-emerald-800">
                 <CheckCircle2 className="h-6 w-6 shrink-0" />
-                <h3 className="text-lg font-bold">Registration Received</h3>
+                <h3 className="text-lg font-bold">{t('registration.receiptHeading')}</h3>
               </div>
 
               <p className="mt-3 text-base leading-relaxed text-slate-700">
-                {regReceipt.message}
+                {lang === 'ha'
+                  ? t('registration.receiptDefaultMessage')
+                  : regReceipt.message || t('registration.receiptDefaultMessage')}
               </p>
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-white px-5 py-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Your PADP Reference ID
+                    {t('registration.referenceIdLabel')}
                   </p>
                   <p className="mt-1 font-mono text-2xl font-bold text-emerald-800">
                     {regReceipt.farmer_code}
@@ -1587,19 +1510,24 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 onClick={openRegisterModal}
                 className="btn-secondary min-h-[44px] px-4 py-2 text-sm"
               >
-                Register Another Farmer
+                {t('registration.registerAnother')}
               </button>
               <button
                 type="button"
                 onClick={() => setRegisterOpen(false)}
                 className="btn-primary min-h-[44px] px-5 py-2 text-sm"
               >
-                Done
+                {t('registration.done')}
               </button>
             </div>
           </div>
         ) : (
           <form noValidate onSubmit={handlePublicRegister} className="space-y-4">
+            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-950">
+              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-800" />
+              <span>{t('registration.ussdFallbackNotice')}</span>
+            </div>
+
             {regError && (
               <div
                 className="flex items-start gap-2.5 rounded-xl border-2 border-red-600 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
@@ -1612,8 +1540,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="public-reg-full-name" className="block text-sm font-semibold text-slate-800">
-                  Full Name *
+                <label
+                  htmlFor="public-reg-full-name"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {t('registration.fields.fullName')}
                 </label>
                 <input
                   id="public-reg-full-name"
@@ -1623,20 +1554,29 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   onChange={(e) => handleRegFieldChange('full_name', e.target.value)}
                   onBlur={() => validateRegField('full_name', regForm)}
                   aria-invalid={Boolean(getRegFieldError('full_name'))}
-                  aria-describedby={getRegFieldError('full_name') ? 'public-reg-full-name-error' : undefined}
-                  placeholder="e.g. Musa Gyang"
+                  aria-describedby={
+                    getRegFieldError('full_name') ? 'public-reg-full-name-error' : undefined
+                  }
+                  placeholder={t('registration.fields.fullNamePlaceholder')}
                   className={getRegInputClass('full_name')}
                 />
                 {getRegFieldError('full_name') && (
-                  <p id="public-reg-full-name-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  <p
+                    id="public-reg-full-name-error"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                    role="alert"
+                  >
                     {getRegFieldError('full_name')}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="public-reg-phone" className="block text-sm font-semibold text-slate-800">
-                  Phone Number *
+                <label
+                  htmlFor="public-reg-phone"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {t('registration.fields.phone')}
                 </label>
                 <input
                   id="public-reg-phone"
@@ -1646,20 +1586,29 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   onChange={(e) => handleRegFieldChange('phone_number', e.target.value)}
                   onBlur={() => validateRegField('phone_number', regForm)}
                   aria-invalid={Boolean(getRegFieldError('phone_number'))}
-                  aria-describedby={getRegFieldError('phone_number') ? 'public-reg-phone-error' : undefined}
-                  placeholder="08031234567 or +2348031234567"
+                  aria-describedby={
+                    getRegFieldError('phone_number') ? 'public-reg-phone-error' : undefined
+                  }
+                  placeholder={t('registration.fields.phonePlaceholder')}
                   className={getRegInputClass('phone_number')}
                 />
                 {getRegFieldError('phone_number') && (
-                  <p id="public-reg-phone-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  <p
+                    id="public-reg-phone-error"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                    role="alert"
+                  >
                     {getRegFieldError('phone_number')}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="public-reg-zone" className="block text-sm font-semibold text-slate-800">
-                  Agricultural Zone *
+                <label
+                  htmlFor="public-reg-zone"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {t('registration.fields.zone')}
                 </label>
                 <select
                   id="public-reg-zone"
@@ -1671,7 +1620,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   aria-describedby={getRegFieldError('zone_id') ? 'public-reg-zone-error' : undefined}
                   className={getRegInputClass('zone_id')}
                 >
-                  <option value="">Select your zone</option>
+                  <option value="">{t('registration.fields.zonePlaceholder')}</option>
                   {zones.map((z) => (
                     <option key={z.id} value={z.id}>
                       {z.name}
@@ -1679,15 +1628,22 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   ))}
                 </select>
                 {getRegFieldError('zone_id') && (
-                  <p id="public-reg-zone-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  <p
+                    id="public-reg-zone-error"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                    role="alert"
+                  >
                     {getRegFieldError('zone_id')}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="public-reg-block" className="block text-sm font-semibold text-slate-800">
-                  LGA / Extension Block *
+                <label
+                  htmlFor="public-reg-block"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {t('registration.fields.block')}
                 </label>
                 <select
                   id="public-reg-block"
@@ -1697,26 +1653,35 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   onChange={(e) => handleRegFieldChange('block_id', e.target.value)}
                   onBlur={() => validateRegField('block_id', regForm)}
                   aria-invalid={Boolean(getRegFieldError('block_id'))}
-                  aria-describedby={getRegFieldError('block_id') ? 'public-reg-block-error' : undefined}
+                  aria-describedby={
+                    getRegFieldError('block_id') ? 'public-reg-block-error' : undefined
+                  }
                   className={getRegInputClass('block_id')}
                 >
-                  <option value="">Select your LGA / Block</option>
+                  <option value="">{t('registration.fields.blockPlaceholder')}</option>
                   {(selectedRegZone?.blocks || []).map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.name} {b.lga ? `(${b.lga} LGA)` : ''}
+                      {b.name} {b.lga ? `(${b.lga} ${t('registration.fields.lgaSuffix')})` : ''}
                     </option>
                   ))}
                 </select>
                 {getRegFieldError('block_id') && (
-                  <p id="public-reg-block-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  <p
+                    id="public-reg-block-error"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                    role="alert"
+                  >
                     {getRegFieldError('block_id')}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="public-reg-village" className="block text-sm font-semibold text-slate-800">
-                  Village / Community *
+                <label
+                  htmlFor="public-reg-village"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {t('registration.fields.village')}
                 </label>
                 <VillageCombobox
                   id="public-reg-village"
@@ -1727,26 +1692,35 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   onBlur={() => validateRegField('village_name', regForm)}
                   options={publicVillageOptions}
                   lgaLabel={selectedRegLgaLabel}
-                  disabledPlaceholder="Select an LGA / Block first"
+                  disabledPlaceholder={t('registration.fields.villageDisabledPlaceholder')}
                   placeholder={
                     selectedRegLgaLabel
-                      ? `Search or select community in ${selectedRegLgaLabel}`
-                      : 'Search or select village / community'
+                      ? t('registration.fields.villagePlaceholderWithLga', {
+                          lga: selectedRegLgaLabel,
+                        })
+                      : t('registration.fields.villagePlaceholder')
                   }
                   isInvalid={Boolean(getRegFieldError('village_name'))}
                   errorId="public-reg-village-error"
                   marginClass="mt-1.5"
                 />
                 {getRegFieldError('village_name') && (
-                  <p id="public-reg-village-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  <p
+                    id="public-reg-village-error"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                    role="alert"
+                  >
                     {getRegFieldError('village_name')}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="public-reg-gender" className="block text-sm font-semibold text-slate-800">
-                  Gender
+                <label
+                  htmlFor="public-reg-gender"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {t('registration.fields.gender')}
                 </label>
                 <select
                   id="public-reg-gender"
@@ -1754,23 +1728,34 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   onChange={(e) => handleRegFieldChange('gender', e.target.value)}
                   onBlur={() => validateRegField('gender', regForm)}
                   aria-invalid={Boolean(getRegFieldError('gender'))}
-                  aria-describedby={getRegFieldError('gender') ? 'public-reg-gender-error' : undefined}
+                  aria-describedby={
+                    getRegFieldError('gender') ? 'public-reg-gender-error' : undefined
+                  }
                   className={getRegInputClass('gender')}
                 >
-                  <option value="Not Specified">Not Specified</option>
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
+                  <option value="Not Specified">
+                    {t('registration.fields.genderOptions.Not Specified')}
+                  </option>
+                  <option value="Female">{t('registration.fields.genderOptions.Female')}</option>
+                  <option value="Male">{t('registration.fields.genderOptions.Male')}</option>
                 </select>
                 {getRegFieldError('gender') && (
-                  <p id="public-reg-gender-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  <p
+                    id="public-reg-gender-error"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                    role="alert"
+                  >
                     {getRegFieldError('gender')}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="public-reg-crops" className="block text-sm font-semibold text-slate-800">
-                  Primary Crop(s) *
+                <label
+                  htmlFor="public-reg-crops"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {t('registration.fields.crops')}
                 </label>
                 <input
                   id="public-reg-crops"
@@ -1780,20 +1765,29 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   onChange={(e) => handleRegFieldChange('primary_crop', e.target.value)}
                   onBlur={() => validateRegField('primary_crop', regForm)}
                   aria-invalid={Boolean(getRegFieldError('primary_crop'))}
-                  aria-describedby={getRegFieldError('primary_crop') ? 'public-reg-crops-error' : undefined}
-                  placeholder="e.g. Irish Potato, Maize, Acha"
+                  aria-describedby={
+                    getRegFieldError('primary_crop') ? 'public-reg-crops-error' : undefined
+                  }
+                  placeholder={t('registration.fields.cropsPlaceholder')}
                   className={getRegInputClass('primary_crop')}
                 />
                 {getRegFieldError('primary_crop') && (
-                  <p id="public-reg-crops-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  <p
+                    id="public-reg-crops-error"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                    role="alert"
+                  >
                     {getRegFieldError('primary_crop')}
                   </p>
                 )}
               </div>
 
               <div>
-                <label htmlFor="public-reg-farm-size" className="block text-sm font-semibold text-slate-800">
-                  Farm Size (Hectares, Optional)
+                <label
+                  htmlFor="public-reg-farm-size"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {t('registration.fields.farmSize')}
                 </label>
                 <input
                   id="public-reg-farm-size"
@@ -1806,13 +1800,19 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   onBlur={() => validateRegField('farm_size_hectares', regForm)}
                   aria-invalid={Boolean(getRegFieldError('farm_size_hectares'))}
                   aria-describedby={
-                    getRegFieldError('farm_size_hectares') ? 'public-reg-farm-size-error' : undefined
+                    getRegFieldError('farm_size_hectares')
+                      ? 'public-reg-farm-size-error'
+                      : undefined
                   }
-                  placeholder="e.g. 2.0"
+                  placeholder={t('registration.fields.farmSizePlaceholder')}
                   className={getRegInputClass('farm_size_hectares')}
                 />
                 {getRegFieldError('farm_size_hectares') && (
-                  <p id="public-reg-farm-size-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                  <p
+                    id="public-reg-farm-size-error"
+                    className="mt-1.5 text-xs font-medium text-red-600"
+                    role="alert"
+                  >
                     {getRegFieldError('farm_size_hectares')}
                   </p>
                 )}
@@ -1861,16 +1861,18 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                           getRegFieldError('consent_given') ? 'text-red-600' : 'text-emerald-700'
                         }`}
                       />
-                      NDPA 2023 Data Consent:
+                      {t('registration.ndpaTitle')}
                     </strong>{' '}
-                    I consent to PADP securely storing my registration details solely for agricultural
-                    extension visits, verification by my local Zonal Office, and programme outreach.
-                    My personal details will never be published publicly.
+                    {t('registration.ndpaBody')}
                   </span>
                 </label>
               </div>
               {getRegFieldError('consent_given') && (
-                <p id="public-reg-consent-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">
+                <p
+                  id="public-reg-consent-error"
+                  className="mt-1.5 text-xs font-medium text-red-600"
+                  role="alert"
+                >
                   {getRegFieldError('consent_given')}
                 </p>
               )}
@@ -1882,14 +1884,14 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 onClick={() => setRegisterOpen(false)}
                 className="btn-secondary min-h-[44px] px-5 py-2 text-sm"
               >
-                Cancel
+                {t('registration.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={regSubmitting}
                 className="btn-primary min-h-[44px] px-6 py-2 text-sm"
               >
-                {regSubmitting ? 'Submitting...' : 'Submit Registration'}
+                {regSubmitting ? t('registration.submitting') : t('registration.submit')}
               </button>
             </div>
           </form>
@@ -1900,11 +1902,15 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       <Modal
         isOpen={Boolean(readingAdvisory)}
         onClose={() => setReadingAdvisory(null)}
-        title={readingAdvisory?.title || 'Farmer Advisory'}
+        title={readingAdvisory?.title || t('advisories.modalFallbackTitle')}
         subtitle={
           readingAdvisory
-            ? `${readingAdvisory.topic} • ${cleanZoneName(readingAdvisory.zone_name)} • Published ${formatDate(
+            ? `${readingAdvisory.topic} • ${cleanZoneName(
+                readingAdvisory.zone_name,
+                t('advisories.stateWide'),
+              )} • ${t('advisories.publishedLabel')} ${formatDate(
                 readingAdvisory.published_at,
+                t('advisories.upcoming'),
               )}`
             : ''
         }
@@ -1915,7 +1921,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             {readingAdvisory.crop_focus && (
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
                 <Sprout className="h-4 w-4" />
-                Crop Focus: {readingAdvisory.crop_focus}
+                {t('advisories.cropFocusLabel')} {readingAdvisory.crop_focus}
               </div>
             )}
 
@@ -1925,7 +1931,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-slate-500">
               <span>
-                Issued by:{' '}
+                {t('advisories.issuedByLabel')}{' '}
                 <strong className="text-slate-800">{readingAdvisory.author_title}</strong>
               </span>
               <button
@@ -1933,7 +1939,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                 onClick={() => setReadingAdvisory(null)}
                 className="btn-secondary min-h-[44px] px-5 py-2 text-base"
               >
-                Close Advisory
+                {t('advisories.closeAdvisory')}
               </button>
             </div>
           </div>
@@ -1944,15 +1950,16 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         type="button"
         onClick={() => setAskAiOpen(true)}
         className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-800 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
-        aria-label="Ask PADP AI"
+        aria-label={t('floatingAi.ariaLabel')}
       >
         <MessageCircle className="h-5 w-5" />
-        <span>Ask PADP AI</span>
+        <span>{t('floatingAi.label')}</span>
       </button>
 
       <AskPadpAiDrawer
         open={askAiOpen}
         onClose={() => setAskAiOpen(false)}
+        initialLanguage={lang}
         zones={overview?.zones || []}
       />
     </div>
