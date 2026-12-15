@@ -13,6 +13,8 @@ import dashboardRoutes from './routes/dashboard.routes.js';
 import ussdRoutes from './routes/ussd.routes.js';
 import publicRoutes from './routes/public.routes.js';
 import aiRoutes from './routes/ai.routes.js';
+import newsRoutes from './routes/news.routes.js';
+import { ensureNewsReady } from './services/newsBootstrap.js';
 
 const app = express();
 
@@ -87,6 +89,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ussd', ussdRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/news', newsRoutes);
 
 // 404 handler
 app.use((_req, res) => {
@@ -130,5 +133,9 @@ app.use((err, _req, res, _next) => {
 app.listen(env.PORT, () => {
   console.log(`PADP API listening on port ${env.PORT} (${env.NODE_ENV})`);
 });
+
+// Ensure the public News & Updates table exists and is seeded. Failure is
+// logged and never blocks API startup.
+ensureNewsReady();
 
 export default app;

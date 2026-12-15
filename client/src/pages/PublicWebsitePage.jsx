@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
+import { api } from '../api/client.js';
 
 const HERO_SLIDES = [
   { src: '/hero/slide-1-farmer.jpg', position: 'object-top' },
@@ -67,6 +68,7 @@ const ADVISORY_FALLBACK_IMAGES = [
 function resolveNewsImage(item, fallbackIndex = 0) {
   if (item?.imageUrl) return item.imageUrl;
   if (item?.image_url) return item.image_url;
+  if (item?.coverImageUrl) return item.coverImageUrl;
 
   const haystack = `${item?.crop_focus || ''} ${item?.topic || ''} ${item?.title || ''}`.toLowerCase();
   if (/rice|shinkafa|bund|water|irrigat/.test(haystack)) {
@@ -85,6 +87,24 @@ function resolveNewsImage(item, fallbackIndex = 0) {
     return '/news/crop-advisory-highland.jpg';
   }
   return ADVISORY_FALLBACK_IMAGES[fallbackIndex % ADVISORY_FALLBACK_IMAGES.length];
+}
+
+function normalizeNewsCategory(value) {
+  const key = String(value || 'ANNOUNCEMENTS')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+
+  if (key === 'CROP_ADVISORY' || key === 'CROP_ADVISORIES' || key === 'ADVISORY') {
+    return 'CROP_ADVISORIES';
+  }
+  if (key === 'ANNOUNCEMENT' || key === 'ANNOUNCEMENTS' || key === 'NEWS') {
+    return 'ANNOUNCEMENTS';
+  }
+  if (key === 'FIELD_REPORT' || key === 'FIELD_REPORTS' || key === 'REPORT') {
+    return 'FIELD_REPORTS';
+  }
+  return key;
 }
 
 function parseCropList(cropFocus) {
@@ -211,6 +231,9 @@ export default function PublicWebsitePage({
   const [programmePage, setProgrammePage] = useState(0);
   const [selectedProgramme, setSelectedProgramme] = useState(null);
   const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
+  const [liveNews, setLiveNews] = useState([]);
+  const [newsLoading, setNewsLoading] = useState(true);
+  const [newsError, setNewsError] = useState('');
 
   // Trigger smooth Ken Burns transition on Slide 1 after initial paint
   useEffect(() => {
@@ -263,6 +286,30 @@ export default function PublicWebsitePage({
     setProgrammePage((prev) => (prev >= totalProgrammePages ? 0 : prev));
   }, [totalProgrammePages]);
 
+  // Load live PUBLISHED articles from GET /api/news
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await api.get('/news');
+        if (cancelled) return;
+        setLiveNews(Array.isArray(res?.news) ? res.news : []);
+        setNewsError('');
+      } catch (err) {
+        if (cancelled) return;
+        setLiveNews([]);
+        setNewsError(err?.message || 'Unable to load live News & Updates.');
+      } finally {
+        if (!cancelled) setNewsLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const visibleProgrammes = useMemo(
     () => programmes.slice(programmePage * 3, programmePage * 3 + 3),
     [programmes, programmePage],
@@ -286,7 +333,31 @@ export default function PublicWebsitePage({
     };
   }, [readingUpdate, selectedProgramme]);
 
-  // Combine live Crop Advisories from /api/public/overview with bilingual Announcements & Field Reports
+  // Live published articles from the staff portal (GET /api/news)
+  const mappedLiveNews = useMemo(
+    () =>
+      liveNews.map((item, idx) => {
+        const category = normalizeNewsCategory(item.category);
+        return {
+          ...item,
+          id: `news-${item.id}`,
+          category,
+          topic: item.category,
+          zone_name: item.zone || 'State-wide',
+          crop_focus: item.cropFocus || '',
+          author_title: item.authorTitle || item.authorName || 'PADP Communications Desk',
+          author_name: item.authorName || '',
+          published_at: item.publishedAt || item.createdAt,
+          body: item.content || item.summary || '',
+          summary: item.summary || '',
+          imageUrl: item.coverImageUrl || resolveNewsImage(item, idx),
+        };
+      }),
+    [liveNews],
+  );
+
+  // Combine live News & Updates (or bilingual fallback content) with live Crop
+  // Advisories from /api/public/overview
   const allNewsItems = useMemo(() => {
     const mappedAdvisories = liveAdvisories.map((adv, idx) => ({
       ...adv,
@@ -294,22 +365,33 @@ export default function PublicWebsitePage({
       category: 'CROP_ADVISORIES',
       imageUrl: resolveNewsImage(adv, idx),
     }));
-    const announcements = (Array.isArray(localizedAnnouncements) ? localizedAnnouncements : []).map(
-      (item, idx) => ({
-        ...item,
-        imageUrl: resolveNewsImage(item, idx),
-      }),
-    );
-    const fieldReports = (Array.isArray(localizedFieldReports) ? localizedFieldReports : []).map(
-      (item, idx) => ({
-        ...item,
-        imageUrl: resolveNewsImage(item, idx),
-      }),
-    );
-    return [...mappedAdvisories, ...announcements, ...fieldReports].sort(
+
+    const useFallbackUpdates = !newsLoading && mappedLiveNews.length === 0;
+
+    const announcements = (
+      useFallbackUpdates && Array.isArray(localizedAnnouncements) ? localizedAnnouncements : []
+    ).map((item, idx) => ({
+      ...item,
+      imageUrl: resolveNewsImage(item, idx),
+    }));
+
+    const fieldReports = (
+      useFallbackUpdates && Array.isArray(localizedFieldReports) ? localizedFieldReports : []
+    ).map((item, idx) => ({
+      ...item,
+      imageUrl: resolveNewsImage(item, idx),
+    }));
+
+    return [...mappedAdvisories, ...mappedLiveNews, ...announcements, ...fieldReports].sort(
       (a, b) => parseSortableTime(b.published_at) - parseSortableTime(a.published_at),
     );
-  }, [liveAdvisories, localizedAnnouncements, localizedFieldReports]);
+  }, [
+    liveAdvisories,
+    mappedLiveNews,
+    newsLoading,
+    localizedAnnouncements,
+    localizedFieldReports,
+  ]);
 
   const filteredNewsItems = useMemo(() => {
     if (selectedNewsCategory === 'ALL') return allNewsItems;
@@ -786,9 +868,22 @@ export default function PublicWebsitePage({
             })}
           </div>
 
+          {newsError && !newsLoading && liveNews.length === 0 && (
+            <p
+              className="mt-5 flex items-start gap-2 rounded-xl bg-stone-50 px-4 py-3 text-sm text-slate-600"
+              role="status"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <span>
+                Live News &amp; Updates are temporarily unavailable. Showing recent archived
+                highlights.
+              </span>
+            </p>
+          )}
+
           {/* 3-Card Image Preview Grid */}
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {loading && selectedNewsCategory === 'CROP_ADVISORIES' && liveAdvisories.length === 0 ? (
+            {(newsLoading || loading) && allNewsItems.length === 0 ? (
               Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
@@ -860,7 +955,7 @@ export default function PublicWebsitePage({
                         </h3>
 
                         <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
-                          {item.body}
+                          {item.summary || item.body}
                         </p>
                       </div>
 

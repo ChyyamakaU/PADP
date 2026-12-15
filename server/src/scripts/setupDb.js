@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { pool, query, withTransaction } from '../config/db.js';
+import { ensureNewsReady } from '../services/newsBootstrap.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,6 +13,7 @@ const TABLES_IN_DROP_ORDER = [
   'ai_escalation_cases',
   'ai_diagnosis_cases',
   'audit_logs',
+  'news',
   'ussd_logs',
   'programme_enrollments',
   'programmes',
@@ -1036,6 +1038,7 @@ async function main() {
     if (!seeded) {
       await ensureFourTierDemoAccounts();
     }
+    await ensureNewsReady();
   } finally {
     await pool.end();
   }

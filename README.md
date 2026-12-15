@@ -41,7 +41,7 @@ Access is enforced server-side via JWT authentication, role guards, and paramete
 - **Extension Hub (`ExtensionPage.jsx`):** Three sub-tabs for **Field Visits** (log visits and track/complete scheduled follow-ups), **Support Queries** (manage Officer and USSD queries through `OPEN`, `IN_PROGRESS`, and `RESOLVED`), and **Advisories / Info Centre** (view scoped advisories and publish new bulletins for `PM` and `ZONAL_SUPERVISOR`).
 - **Programmes (`ProgrammesPage.jsx`):** Create and monitor extension programmes across five categories (`TRAINING_WORKSHOP`, `WIA_INITIATIVE`, `CROP_DEMONSTRATION`, `ON_FARM_TRIAL`, `COMMUNITY_OUTREACH`), track enrollment vs. target progress, enroll eligible farmers, and update attendance (`ENROLLED`, `ATTENDED`, `COMPLETED`, `ABSENT`).
 - **USSD Simulator (`UssdSimulatorPage.jsx`):** Switch between `Auto-Play Preview` and `Live Database Mode` (`POST /api/ussd/simulate`) with preset Nigerian SIM numbers, plus role-restricted recent USSD gateway logs (`PM`, `ZONAL_SUPERVISOR`).
-- **Org & Audit Administration (`AdminPage.jsx`):** Available to `PM` and `ZONAL_SUPERVISOR`; manages HQ Departments and the nested `Zone → Block → Cell → Village` tree, Staff Accounts directory (with `PM` provisioning and status toggles), and the read-only Security Audit Trail.
+- **Org & Audit Administration (`AdminPage.jsx`):** Available to `PM` and `ZONAL_SUPERVISOR`; manages HQ Departments and the nested `Zone → Block → Cell → Village` tree, Staff Accounts directory (with `PM` provisioning and status toggles), the read-only Security Audit Trail, and Level 1 **News & Updates** publishing (draft/publish, edit, unpublish, delete) with every mutation recorded in the audit trail.
 - **Permissions Inspector (`Layout.jsx`):** Built-in `My Permissions` modal displaying the current staff member's tier, assigned geographic boundary, permitted actions, and server-enforced restrictions.
 
 ### PADP AI (Issue #1, in progress)
@@ -280,6 +280,7 @@ All endpoints under `/api` are rate-limited (`400` requests / 15 minutes globall
 | `/api/programmes` | `GET /`, `POST /`, `GET`/`POST /:id/enrollments` | Authenticated Staff (geo-scoped; `PM` & `ZONAL_SUPERVISOR` to create programmes) | Manages extension programmes, farmer enrollment, and attendance tracking. |
 | `/api/dashboard` | `GET /metrics`, `GET /export/farmers.csv`, `GET /audit-logs` | Authenticated Staff (geo-scoped; `PM` & `ZONAL_SUPERVISOR` for CSV export & audit logs) | Computes real-time M&E KPIs and zonal breakdowns, exports farmers CSV, and exposes the immutable audit trail. |
 | `/api/ussd` | `POST /callback`, `POST /simulate`, `GET /logs` | Mixed (Telecom webhook callback with optional `x-ussd-secret`; Authenticated Staff for simulator; `PM` & `ZONAL_SUPERVISOR` for logs) | Runs the `*384*7237#` USSD session state machine, live staff simulator, and scoped USSD session logs. |
+| `/api/news` | `GET /`, `GET /all`, `POST /`, `PATCH /:id`, `DELETE /:id` | Public read of `PUBLISHED` articles; Level 1 HQ Admin only for drafts and all mutations | Powers the public News & Updates section and the staff portal publishing workflow, with every mutation recorded in `audit_logs`. |
 
 ---
 

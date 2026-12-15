@@ -4,15 +4,23 @@ import {
   Building2,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
   FileClock,
   Lock,
   MapPin,
+  Newspaper,
+  Pencil,
   Plus,
   Radio,
   RefreshCw,
+  Save,
   Search,
+  Send,
+  Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -82,6 +90,43 @@ function getLevelMeta(role) {
   };
 }
 
+const NEWS_CATEGORY_OPTIONS = [
+  { value: 'ANNOUNCEMENTS', label: 'Announcement' },
+  { value: 'FIELD_REPORTS', label: 'Field Report' },
+  { value: 'CROP_ADVISORIES', label: 'Crop Advisory' },
+];
+
+const NEWS_CATEGORY_LABELS = {
+  ANNOUNCEMENTS: 'Announcement',
+  FIELD_REPORTS: 'Field Report',
+  CROP_ADVISORIES: 'Crop Advisory',
+};
+
+function newsCategoryLabel(value) {
+  const key = String(value || 'ANNOUNCEMENTS')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+  return (
+    NEWS_CATEGORY_LABELS[key] ||
+    key
+      .toLowerCase()
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase())
+  );
+}
+
+function emptyNewsForm() {
+  return {
+    title: '',
+    category: 'ANNOUNCEMENTS',
+    zone: '',
+    summary: '',
+    content: '',
+    coverImageUrl: '',
+  };
+}
+
 function StaffAvatar({ member, index }) {
   const [failed, setFailed] = useState(false);
   const avatarSrc = resolveStaffAvatar(member, { exactOnly: true });
@@ -129,6 +174,14 @@ export default function AdminPage({ onNavigate }) {
   const [auditLogs, setAuditLogs] = useState([]);
   const [ussdLogs, setUssdLogs] = useState([]);
   const [ussdError, setUssdError] = useState('');
+  const [newsItems, setNewsItems] = useState([]);
+  const [newsError, setNewsError] = useState('');
+  const [newsModalOpen, setNewsModalOpen] = useState(false);
+  const [editingNews, setEditingNews] = useState(null);
+  const [newsForm, setNewsForm] = useState(emptyNewsForm);
+  const [newsFormError, setNewsFormError] = useState('');
+  const [newsSubmitting, setNewsSubmitting] = useState(false);
+  const [newsActionId, setNewsActionId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -171,14 +224,19 @@ export default function AdminPage({ onNavigate }) {
     setLoading(true);
     setError('');
     setUssdError('');
+    setNewsError('');
     try {
-      const [geoRes, staffRes, auditRes, ussdRes] = await Promise.all([
+      const [geoRes, staffRes, auditRes, ussdRes, newsRes] = await Promise.all([
         api.get('/geography/tree'),
         api.get('/auth/users'),
         api.get('/dashboard/audit-logs', { limit: 120 }),
         api.get('/ussd/logs').catch((err) => {
           setUssdError(err.message || 'Failed to load recent USSD gateway logs');
           return { logs: [] };
+        }),
+        api.get('/news/all').catch((err) => {
+          setNewsError(err.message || 'Failed to load News & Updates');
+          return { news: [] };
         }),
       ]);
       setGeo({
@@ -191,6 +249,7 @@ export default function AdminPage({ onNavigate }) {
       setStaff(staffRes.users || []);
       setAuditLogs(auditRes.audit_logs || []);
       setUssdLogs(ussdRes.logs || []);
+      setNewsItems(newsRes.news || []);
     } catch (err) {
       setError(err.message || 'Failed to load administration data');
     } finally {
@@ -345,6 +404,112 @@ export default function AdminPage({ onNavigate }) {
     }
   };
 
+  // --- News & Updates Helpers ---
+  const openNewsModal = (item = null) => {
+    setNewsFormError('');
+    setEditingNews(item);
+    setNewsForm(
+      item
+        ? {
+            title: item.title || '',
+            category: item.category || 'ANNOUNCEMENTS',
+            zone: item.zone || '',
+            summary: item.summary || '',
+            content: item.content || '',
+            coverImageUrl: item.coverImageUrl || '',
+          }
+        : emptyNewsForm(),
+    );
+    setNewsModalOpen(true);
+  };
+
+  const closeNewsModal = () => {
+    setNewsModalOpen(false);
+    setEditingNews(null);
+    setNewsFormError('');
+  };
+
+  const submitNews = async (status) => {
+    const title = newsForm.title.trim();
+    const content = newsForm.content.trim();
+
+    if (title.length < 3) {
+      setNewsFormError('Enter a title of at least 3 characters.');
+      return;
+    }
+    if (!content) {
+      setNewsFormError('Add the full article body before saving.');
+      return;
+    }
+
+    setNewsSubmitting(true);
+    setNewsFormError('');
+    try {
+      const payload = {
+        title,
+        category: newsForm.category,
+        zone: newsForm.zone.trim() || null,
+        summary: newsForm.summary.trim() || null,
+        content,
+        coverImageUrl: newsForm.coverImageUrl.trim() || null,
+        status,
+        publishedAt:
+          status === 'PUBLISHED'
+            ? editingNews?.status === 'PUBLISHED' && editingNews?.publishedAt
+              ? editingNews.publishedAt
+              : new Date().toISOString()
+            : null,
+      };
+
+      if (editingNews) {
+        await api.patch(`/news/${editingNews.id}`, payload);
+      } else {
+        await api.post('/news', payload);
+      }
+
+      closeNewsModal();
+      await loadAll();
+    } catch (err) {
+      setNewsFormError(err.message || 'Could not save this News & Updates article.');
+    } finally {
+      setNewsSubmitting(false);
+    }
+  };
+
+  const handleToggleNewsStatus = async (item) => {
+    setNewsActionId(item.id);
+    setNewsError('');
+    try {
+      await api.patch(`/news/${item.id}`, {
+        status: item.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED',
+      });
+      await loadAll();
+    } catch (err) {
+      setNewsError(err.message || 'Failed to update article status');
+    } finally {
+      setNewsActionId(null);
+    }
+  };
+
+  const handleDeleteNews = async (item) => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(`Delete “${item.title}”? This cannot be undone.`)
+    ) {
+      return;
+    }
+    setNewsActionId(item.id);
+    setNewsError('');
+    try {
+      await api.del(`/news/${item.id}`);
+      await loadAll();
+    } catch (err) {
+      setNewsError(err.message || 'Failed to delete article');
+    } finally {
+      setNewsActionId(null);
+    }
+  };
+
   // --- Search Filtering ---
   const term = searchQuery.trim().toLowerCase();
 
@@ -442,6 +607,25 @@ export default function AdminPage({ onNavigate }) {
     );
   }, [ussdLogs, term]);
 
+  const filteredNewsItems = useMemo(() => {
+    if (!term) return newsItems;
+    return newsItems.filter((item) =>
+      [
+        item.title,
+        item.category,
+        newsCategoryLabel(item.category),
+        item.zone,
+        item.summary,
+        item.content,
+        item.status,
+        item.authorName,
+        item.authorTitle,
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(term)),
+    );
+  }, [newsItems, term]);
+
   if (!isPm) {
     return (
       <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
@@ -455,6 +639,7 @@ export default function AdminPage({ onNavigate }) {
     { id: 'staff', label: `Staff Accounts (${staff.length})` },
     { id: 'audit', label: `Audit Trail (${auditLogs.length})` },
     { id: 'ussd', label: `USSD Gateway Logs (${ussdLogs.length})` },
+    { id: 'news', label: 'News & Updates' },
   ];
 
   return (
@@ -496,7 +681,7 @@ export default function AdminPage({ onNavigate }) {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search territory, staff, or logs..."
+              placeholder="Search territory, staff, news, or logs..."
               className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-60"
             />
           </div>
@@ -1213,6 +1398,188 @@ export default function AdminPage({ onNavigate }) {
         </div>
       )}
 
+      {/* TAB 5: NEWS & UPDATES */}
+      {subTab === 'news' && (
+        <div className="mt-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-500">
+              Publish, unpublish, edit, or delete articles shown in the public News &amp; Updates
+              section.
+            </p>
+            <button
+              type="button"
+              onClick={() => openNewsModal(null)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-900"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Publish News</span>
+            </button>
+          </div>
+
+          {newsError && (
+            <div
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+              role="alert"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <span>{newsError}</span>
+            </div>
+          )}
+
+          {loading && newsItems.length === 0 ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
+              />
+            ))
+          ) : filteredNewsItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+              <Newspaper className="mx-auto h-7 w-7 text-slate-300" />
+              <p className="mt-2">
+                {searchQuery
+                  ? 'No News & Updates articles match your search.'
+                  : 'No News & Updates articles yet. Use Publish News to create the first one.'}
+              </p>
+            </div>
+          ) : (
+            filteredNewsItems.map((item) => {
+              const cardKey = `news-${item.id}`;
+              const isExpanded = Boolean(expandedIds[cardKey]);
+              const isPublished = item.status === 'PUBLISHED';
+              const isBusy = newsActionId === item.id;
+
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
+                >
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpanded(cardKey)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        toggleExpanded(cardKey);
+                      }
+                    }}
+                    className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <Newspaper className="h-4 w-4 shrink-0 text-emerald-700" />
+                        <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                          {newsCategoryLabel(item.category)}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            isPublished
+                              ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-800'
+                              : 'border border-slate-200 bg-stone-100 text-slate-700'
+                          }`}
+                        >
+                          {isPublished ? 'Published' : 'Draft'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {item.authorName || item.authorTitle || 'PADP Communications Desk'} •{' '}
+                        {formatTimestamp(item.publishedAt || item.createdAt)}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                      {isExpanded ? (
+                        <ChevronUp className="h-4 w-4 text-slate-400" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-slate-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-4">
+                      <div className="space-y-3 rounded-xl bg-stone-50/90 p-4">
+                        {item.summary && (
+                          <p className="text-sm font-semibold leading-relaxed text-slate-800">
+                            {item.summary}
+                          </p>
+                        )}
+
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                          {item.content}
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="text-xs text-slate-500">
+                            {newsCategoryLabel(item.category)} • {item.zone || 'State-wide'} •{' '}
+                            {isPublished
+                              ? `Published ${formatTimestamp(item.publishedAt || item.createdAt)}`
+                              : `Draft updated ${formatTimestamp(
+                                  item.updatedAt || item.createdAt,
+                                )}`}
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openNewsModal(item);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100/70"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span>Edit</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                handleToggleNewsStatus(item);
+                              }}
+                              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                                isPublished
+                                  ? 'border border-slate-200 bg-white text-slate-700 hover:bg-stone-100/70'
+                                  : 'bg-emerald-800 text-white hover:bg-emerald-900'
+                              }`}
+                            >
+                              {isPublished ? (
+                                <EyeOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                              )}
+                              <span>{isPublished ? 'Unpublish' : 'Publish'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                handleDeleteNews(item);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
       {/* Modal: Geography Creation (+Zone / +Block / +Cell / +Village) */}
       <Modal
         isOpen={Boolean(geoModal)}
@@ -1628,6 +1995,164 @@ export default function AdminPage({ onNavigate }) {
           </div>
         </form>
       </Modal>
+
+      {/* Modal: Publish / Edit News & Updates */}
+      {newsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="news-editor-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeNewsModal();
+          }}
+        >
+          <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-4 px-6 py-4">
+              <div>
+                <h2 id="news-editor-title" className="text-lg font-semibold text-slate-900">
+                  {editingNews ? 'Edit News & Update' : 'Publish News & Update'}
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-500">
+                  Published articles appear immediately in the public News &amp; Updates section.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeNewsModal}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-700/30"
+                aria-label="Close news editor"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(event) => event.preventDefault()}
+              className="space-y-4 overflow-y-auto px-6 pb-6"
+            >
+              {newsFormError && (
+                <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  <span>{newsFormError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700">Title *</label>
+                <input
+                  type="text"
+                  value={newsForm.title}
+                  onChange={(event) =>
+                    setNewsForm((form) => ({ ...form, title: event.target.value }))
+                  }
+                  placeholder="e.g. Highland Potato Field Scouting Summary"
+                  className="input-field mt-1"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700">Category *</label>
+                  <select
+                    value={newsForm.category}
+                    onChange={(event) =>
+                      setNewsForm((form) => ({ ...form, category: event.target.value }))
+                    }
+                    className="input-field mt-1"
+                  >
+                    {NEWS_CATEGORY_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700">Zone</label>
+                  <input
+                    type="text"
+                    value={newsForm.zone}
+                    onChange={(event) =>
+                      setNewsForm((form) => ({ ...form, zone: event.target.value }))
+                    }
+                    placeholder="State-wide, Northern Zone…"
+                    className="input-field mt-1"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700">Summary</label>
+                <textarea
+                  rows={2}
+                  value={newsForm.summary}
+                  onChange={(event) =>
+                    setNewsForm((form) => ({ ...form, summary: event.target.value }))
+                  }
+                  placeholder="Short preview shown on the public news card."
+                  className="input-field mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700">Body *</label>
+                <textarea
+                  rows={8}
+                  value={newsForm.content}
+                  onChange={(event) =>
+                    setNewsForm((form) => ({ ...form, content: event.target.value }))
+                  }
+                  placeholder="Write the full article. Separate paragraphs with a blank line."
+                  className="input-field mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700">Cover Image URL</label>
+                <input
+                  type="text"
+                  value={newsForm.coverImageUrl}
+                  onChange={(event) =>
+                    setNewsForm((form) => ({ ...form, coverImageUrl: event.target.value }))
+                  }
+                  placeholder="/news/extension-field-walk.jpg"
+                  className="input-field mt-1"
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Use an existing PADP image path or a public https image URL. A relevant
+                  placeholder is chosen automatically when left blank.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                <button type="button" onClick={closeNewsModal} className="btn-secondary">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={newsSubmitting}
+                  onClick={() => submitNews('DRAFT')}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-base font-medium text-slate-800 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>{newsSubmitting ? 'Saving…' : 'Save Draft'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={newsSubmitting}
+                  onClick={() => submitNews('PUBLISHED')}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-base font-medium text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>{newsSubmitting ? 'Publishing…' : 'Publish'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

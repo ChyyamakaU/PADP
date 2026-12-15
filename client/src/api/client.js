@@ -202,6 +202,7 @@ export const api = {
   get: (path, params, options = {}) => request('GET', path, { params, ...options }),
   post: (path, body, params, options = {}) => request('POST', path, { body, params, ...options }),
   patch: (path, body, params, options = {}) => request('PATCH', path, { body, params, ...options }),
+  del: (path, params, options = {}) => request('DELETE', path, { params, ...options }),
   downloadCsv,
 };
 
