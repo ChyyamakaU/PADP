@@ -456,7 +456,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
       <header className="sticky top-0 z-40 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
           <a href="#top" className="flex shrink-0 items-center gap-3">
-            <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 shrink-0 rounded-xl" />
+            <img
+              src="/partnerLogo/plateau%20state%20government.webp"
+              alt="Plateau State Government"
+              className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11"
+            />
             <div>
               <p className="text-xl font-bold leading-none tracking-tight text-slate-900">PADP</p>
               <p className="mt-0.5 whitespace-nowrap text-xs font-medium text-slate-500">
@@ -1356,7 +1360,11 @@ export default function PublicWebsitePage({ onOpenPortal }) {
             {/* Column 1 — Brand */}
             <div className="lg:col-span-4">
               <div className="flex items-center gap-3">
-                <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 rounded-xl" />
+                <img
+                  src="/partnerLogo/plateau%20state%20government.webp"
+                  alt="Plateau State Government"
+                  className="h-10 w-10 shrink-0 object-contain"
+                />
                 <div>
                   <p className="text-lg font-bold text-white">PADP</p>
                   <p className="text-sm text-slate-400">{t('footer.brandSubtitle')}</p>
