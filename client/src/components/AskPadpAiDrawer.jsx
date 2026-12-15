@@ -80,6 +80,7 @@ const UI_TEXT = {
     whenToEscalateLabel: 'When to escalate:',
     noReply: 'No response received.',
     error: 'Ama could not respond right now. Please try again.',
+    wakeUpError: 'Ama is taking a moment to wake up. Please tap Send again.',
     escalateError: 'Could not log case for Block VEA review.',
     imageError: 'Could not process image.',
     invalidImageError: 'Please select a JPEG, PNG, or WEBP image.',
@@ -146,6 +147,7 @@ const UI_TEXT = {
     whenToEscalateLabel: 'Lokacin tuntubar VEA:',
     noReply: 'Ba a samu amsa ba.',
     error: 'Ama ba ta iya amsawa yanzu ba. Sake gwadawa.',
+    wakeUpError: 'Ama tana dan daukar lokaci kafin ta amsa. Don Allah a sake danna aika.',
     escalateError: 'Ba a iya tura wannan case ga Block VEA ba.',
     imageError: 'Ba a iya sarrafa hoton ba.',
     invalidImageError: 'Da fatan za a zabi hoton JPEG, PNG ko WEBP.',
@@ -569,6 +571,7 @@ export default function AskPadpAiDrawer({
   const [error, setError] = useState('');
   const [voiceNotice, setVoiceNotice] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [justRecordedVoice, setJustRecordedVoice] = useState(false);
   const [speakingId, setSpeakingId] = useState('');
 
   // Diagnosis card escalation states
@@ -674,6 +677,14 @@ export default function AskPadpAiDrawer({
     };
   }, [stopSpeaking, stopRecording]);
 
+  // Wake a sleeping hosted backend silently as soon as the drawer opens
+  useEffect(() => {
+    if (!open) return;
+    api.get('/health', undefined, { timeoutMs: 12_000 }).catch(() => {
+      // Silent background warm-up ping; ignore errors
+    });
+  }, [open]);
+
   // Fetch public zones on demand for the escalation dropdowns
   useEffect(() => {
     if (!open || mode === 'vea' || providedZones.length > 0 || publicZones.length > 0) return;
@@ -742,6 +753,7 @@ export default function AskPadpAiDrawer({
     setImageName('');
     setError('');
     setVoiceNotice('');
+    setJustRecordedVoice(false);
     setEscalatedRefs({});
     setAgentFormOpen(false);
     setAgentQuestion('');
@@ -784,58 +796,85 @@ export default function AskPadpAiDrawer({
     }
   };
 
+  const startVoiceRecognition = useCallback(
+    (langTag, fallbackLangTag = null) => {
+      if (typeof window === 'undefined') return;
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        setVoiceNotice(t.micUnsupported);
+        return;
+      }
+
+      stopSpeaking();
+      try {
+        const recognition = new SpeechRec();
+        recognition.lang = langTag;
+        recognition.interimResults = false;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 1;
+
+        let retriedWithFallback = false;
+
+        recognition.onstart = () => {
+          setIsRecording(true);
+        };
+
+        recognition.onresult = (event) => {
+          const transcript = Array.from(event.results || [])
+            .map((res) => res?.[0]?.transcript || '')
+            .join(' ')
+            .trim();
+          if (transcript) {
+            setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+            setJustRecordedVoice(true);
+            textareaRef.current?.focus();
+          }
+        };
+
+        recognition.onerror = (event) => {
+          const code = event?.error || '';
+          if (code === 'language-not-supported' && fallbackLangTag && fallbackLangTag !== langTag) {
+            retriedWithFallback = true;
+            recognitionRef.current = null;
+            startVoiceRecognition(fallbackLangTag, null);
+            return;
+          }
+          if (code === 'not-allowed' || code === 'service-not-allowed') {
+            setVoiceNotice(t.micDenied);
+          } else if (code === 'language-not-supported') {
+            setVoiceNotice(t.micUnsupported);
+          }
+          setIsRecording(false);
+          recognitionRef.current = null;
+        };
+
+        recognition.onend = () => {
+          if (!retriedWithFallback) {
+            setIsRecording(false);
+            recognitionRef.current = null;
+          }
+        };
+
+        recognitionRef.current = recognition;
+        recognition.start();
+      } catch {
+        setVoiceNotice(t.micUnsupported);
+        setIsRecording(false);
+        recognitionRef.current = null;
+      }
+    },
+    [stopSpeaking, t.micDenied, t.micUnsupported],
+  );
+
   const toggleVoiceDictation = () => {
     setVoiceNotice('');
     if (isRecording) {
       stopRecording();
       return;
     }
-    if (typeof window === 'undefined') return;
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setVoiceNotice(t.micUnsupported);
-      return;
-    }
-    stopSpeaking();
-    try {
-      const recognition = new SpeechRec();
-      recognition.lang = activeLang === 'ha' ? 'ha-NG' : 'en-NG';
-      recognition.interimResults = false;
-      recognition.continuous = false;
-      recognition.maxAlternatives = 1;
-
-      recognition.onstart = () => {
-        setIsRecording(true);
-      };
-      recognition.onresult = (event) => {
-        const transcript = Array.from(event.results || [])
-          .map((res) => res?.[0]?.transcript || '')
-          .join(' ')
-          .trim();
-        if (transcript) {
-          setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
-          textareaRef.current?.focus();
-        }
-      };
-      recognition.onerror = (event) => {
-        if (event?.error === 'not-allowed' || event?.error === 'service-not-allowed') {
-          setVoiceNotice(t.micDenied);
-        }
-        setIsRecording(false);
-        recognitionRef.current = null;
-      };
-      recognition.onend = () => {
-        setIsRecording(false);
-        recognitionRef.current = null;
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch {
-      setVoiceNotice(t.micUnsupported);
-      setIsRecording(false);
-      recognitionRef.current = null;
-    }
+    const primaryLang = activeLang === 'ha' ? 'ha-NG' : 'en-NG';
+    const fallbackLang = activeLang === 'ha' ? 'ha' : 'en-US';
+    startVoiceRecognition(primaryLang, fallbackLang);
   };
 
   const sendMessage = useCallback(
@@ -852,6 +891,7 @@ export default function AskPadpAiDrawer({
 
       setError('');
       setVoiceNotice('');
+      setJustRecordedVoice(false);
       const userMsg = {
         id: crypto.randomUUID(),
         role: 'user',
@@ -866,14 +906,19 @@ export default function AskPadpAiDrawer({
       }
       setLoading(true);
       try {
-        const res = await api.post('/ai/assist', {
-          message,
-          image: imageToSend || null,
-          mode,
-          topic: sendTopic,
-          language: requestLang,
-          history,
-        });
+        const res = await api.post(
+          '/ai/assist',
+          {
+            message,
+            image: imageToSend || null,
+            mode,
+            topic: sendTopic,
+            language: requestLang,
+            history,
+          },
+          undefined,
+          { timeoutMs: 45_000 },
+        );
         const responseLang =
           res?.language === 'ha' || res?.language === 'en' ? res.language : currentLang;
         const replyText = String(res?.reply || res?.answer || res?.message || '').trim();
@@ -895,7 +940,15 @@ export default function AskPadpAiDrawer({
           setDetectedLang('ha');
         }
       } catch (e) {
-        setError(e?.message || e?.data?.error || t.error);
+        const rawMsg = String(e?.message || e?.data?.error || '').trim();
+        const isGenericGatewayOrTimeout =
+          Boolean(e?.isGatewayError) ||
+          Boolean(e?.isTimeout) ||
+          Boolean(e?.isNetworkError) ||
+          e?.status === 504 ||
+          /^request failed \((502|503|504)\)$/i.test(rawMsg) ||
+          /^server error$/i.test(rawMsg);
+        setError(isGenericGatewayOrTimeout ? t.wakeUpError : rawMsg || t.error);
       } finally {
         setLoading(false);
       }
@@ -911,6 +964,7 @@ export default function AskPadpAiDrawer({
       history,
       t.photoUploadedFallback,
       t.noReply,
+      t.wakeUpError,
       t.error,
     ],
   );
@@ -1396,7 +1450,13 @@ export default function AskPadpAiDrawer({
             <textarea
               ref={textareaRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                setInput(nextVal);
+                if (!nextVal.trim()) {
+                  setJustRecordedVoice(false);
+                }
+              }}
               rows={1}
               placeholder={isRecording ? t.listeningStatus : t.placeholder}
               className="block max-h-32 w-full resize-none border-0 bg-transparent px-1 py-0.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
@@ -1451,7 +1511,9 @@ export default function AskPadpAiDrawer({
                 type="button"
                 onClick={() => sendMessage()}
                 disabled={loading || (!input.trim() && !imageDataUrl)}
-                className="inline-flex items-center justify-center rounded-xl bg-emerald-800 p-2.5 text-white transition-colors hover:bg-emerald-900 disabled:opacity-50"
+                className={`inline-flex items-center justify-center rounded-xl bg-emerald-800 p-2.5 text-white transition-all hover:bg-emerald-900 disabled:opacity-50 ${
+                  justRecordedVoice && input.trim() ? 'ring-2 ring-emerald-400 ring-offset-1' : ''
+                }`}
                 aria-label={t.sendAria}
                 title={t.sendAria}
               >

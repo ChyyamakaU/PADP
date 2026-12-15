@@ -46,6 +46,7 @@ export const MISSING_API_KEY_ERROR =
   'PADP AI service is not configured yet (missing GEMINI_API_KEY on server).';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_ATTEMPT_TIMEOUT_MS = 18_000;
 
 export const DEPRECATED_GEMINI_MODELS = new Set([
   'gemini-flash-latest',
@@ -124,6 +125,52 @@ function isModelNotFoundError(meta) {
   );
 }
 
+function isThinkingConfigError(meta) {
+  const combined = `${meta.code} ${meta.safeMessage}`.toUpperCase();
+  return (
+    combined.includes('THINKINGCONFIG') ||
+    combined.includes('THINKING_CONFIG') ||
+    combined.includes('THINKINGBUDGET') ||
+    combined.includes('THINKING_BUDGET') ||
+    (meta.status === 400 && combined.includes('THINKING'))
+  );
+}
+
+function isTimeoutError(error, meta) {
+  const combined = `${meta.code} ${meta.safeMessage}`.toUpperCase();
+  return (
+    error?.name === 'AbortError' ||
+    error?.code === 'UPSTREAM_TIMEOUT' ||
+    meta.status === 504 ||
+    combined.includes('TIMED OUT') ||
+    combined.includes('TIMEOUT') ||
+    combined.includes('ABORTED')
+  );
+}
+
+async function runWithTimeout(taskFn, timeoutMs = GEMINI_ATTEMPT_TIMEOUT_MS) {
+  const controller = new AbortController();
+  let timerId = null;
+
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      controller.abort();
+      const timeoutErr = new Error(`Gemini request timed out after ${Math.round(timeoutMs / 1000)}s`);
+      timeoutErr.code = 'UPSTREAM_TIMEOUT';
+      timeoutErr.status = 504;
+      reject(timeoutErr);
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([taskFn(controller.signal), timeoutPromise]);
+  } finally {
+    if (timerId) {
+      clearTimeout(timerId);
+    }
+  }
+}
+
 function mapGeminiApiError(error, modelName) {
   const meta = extractGeminiErrorMeta(error);
   const combined = `${meta.code} ${meta.safeMessage}`.toUpperCase();
@@ -133,7 +180,10 @@ function mapGeminiApiError(error, modelName) {
     ? `PADP AI upstream request failed: ${meta.safeMessage}`
     : 'PADP AI could not reach the Gemini service. Please try again shortly.';
 
-  if (
+  if (isTimeoutError(error, meta)) {
+    httpStatus = 504;
+    publicMessage = 'Ama is taking a moment to respond. Please try sending your message again.';
+  } else if (
     meta.status === 401 ||
     meta.status === 403 ||
     combined.includes('API_KEY_INVALID') ||
@@ -190,10 +240,12 @@ function normalizeTopic(topic) {
 function buildSystemInstruction({ mode, language, topic = 'general' }) {
   const modeRule =
     mode === 'vea'
-      ? 'Mode: VEA Research Workspace. Provide technically sound, field-ready agronomic guidance for Village Extension Agents, including stepwise protocols, scouting signs, IPM options, and how to explain to farmers. Be evidence-aware and practical for Plateau LGAs.'
-      : 'Mode: Public Farmer Support. Provide direct, easy-to-follow advice for smallholder farmers. Use clear practical steps and safety warnings. When risk is high, advise contacting the nearest VEA/Zonal Office.';
+      ? 'Mode: VEA Research Workspace. Provide technically sound, field-ready agronomic guidance for Village Extension Agents, including concise stepwise protocols, scouting signs, and IPM options practical for Plateau LGAs.'
+      : 'Mode: Public Farmer Support. Give concise, practical, farmer-friendly answers (3–5 short sentences or brief actionable steps) that are easy to read and listen to aloud. When risk is high, advise contacting the nearest Block VEA/Zonal Office.';
+  const brevityRule =
+    'Style: Keep replies concise (3–5 short sentences or 3–4 brief actionable steps), warm, clear, and easy to understand when read aloud via audio playback in English or Hausa.';
   const topicRule = TOPIC_RULES[normalizeTopic(topic)] || TOPIC_RULES.general;
-  return [PLATEAU_CONTEXT, modeRule, topicRule, LANGUAGE_RULES[language]].join('\n\n');
+  return [PLATEAU_CONTEXT, modeRule, brevityRule, topicRule, LANGUAGE_RULES[language]].join('\n\n');
 }
 
 function buildUserText({ message, mode, language, hasImage }) {
@@ -215,10 +267,10 @@ function buildUserText({ message, mode, language, hasImage }) {
   if (!hasImage) {
     lines.push(`Return ONLY valid JSON (no markdown code fence) with this shape:
 {
-  "reply": "complete, practical, easy-to-follow agricultural answer in ${targetLang} grounded in Plateau State crops and extension practices",
+  "reply": "concise, practical, farmer-friendly agricultural answer in ${targetLang} (3–5 short sentences or brief actionable steps) grounded in Plateau State crops and extension practices",
   "diagnosis": null
 }
-Rules: Give a thorough, actionable answer in "reply" with clear steps (IPM/cultural practices first, then active ingredients and PPE safety if pesticides are relevant). Set "diagnosis" to null since no crop photo was provided. Never include prices, sellers, brands, or voucher promises.`);
+Rules: Keep "reply" concise and easy to listen to aloud (IPM/cultural steps first, then active ingredients and PPE safety only if relevant). Set "diagnosis" to null since no crop photo was provided. Never include prices, sellers, brands, or voucher promises.`);
     return lines.join('\n\n');
   }
 
@@ -297,34 +349,59 @@ export async function generateExtensionReply({
   for (let i = 0; i < candidates.length; i += 1) {
     const candidateModel = candidates[i];
     lastModel = candidateModel;
+
+    const invokeModel = (includeThinkingConfig) =>
+      runWithTimeout(
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: candidateModel,
+            contents,
+            config: {
+              systemInstruction,
+              temperature: 0.3,
+              topP: 0.9,
+              maxOutputTokens: 1024,
+              responseMimeType: 'application/json',
+              abortSignal,
+              ...(includeThinkingConfig ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+            },
+          }),
+        GEMINI_ATTEMPT_TIMEOUT_MS,
+      );
+
     try {
-      response = await ai.models.generateContent({
-        model: candidateModel,
-        contents,
-        config: {
-          systemInstruction,
-          temperature: 0.4,
-          topP: 0.9,
-          maxOutputTokens: 2048,
-          responseMimeType: 'application/json',
-        },
-      });
+      response = await invokeModel(true);
       usedModel = candidateModel;
       lastError = null;
       break;
     } catch (err) {
-      lastError = err;
       const meta = extractGeminiErrorMeta(err);
+      if (isThinkingConfigError(meta)) {
+        try {
+          response = await invokeModel(false);
+          usedModel = candidateModel;
+          lastError = null;
+          break;
+        } catch (retryErr) {
+          err = retryErr;
+        }
+      }
+
+      lastError = err;
+      const finalMeta = extractGeminiErrorMeta(err);
       console.error('[PADP AI Error]', {
         model: candidateModel,
-        status: meta.status,
-        code: meta.code || undefined,
-        message: meta.safeMessage || 'Unknown Gemini API error',
+        status: finalMeta.status,
+        code: finalMeta.code || undefined,
+        message: finalMeta.safeMessage || 'Unknown Gemini API error',
       });
 
       const hasNextCandidate = i < candidates.length - 1;
       const shouldFallback =
-        hasNextCandidate && (isModelNotFoundError(meta) || meta.status === 503);
+        hasNextCandidate &&
+        (isModelNotFoundError(finalMeta) ||
+          finalMeta.status === 503 ||
+          isTimeoutError(err, finalMeta));
       if (shouldFallback) {
         continue;
       }

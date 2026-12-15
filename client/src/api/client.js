@@ -82,7 +82,7 @@ function handleUnauthorized(path) {
   }
 }
 
-async function request(method, path, { body, params } = {}) {
+async function request(method, path, { body, params, timeoutMs } = {}) {
   const url = buildUrl(path, params);
   const headers = {
     Accept: 'application/json',
@@ -99,15 +99,38 @@ async function request(method, path, { body, params } = {}) {
     init.body = JSON.stringify(body);
   }
 
+  let controller = null;
+  let timerId = null;
+  if (Number.isFinite(timeoutMs) && timeoutMs > 0 && typeof AbortController !== 'undefined') {
+    controller = new AbortController();
+    init.signal = controller.signal;
+    timerId = setTimeout(() => controller.abort(), timeoutMs);
+  }
+
   let response;
   try {
     response = await fetch(url, init);
-  } catch {
-    throw new Error('Unable to reach the PADP API server. Please check that the server is running.');
+  } catch (fetchErr) {
+    if (fetchErr?.name === 'AbortError') {
+      const timeoutError = new Error('The request timed out while waiting for the server.');
+      timeoutError.status = 504;
+      timeoutError.isTimeout = true;
+      throw timeoutError;
+    }
+    const networkError = new Error(
+      'Unable to reach the PADP API server. Please check that the server is running.',
+    );
+    networkError.isNetworkError = true;
+    throw networkError;
+  } finally {
+    if (timerId) {
+      clearTimeout(timerId);
+    }
   }
 
   const contentType = response.headers.get('content-type') || '';
-  const data = contentType.includes('application/json')
+  const isJson = contentType.includes('application/json');
+  const data = isJson
     ? await response.json().catch(() => null)
     : await response.text().catch(() => '');
 
@@ -119,6 +142,9 @@ async function request(method, path, { body, params } = {}) {
     const err = new Error(formatErrorMessage(data, response.status));
     err.status = response.status;
     err.data = data;
+    if (!isJson && [502, 503, 504].includes(response.status)) {
+      err.isGatewayError = true;
+    }
     if (data && typeof data === 'object' && data.errors && typeof data.errors === 'object') {
       err.errors = data.errors;
     }
@@ -173,9 +199,9 @@ async function downloadCsv(path, filename = 'padp-export.csv', params) {
 }
 
 export const api = {
-  get: (path, params) => request('GET', path, { params }),
-  post: (path, body, params) => request('POST', path, { body, params }),
-  patch: (path, body, params) => request('PATCH', path, { body, params }),
+  get: (path, params, options = {}) => request('GET', path, { params, ...options }),
+  post: (path, body, params, options = {}) => request('POST', path, { body, params, ...options }),
+  patch: (path, body, params, options = {}) => request('PATCH', path, { body, params, ...options }),
   downloadCsv,
 };
 
