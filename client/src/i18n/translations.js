@@ -17,29 +17,29 @@ export const TRANSLATIONS = {
       languageSwitcherAria: 'Switch website language',
     },
     hero: {
-      eyebrow: 'PLATEAU STATE AGRICULTURAL DEVELOPMENT PROGRAMME • JOS',
       headline: 'Helping Plateau farmers move to modern agriculture.',
       subheadline:
-        'PADP connects farming communities across Plateau State with trained Village Extension Agents, Women in Agriculture (WIA) groups, and practical field demonstrations. Register online or explore timely seasonal crop advisories built for local conditions.',
+        'Connecting farming communities across Plateau State with trained Village Extension Agents, Women in Agriculture groups, and seasonal crop advisories.',
       primaryCta: 'Register as a Farmer',
-      secondaryCta: 'Read Crop Advisories',
-      highlights: {
-        advisories: 'Free Crop Advisories',
-        veas: 'Village Extension Agents',
-        offlineAccess: 'Offline Access',
-      },
-      imageAlt: 'Plateau State farmer in the field supported by PADP agricultural extension',
-      fallbackCaption: 'Plateau State Agricultural Extension',
+      secondaryCta: 'Read Crop Advisories →',
+      slideAria: 'Show slide {num}',
+      slidesAlt: [
+        'Plateau State farmer inspecting Irish potato and vegetable plots in the highlands',
+        'Women in Agriculture farmers and Village Extension Agent inspecting ridge crops in Plateau State',
+        'Fresh Plateau State harvest of Irish potatoes, tomatoes, and highland vegetables',
+      ],
       stats: {
-        verifiedFarmersLabel: 'VERIFIED FARMERS',
+        verifiedFarmersLabel: 'Verified Farmers',
         verifiedFarmersSub: 'Across Plateau State',
-        zonesLabel: 'AGRICULTURAL ZONES',
+        zonesLabel: 'Agricultural Zones',
         zonesSub: 'Northern, Central & Southern',
+        lgasLabel: 'Local Governments',
+        lgasSub: 'LGAs Covered across Plateau',
       },
     },
     partners: {
-      heading: 'Institutional & Development Partners',
-      ariaLabel: 'Institutional and Development Partners',
+      heading: 'INSTITUTIONAL PARTNERS & COLLABORATORS',
+      ariaLabel: 'Institutional partners and collaborators',
     },
     errors: {
       overviewFallback:
@@ -405,29 +405,29 @@ export const TRANSLATIONS = {
       languageSwitcherAria: 'Canja harshen shafin yanar gizo',
     },
     hero: {
-      eyebrow: 'SHIRIN BUNKASA AIKIN NOMA NA JIHAR FILATO (PADP) • JOS',
-      headline: 'Tallafa wa manoman Filato zuwa noman zamani.',
+      headline: 'Taimaka wa manoman Filato su koma noman zamani.',
       subheadline:
-        'PADP na hada al’ummomin manoma a fadin Jihar Filato da kwararrun Jami’an Tallafin Noma (VEAs), kungiyoyin Mata a Aikin Noma (WIA), da gonakin gwaji na zamani. Yi rajista ta yanar gizo ko karanta shawarwarin noma na kowane yanayi.',
-      primaryCta: 'Yi Rajista a Matsayin Manomi',
-      secondaryCta: 'Karanta Shawarwarin Noma',
-      highlights: {
-        advisories: 'Shawarwarin Noma Kyauta',
-        veas: 'Jami’an Tallafin Noma (VEAs)',
-        offlineAccess: 'Shiga Ba Tare da Intanet Ba',
-      },
-      imageAlt: 'Manomin Jihar Filato a gona tare da tallafin aikin noma na PADP',
-      fallbackCaption: 'Tallafin Aikin Noma na Jihar Filato',
+        "Hada al'ummomin manoma a fadin Jihar Filato da kwararrun Jami'an Fadada Aikin Gona (VEA), kungiyoyin Matan Manoma (WIA), da shawarwarin noma na zamani.",
+      primaryCta: 'Yi Rijista a Matsayin Manomi',
+      secondaryCta: 'Karanta Shawarwarin Noma →',
+      slideAria: 'Nuna hoto na {num}',
+      slidesAlt: [
+        'Manomin Jihar Filato yana duba gonar dankalin turawa da kayan lambu a tsaunuka',
+        'Matan manoma da Jami’ar Fadada Aikin Gona suna duba amfanin gona a Jihar Filato',
+        'Sabon girbin dankalin turawa, tumatir, da kayan lambu a Jihar Filato',
+      ],
       stats: {
-        verifiedFarmersLabel: 'MANOMAN DA AKA TABBATAR',
+        verifiedFarmersLabel: 'Manoma da Aka Tabbatar',
         verifiedFarmersSub: 'A fadin Jihar Filato',
-        zonesLabel: 'YANKUNAN NOMA',
+        zonesLabel: 'Yankunan Noma',
         zonesSub: 'Arewa, Tsakiya da Kudu',
+        lgasLabel: 'Kananan Hukumomi',
+        lgasSub: 'A fadin Jihar Filato',
       },
     },
     partners: {
-      heading: 'Abokan Hulda na Hukumomi da Ci Gaba',
-      ariaLabel: 'Abokan Hulda na Hukumomi da Ci Gaba',
+      heading: 'ABOKAN HULDA DA MASU TALLAFAWA',
+      ariaLabel: 'Abokan hulda da masu tallafawa',
     },
     errors: {
       overviewFallback:

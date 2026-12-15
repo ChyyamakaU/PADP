@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -36,14 +36,22 @@ import {
   validatePublicRegistrationForm,
 } from '../utils/farmerRegistrationValidation.js';
 
+const HERO_SLIDES = [
+  { src: '/hero/slide-1-farmer.jpg', position: 'object-top' },
+  { src: '/hero/slide-2-extension.jpg', position: 'object-center' },
+  { src: '/hero/slide-3-harvest.jpg', position: 'object-center' },
+];
+
+const HERO_SLIDE_INTERVAL_MS = 5500;
+
 const INSTITUTIONAL_PARTNERS = [
   {
-    name: 'Plateau State',
+    name: 'Plateau State Government',
     alt: 'Plateau State Government logo',
     logo: '/partnerLogo/plateau%20state%20government.webp',
   },
   {
-    name: 'Federal Government',
+    name: 'Federal Government of Nigeria',
     alt: 'Federal Government of Nigeria logo',
     logo: '/partnerLogo/Nigerian-Government.webp',
   },
@@ -63,15 +71,56 @@ const INSTITUTIONAL_PARTNERS = [
     alt: 'International Institute of Tropical Agriculture (IITA) logo',
     logo: '/partnerLogo/IITA-Logo-finalll-1.png',
   },
-  {
-    name: 'Guch Agro',
-    logo: null,
-  },
-  {
-    name: 'Riyom & Local Government Councils',
-    logo: null,
-  },
 ];
+
+function AnimatedStatNumber({ target, active }) {
+  const safeTarget = Number.isFinite(Number(target)) ? Math.max(0, Math.round(Number(target))) : 0;
+  const [displayValue, setDisplayValue] = useState(0);
+  const currentRef = useRef(0);
+
+  useEffect(() => {
+    if (!active) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      currentRef.current = safeTarget;
+      setDisplayValue(safeTarget);
+      return;
+    }
+
+    const startVal = currentRef.current;
+    const endVal = safeTarget;
+    if (startVal === endVal) {
+      setDisplayValue(endVal);
+      return;
+    }
+
+    const durationMs = 1200;
+    const startTime = performance.now();
+    let rafId = null;
+
+    const tick = (now) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const nextVal = Math.round(startVal + (endVal - startVal) * eased);
+      currentRef.current = nextVal;
+      setDisplayValue(nextVal);
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [safeTarget, active]);
+
+  return displayValue.toLocaleString('en-NG');
+}
 
 const INITIAL_REG_FORM = {
   full_name: '',
@@ -135,12 +184,16 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const regFieldLabels = t('registration.fieldLabels');
 
   // Interactive sections
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [slideTimerKey, setSlideTimerKey] = useState(0);
+  const [heroMounted, setHeroMounted] = useState(false);
+  const [statsVisible, setStatsVisible] = useState(false);
+  const statsSectionRef = useRef(null);
   const [activeDisciplineId, setActiveDisciplineId] = useState('crops');
   const [activeQuickAction, setActiveQuickAction] = useState(0);
   const [selectedTopic, setSelectedTopic] = useState('ALL');
   const [readingAdvisory, setReadingAdvisory] = useState(null);
   const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
-  const [heroImgError, setHeroImgError] = useState(false);
   const [programmeScrollPct, setProgrammeScrollPct] = useState(0);
   const [askAiOpen, setAskAiOpen] = useState(false);
 
@@ -169,6 +222,46 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  // Trigger smooth Ken Burns transition on Slide 1 after initial paint
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => setHeroMounted(true));
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  // Auto-advance 3-slide hero every 5500ms, pausing when browser tab is hidden
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, HERO_SLIDE_INTERVAL_MS);
+    return () => clearInterval(intervalId);
+  }, [slideTimerKey]);
+
+  // Trigger count-up stats animation when Impact Stats strip enters viewport
+  useEffect(() => {
+    const el = statsSectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setStatsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setStatsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const handleSelectHeroSlide = (index) => {
+    setActiveSlide(index);
+    setSlideTimerKey((k) => k + 1);
+  };
 
   // Pre-warm a sleeping hosted backend silently on initial page mount
   useEffect(() => {
@@ -591,154 +684,181 @@ export default function PublicWebsitePage({ onOpenPortal }) {
         )}
       </header>
 
-      {/* FLAT INSTITUTIONAL HERO SECTION */}
-      <section className="flex min-h-[calc(100vh-4.5rem)] items-center bg-stone-50">
-        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-5 py-12 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
-          {/* Left Editorial Copy */}
-          <div className="lg:col-span-6">
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-              {t('hero.eyebrow')}
-            </p>
+      {/* FULL-VIEWPORT-HEIGHT 3-SLIDE LIVING HERO */}
+      <section className="relative flex min-h-[max(580px,calc(100svh-76px))] items-center justify-center overflow-hidden bg-emerald-950">
+        {/* 3-Slide Crossfade + Subtle Ken Burns Background Layers */}
+        {HERO_SLIDES.map((slide, idx) => {
+          const isActive = idx === activeSlide;
+          const slideAlts = t('hero.slidesAlt');
+          const altText = Array.isArray(slideAlts) ? slideAlts[idx] || '' : '';
+          return (
+            <img
+              key={slide.src}
+              src={slide.src}
+              alt={altText}
+              aria-hidden={!isActive}
+              className={`hero-ken-burns absolute inset-0 h-full w-full object-cover ${slide.position} ${
+                isActive
+                  ? heroMounted
+                    ? 'scale-100 opacity-100'
+                    : 'scale-105 opacity-100'
+                  : 'scale-105 opacity-0'
+              }`}
+            />
+          );
+        })}
 
-            <h1 className="mt-3 text-3xl font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-4xl lg:text-[42px]">
-              {t('hero.headline')}
-            </h1>
+        {/* Uniform Flat Solid Dark-Emerald Overlay (No Gradients) */}
+        <div className="absolute inset-0 bg-emerald-950/75" aria-hidden="true" />
 
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
-              {t('hero.subheadline')}
-            </p>
+        {/* Centered, Decluttered Hero Content */}
+        <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center justify-center px-4 py-16 text-center sm:px-6">
+          <h1 className="hero-fade-up-1 text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[54px]">
+            {t('hero.headline')}
+          </h1>
 
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <p className="hero-fade-up-2 mt-5 max-w-2xl text-base leading-relaxed text-stone-100 sm:text-lg">
+            {t('hero.subheadline')}
+          </p>
+
+          <div className="hero-fade-up-3 mt-8 flex flex-wrap items-center justify-center gap-3.5">
+            <button
+              type="button"
+              onClick={openRegisterModal}
+              className="rounded-xl bg-emerald-700 px-6 py-3.5 text-base font-semibold text-white transition-colors hover:bg-emerald-600 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-emerald-950"
+            >
+              {t('hero.primaryCta')}
+            </button>
+
+            <a
+              href="#advisories"
+              className="rounded-xl bg-white px-6 py-3.5 text-base font-semibold text-slate-900 transition-colors hover:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-emerald-950"
+            >
+              {t('hero.secondaryCta')}
+            </a>
+          </div>
+        </div>
+
+        {/* Interactive Timed Slide Progress Indicators */}
+        <div
+          className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2.5"
+          role="tablist"
+          aria-label="Hero slides"
+        >
+          {HERO_SLIDES.map((slide, idx) => {
+            const isActive = idx === activeSlide;
+            return (
               <button
+                key={slide.src}
                 type="button"
-                onClick={openRegisterModal}
-                className="btn-primary px-6 py-3 text-base"
+                role="tab"
+                aria-selected={isActive}
+                aria-label={t('hero.slideAria', { num: idx + 1 })}
+                onClick={() => handleSelectHeroSlide(idx)}
+                className="h-1.5 w-10 overflow-hidden rounded-full bg-white/35 focus:outline-none focus:ring-2 focus:ring-white"
               >
-                <UserPlus className="h-5 w-5" />
-                {t('hero.primaryCta')}
+                {isActive && (
+                  <span
+                    key={`${activeSlide}-${slideTimerKey}`}
+                    className="hero-progress-fill block h-full w-full rounded-full bg-white"
+                  />
+                )}
               </button>
+            );
+          })}
+        </div>
+      </section>
 
-              <a href="#advisories" className="btn-secondary px-6 py-3 text-base">
-                {t('hero.secondaryCta')}
-                <ArrowRight className="h-5 w-5 text-emerald-700" />
-              </a>
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 text-sm font-medium text-slate-600 lg:flex-nowrap lg:whitespace-nowrap">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
-                {t('hero.highlights.advisories')}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
-                {t('hero.highlights.veas')}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" aria-hidden="true" />
-                {USSD_SERVICE_CODE} {t('hero.highlights.offlineAccess')}
-              </span>
-            </div>
+      {/* ANIMATED COUNT-UP IMPACT STATS STRIP */}
+      <section ref={statsSectionRef} className="bg-white py-10 sm:py-12">
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 px-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-stone-200 sm:px-6">
+          <div className="flex flex-col items-center text-center sm:px-6">
+            <p className="text-4xl font-bold tracking-tight text-emerald-800 sm:text-5xl">
+              <AnimatedStatNumber
+                target={stats?.verified_farmers ?? stats?.total_farmers ?? 7}
+                active={statsVisible}
+              />
+            </p>
+            <p className="mt-2 text-base font-bold text-slate-900">
+              {t('hero.stats.verifiedFarmersLabel')}
+            </p>
+            <p className="mt-0.5 text-sm text-slate-500">{t('hero.stats.verifiedFarmersSub')}</p>
           </div>
 
-          {/* Right Hero Farmer Photo & Solid Flat Verified-Farmers Stat Card */}
-          <div className="lg:col-span-6">
-            <div className="relative">
-              {!heroImgError ? (
-                <img
-                  src="/image/hero-farmer.jpeg"
-                  alt={t('hero.imageAlt')}
-                  onError={() => setHeroImgError(true)}
-                  className="h-[380px] w-full rounded-2xl border border-stone-200 object-cover object-top sm:h-[420px]"
-                />
-              ) : (
-                <div className="flex h-[380px] w-full flex-col items-center justify-center rounded-2xl border border-stone-200 bg-stone-100 p-6 text-center text-slate-500 sm:h-[420px]">
-                  <Sprout className="h-10 w-10 text-emerald-700" />
-                  <p className="mt-2 text-sm font-medium text-slate-700">
-                    {t('hero.fallbackCaption')}
-                  </p>
-                </div>
-              )}
+          <div className="flex flex-col items-center text-center sm:px-6">
+            <p className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+              <AnimatedStatNumber
+                target={stats?.total_zones ?? stats?.zones_count ?? 3}
+                active={statsVisible}
+              />
+            </p>
+            <p className="mt-2 text-base font-bold text-slate-900">
+              {t('hero.stats.zonesLabel')}
+            </p>
+            <p className="mt-0.5 text-sm text-slate-500">{t('hero.stats.zonesSub')}</p>
+          </div>
 
-              {/* Solid White Verified-Farmers Stat Card */}
-              <div className="absolute bottom-4 left-4 right-4 grid grid-cols-2 divide-x divide-stone-200 rounded-xl border border-stone-200 bg-white px-5 py-3.5 shadow-sm sm:right-auto sm:min-w-[300px]">
-                <div className="pr-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    {t('hero.stats.verifiedFarmersLabel')}
-                  </p>
-                  <p className="mt-1 text-2xl font-bold leading-none text-emerald-800">
-                    {stats?.verified_farmers ?? stats?.total_farmers ?? 0}
-                  </p>
-                  <p className="mt-1 text-xs font-medium text-slate-500">
-                    {t('hero.stats.verifiedFarmersSub')}
-                  </p>
-                </div>
-                <div className="pl-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    {t('hero.stats.zonesLabel')}
-                  </p>
-                  <p className="mt-1 text-2xl font-bold leading-none text-slate-900">
-                    {stats?.total_zones ?? stats?.zones_count ?? 3}
-                  </p>
-                  <p className="mt-1 text-xs font-medium text-slate-500">
-                    {t('hero.stats.zonesSub')}
-                  </p>
-                </div>
-              </div>
-            </div>
+          <div className="flex flex-col items-center text-center sm:px-6">
+            <p className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+              <AnimatedStatNumber target={17} active={statsVisible} />
+            </p>
+            <p className="mt-2 text-base font-bold text-slate-900">
+              {t('hero.stats.lgasLabel')}
+            </p>
+            <p className="mt-0.5 text-sm text-slate-500">{t('hero.stats.lgasSub')}</p>
           </div>
         </div>
       </section>
 
-      {/* INSTITUTIONAL & DEVELOPMENT PARTNERS MARQUEE STRIP */}
-      <section className="bg-stone-50 py-8 sm:py-10" aria-label={t('partners.ariaLabel')}>
-        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-          <p className="mb-5 text-center text-xs font-extrabold uppercase tracking-[0.14em] text-slate-900 sm:text-sm">
+      {/* CONTINUOUS MOVING INSTITUTIONAL PARTNERS STRIP */}
+      <section
+        className="overflow-hidden bg-stone-50 py-10"
+        aria-label={t('partners.ariaLabel')}
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <p className="mb-7 text-center text-xs font-semibold uppercase tracking-widest text-slate-500">
             {t('partners.heading')}
           </p>
+        </div>
 
-          <div className="partner-marquee-container overflow-hidden">
-            <div className="partner-marquee-track items-center">
-              {[0, 1].map((copyIndex) => (
-                <div
-                  key={copyIndex}
-                  aria-hidden={copyIndex === 1 ? 'true' : undefined}
-                  className={`flex shrink-0 items-center gap-10 pr-10 sm:gap-12 sm:pr-12 lg:gap-14 lg:pr-14 ${
-                    copyIndex === 1 ? 'partner-marquee-duplicate' : ''
-                  }`}
-                >
-                  {INSTITUTIONAL_PARTNERS.map((partner) =>
-                    partner.logo ? (
-                      partner.darkSurface ? (
-                        <span
-                          key={`${copyIndex}-${partner.name}`}
-                          className="inline-flex shrink-0 items-center rounded-lg bg-slate-900 px-3.5 py-2"
-                        >
-                          <img
-                            src={partner.logo}
-                            alt={partner.alt || partner.name}
-                            className="h-8 w-auto max-w-[150px] shrink-0 object-contain sm:h-9"
-                          />
-                        </span>
-                      ) : (
+        <div className="partner-marquee-group overflow-hidden">
+          <div className="partner-marquee-track items-center hover:[animation-play-state:paused]">
+            {[0, 1].map((copyIndex) => (
+              <div
+                key={copyIndex}
+                aria-hidden={copyIndex === 1 ? 'true' : undefined}
+                className={`flex shrink-0 items-center gap-12 pr-12 sm:gap-16 sm:pr-16 ${
+                  copyIndex === 1 ? 'partner-marquee-duplicate' : ''
+                }`}
+              >
+                {INSTITUTIONAL_PARTNERS.map((partner) => (
+                  <div
+                    key={`${copyIndex}-${partner.name}`}
+                    tabIndex={copyIndex === 0 ? 0 : -1}
+                    className="flex shrink-0 flex-col items-center gap-2.5 text-center focus:outline-none"
+                  >
+                    {partner.darkSurface ? (
+                      <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 p-1.5">
                         <img
-                          key={`${copyIndex}-${partner.name}`}
                           src={partner.logo}
                           alt={partner.alt || partner.name}
-                          className="h-10 w-auto max-w-[160px] shrink-0 object-contain sm:h-12"
+                          className="h-full w-full object-contain"
                         />
-                      )
-                    ) : (
-                      <span
-                        key={`${copyIndex}-${partner.name}`}
-                        className="shrink-0 whitespace-nowrap text-sm font-semibold tracking-wide text-slate-700 sm:text-base"
-                      >
-                        {partner.name}
                       </span>
-                    ),
-                  )}
-                </div>
-              ))}
-            </div>
+                    ) : (
+                      <img
+                        src={partner.logo}
+                        alt={partner.alt || partner.name}
+                        className="h-12 w-12 shrink-0 object-contain"
+                      />
+                    )}
+                    <span className="whitespace-nowrap text-xs font-semibold text-slate-700">
+                      {partner.name}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
       </section>
