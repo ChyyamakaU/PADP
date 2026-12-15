@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
-  LayoutDashboard,
   MapPin,
   Menu,
   MessageCircle,
@@ -16,7 +15,6 @@ import {
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import {
   formatLocalizedValidationBanner,
@@ -122,7 +120,6 @@ function formatStatusLabel(status, statusMap = {}) {
 }
 
 export default function PublicWebsitePage({ onOpenPortal }) {
-  const { user } = useAuth();
   const { lang, setLang, t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [overview, setOverview] = useState(null);
@@ -448,14 +445,14 @@ export default function PublicWebsitePage({ onOpenPortal }) {
 
   return (
     <div id="top" className="min-h-screen bg-white text-slate-900">
-      {/* CLEAN TOP NAVIGATION BAR — 5 LINKS + LANGUAGE SWITCHER + STAFF PORTAL + REGISTER CTA */}
+      {/* CLEAN TOP NAVIGATION BAR — 5 LINKS + EN/HA SWITCHER + REGISTER CTA */}
       <header className="sticky top-0 z-40 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:px-8">
-          <a href="#top" className="flex items-center gap-3">
-            <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 rounded-xl" />
+          <a href="#top" className="flex shrink-0 items-center gap-3">
+            <img src="/favicon.svg" alt="PADP emblem" className="h-10 w-10 shrink-0 rounded-xl" />
             <div>
               <p className="text-xl font-bold leading-none tracking-tight text-slate-900">PADP</p>
-              <p className="mt-0.5 text-xs font-medium text-slate-500">
+              <p className="mt-0.5 whitespace-nowrap text-xs font-medium text-slate-500">
                 {t('nav.brandSubtitle')}
               </p>
             </div>
@@ -466,68 +463,53 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               <a
                 key={link.href}
                 href={link.href}
-                className="text-sm font-medium text-slate-700 transition hover:text-emerald-700 xl:text-base"
+                className="whitespace-nowrap text-sm font-medium text-slate-700 transition hover:text-emerald-700 xl:text-base"
               >
                 {link.label}
               </a>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <div
-              className="hidden items-center rounded-full border border-stone-200 bg-stone-100 p-0.5 sm:inline-flex"
+              className="hidden shrink-0 items-center rounded-full border border-stone-200 bg-stone-100 p-0.5 sm:inline-flex"
               role="group"
               aria-label={t('nav.languageSwitcherAria')}
             >
-              {['en', 'ha'].map((code) => (
+              {[
+                { code: 'en', label: 'EN', aria: 'English' },
+                { code: 'ha', label: 'HA', aria: 'Hausa' },
+              ].map((opt) => (
                 <button
-                  key={code}
+                  key={opt.code}
                   type="button"
-                  onClick={() => setLang(code)}
-                  aria-pressed={lang === code}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                    lang === code
+                  onClick={() => setLang(opt.code)}
+                  aria-label={opt.aria}
+                  aria-pressed={lang === opt.code}
+                  className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    lang === opt.code
                       ? 'bg-emerald-800 text-white'
                       : 'text-slate-700 hover:text-emerald-800'
                   }`}
                 >
-                  {code === 'en' ? 'English' : 'Hausa'}
+                  {opt.label}
                 </button>
               ))}
             </div>
 
-            {user ? (
-              <button
-                type="button"
-                onClick={onOpenPortal}
-                className="btn-secondary hidden min-h-[42px] px-4 py-2 text-sm sm:inline-flex"
-              >
-                <LayoutDashboard className="h-4 w-4 text-emerald-700" />
-                {t('nav.returnToStaffPortal')}
-              </button>
-            ) : (
-              <a
-                href="/staff"
-                onClick={handlePortalLinkClick}
-                className="hidden items-center rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-stone-100 hover:text-emerald-800 sm:inline-flex"
-              >
-                {t('nav.staffPortal')}
-              </a>
-            )}
-
             <button
               type="button"
               onClick={openRegisterModal}
-              className="btn-primary hidden min-h-[42px] px-5 py-2 text-sm sm:inline-flex"
+              className="btn-primary hidden min-h-[42px] shrink-0 whitespace-nowrap px-5 py-2 text-sm sm:inline-flex"
             >
-              <UserPlus className="h-4 w-4" />
+              <UserPlus className="h-4 w-4 shrink-0" />
               {t('nav.registerShort')}
             </button>
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
-              className="inline-flex min-h-[46px] min-w-[46px] items-center justify-center rounded-xl border border-stone-300 bg-white text-slate-700 hover:bg-stone-50 lg:hidden"
+              className="inline-flex min-h-[46px] min-w-[46px] shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-white text-slate-700 hover:bg-stone-50 lg:hidden"
               aria-label={t('nav.toggleMenuAria')}
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -550,51 +532,32 @@ export default function PublicWebsitePage({ onOpenPortal }) {
               ))}
             </nav>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3">
-              {user ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onOpenPortal();
-                  }}
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800 hover:text-emerald-800"
-                >
-                  <LayoutDashboard className="h-4 w-4 text-emerald-700" />
-                  {t('nav.returnToStaffPortal')}
-                </button>
-              ) : (
-                <a
-                  href="/staff"
-                  onClick={(e) => {
-                    setMobileMenuOpen(false);
-                    handlePortalLinkClick(e);
-                  }}
-                  className="inline-flex items-center gap-1 text-sm font-semibold text-slate-800 hover:text-emerald-800"
-                >
-                  {t('nav.staffPortal')}
-                  <ChevronRight className="h-4 w-4 text-emerald-700" />
-                </a>
-              )}
-
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3">
+              <span className="text-sm font-medium text-slate-600">
+                {lang === 'ha' ? 'Harshe' : 'Language'}
+              </span>
               <div
-                className="inline-flex items-center rounded-full border border-stone-200 bg-stone-100 p-0.5"
+                className="inline-flex shrink-0 items-center rounded-full border border-stone-200 bg-stone-100 p-0.5"
                 role="group"
                 aria-label={t('nav.languageSwitcherAria')}
               >
-                {['en', 'ha'].map((code) => (
+                {[
+                  { code: 'en', label: 'EN', aria: 'English' },
+                  { code: 'ha', label: 'HA', aria: 'Hausa' },
+                ].map((opt) => (
                   <button
-                    key={code}
+                    key={opt.code}
                     type="button"
-                    onClick={() => setLang(code)}
-                    aria-pressed={lang === code}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                      lang === code
+                    onClick={() => setLang(opt.code)}
+                    aria-label={opt.aria}
+                    aria-pressed={lang === opt.code}
+                    className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                      lang === opt.code
                         ? 'bg-emerald-800 text-white'
                         : 'text-slate-700 hover:text-emerald-800'
                     }`}
                   >
-                    {code === 'en' ? 'English' : 'Hausa'}
+                    {opt.label}
                   </button>
                 ))}
               </div>
@@ -607,9 +570,9 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                   setMobileMenuOpen(false);
                   openRegisterModal();
                 }}
-                className="btn-primary w-full"
+                className="btn-primary w-full whitespace-nowrap"
               >
-                <UserPlus className="h-4 w-4" />
+                <UserPlus className="h-4 w-4 shrink-0" />
                 {t('nav.registerFarmer')}
               </button>
             </div>

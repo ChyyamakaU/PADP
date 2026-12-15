@@ -389,12 +389,12 @@ export const TRANSLATIONS = {
 
   ha: {
     nav: {
-      brandSubtitle: 'Shirin Bunkasa Aikin Noma na Jihar Filato (PADP)',
+      brandSubtitle: 'Shirin Bunkasa Noma na Jihar Filato',
       links: [
-        { href: '#top', label: 'Shafin Farko' },
-        { href: '#mission', label: 'Manufarmu' },
-        { href: '#coverage', label: 'Yankunan Aiki' },
-        { href: '#advisories', label: 'Shawarwarin Noma' },
+        { href: '#top', label: 'Farko' },
+        { href: '#mission', label: 'Manufa' },
+        { href: '#coverage', label: 'Yankuna' },
+        { href: '#advisories', label: 'Shawarwari' },
         { href: '#programmes', label: 'Shirye-shirye' },
       ],
       staffPortal: 'Shafin Ma’aikata',
