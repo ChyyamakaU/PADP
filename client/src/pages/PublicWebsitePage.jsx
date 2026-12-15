@@ -254,7 +254,7 @@ const QUICK_ACTIONS = [
     title: 'Get Help',
     pill: '24/7 BILINGUAL AI EXTENSION DESK',
     summary:
-      'Ask farming questions in English or Hausa, upload a crop photo for instant pest and disease guidance, or escalate complex field issues to a Block Village Extension Agent (VEA).',
+      'Ask farming questions in English or Hausa, upload a crop photo for instant pest and disease guidance, or escalate complex field issues to your Block Village Extension Agent (VEA).',
     highlights: [
       'Instant bilingual farming support in English and Hausa',
       'Crop pest and disease photo diagnosis with immediate field actions',
