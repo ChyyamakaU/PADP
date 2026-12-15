@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   Layers,
   MapPin,
   Sprout,
@@ -206,8 +208,9 @@ export default function PublicWebsitePage({
   const [selectedNewsCategory, setSelectedNewsCategory] = useState('ALL');
   const [showAllNews, setShowAllNews] = useState(false);
   const [readingUpdate, setReadingUpdate] = useState(null);
+  const [programmePage, setProgrammePage] = useState(0);
+  const [selectedProgramme, setSelectedProgramme] = useState(null);
   const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
-  const [programmeScrollPct, setProgrammeScrollPct] = useState(0);
 
   // Trigger smooth Ken Burns transition on Slide 1 after initial paint
   useEffect(() => {
@@ -254,12 +257,24 @@ export default function PublicWebsitePage({
   const zones = overview?.zones || [];
   const stats = overview?.stats || null;
 
-  // Escape-key & body scroll lock for full article modal
+  const totalProgrammePages = Math.max(1, Math.ceil(programmes.length / 3));
+
   useEffect(() => {
-    if (!readingUpdate) return undefined;
+    setProgrammePage((prev) => (prev >= totalProgrammePages ? 0 : prev));
+  }, [totalProgrammePages]);
+
+  const visibleProgrammes = useMemo(
+    () => programmes.slice(programmePage * 3, programmePage * 3 + 3),
+    [programmes, programmePage],
+  );
+
+  // Escape-key & body scroll lock for full article / programme details modals
+  useEffect(() => {
+    if (!readingUpdate && !selectedProgramme) return undefined;
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         setReadingUpdate(null);
+        setSelectedProgramme(null);
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -269,7 +284,7 @@ export default function PublicWebsitePage({
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = originalOverflow;
     };
-  }, [readingUpdate]);
+  }, [readingUpdate, selectedProgramme]);
 
   // Combine live Crop Advisories from /api/public/overview with bilingual Announcements & Field Reports
   const allNewsItems = useMemo(() => {
@@ -341,16 +356,6 @@ export default function PublicWebsitePage({
 
   const handleUssdJump = (key) => {
     setUssdJumpRequest({ key, seq: Date.now() });
-  };
-
-  const handleProgrammesScroll = (event) => {
-    const el = event.currentTarget;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    if (maxScroll <= 0) {
-      setProgrammeScrollPct(0);
-      return;
-    }
-    setProgrammeScrollPct(Math.min(1, Math.max(0, el.scrollLeft / maxScroll)));
   };
 
   return (
@@ -883,112 +888,125 @@ export default function PublicWebsitePage({
         </div>
       </section>
 
-      {/* ACTIVE & UPCOMING PROGRAMMES */}
-      <section id="programmes" className="scroll-mt-24 bg-stone-50 py-14 sm:py-16">
+      {/* ACTIVE & UPCOMING PROGRAMMES — ALIGNED 3-CARD GRID + ARROW PAGINATION */}
+      <section id="programmes" className="scroll-mt-24 bg-stone-50 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
+              <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700">
                 {t('programmes.eyebrow')}
               </p>
-              <h2 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              <h2 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
                 {t('programmes.heading')}
               </h2>
-              <p className="mt-2 text-base leading-relaxed text-slate-600">
+              <p className="mt-3 text-base text-slate-600">
                 {t('programmes.description')}
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onOpenRegister}
-              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
-            >
-              {t('programmes.registerCta')}
-            </button>
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setProgrammePage((prev) => Math.max(0, prev - 1))}
+                  disabled={programmePage <= 0}
+                  aria-label={t('programmes.prevPageAria')}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProgrammePage((prev) => Math.min(totalProgrammePages - 1, prev + 1))
+                  }
+                  disabled={programmePage >= totalProgrammePages - 1}
+                  aria-label={t('programmes.nextPageAria')}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenRegister}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              >
+                {t('programmes.registerCta')}
+              </button>
+            </div>
           </div>
 
-          {loading && programmes.length === 0 ? (
-            <div className="flex gap-5 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {Array.from({ length: 3 }).map((_, idx) => (
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {loading && programmes.length === 0 ? (
+              Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-56 w-[340px] shrink-0 animate-pulse rounded-2xl border border-stone-200 bg-white p-6 sm:w-[400px] lg:w-[420px]"
+                  className="h-56 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-6"
                 />
-              ))}
-            </div>
-          ) : programmes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
-              {t('programmes.empty')}
-            </div>
-          ) : (
-            <>
-              <div
-                onScroll={handleProgrammesScroll}
-                className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              >
-                {programmes.map((prog) => (
+              ))
+            ) : visibleProgrammes.length === 0 ? (
+              <div className="col-span-full rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-base text-slate-500">
+                {t('programmes.empty')}
+              </div>
+            ) : (
+              visibleProgrammes.map((prog) => {
+                const isActiveStatus = String(prog.status || '').toUpperCase() === 'ACTIVE';
+                const statusBadgeClass = isActiveStatus
+                  ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700'
+                  : 'border border-sky-200/80 bg-sky-50 text-sky-700';
+
+                return (
                   <article
                     key={prog.id}
-                    className="flex w-[340px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6 sm:w-[400px] lg:w-[420px]"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedProgramme(prog)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setSelectedProgramme(prog);
+                      }
+                    }}
+                    className="flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 transition-colors hover:border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
                   >
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                          {categoryLabels[prog.category] || prog.category}
-                        </span>
-                        <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                          {formatStatusLabel(prog.status, statusLabels)}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                            {categoryLabels[prog.category] || prog.category}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusBadgeClass}`}
+                          >
+                            {formatStatusLabel(prog.status, statusLabels)}
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-xs font-medium text-slate-500">
+                          {cleanZoneName(prog.zone_name, t('advisories.stateWide'))}
                         </span>
                       </div>
 
-                      <h3 className="mt-4 text-xl font-bold leading-snug text-slate-900">
+                      <h3 className="mt-4 line-clamp-2 text-lg font-bold leading-snug text-slate-900">
                         {prog.title}
                       </h3>
 
                       {prog.description && (
-                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600 sm:text-base">
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
                           {prog.description}
                         </p>
                       )}
                     </div>
 
-                    <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
-                      <span>
-                        {t('programmes.scopeLabel')}{' '}
-                        <strong className="font-semibold text-slate-900">
-                          {cleanZoneName(prog.zone_name, t('advisories.stateWide'))}
-                        </strong>
-                      </span>
-                      {prog.department_name && (
-                        <>
-                          <span aria-hidden="true" className="text-stone-300">
-                            •
-                          </span>
-                          <span>
-                            {t('programmes.leadUnitLabel')}{' '}
-                            <strong className="font-semibold text-slate-900">
-                              {prog.department_name}
-                            </strong>
-                          </span>
-                        </>
-                      )}
-                    </p>
+                    <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
+                      {t('programmes.viewDetailsCta')}
+                    </span>
                   </article>
-                ))}
-              </div>
-
-              <div
-                className="mx-auto mt-4 h-1.5 w-28 overflow-hidden rounded-full bg-stone-200"
-                aria-hidden="true"
-              >
-                <div
-                  className="h-full w-1/3 rounded-full bg-emerald-800 transition-all duration-150"
-                  style={{ transform: `translateX(${programmeScrollPct * 200}%)` }}
-                />
-              </div>
-            </>
-          )}
+                );
+              })
+            )}
+          </div>
         </div>
       </section>
 
@@ -1159,6 +1177,117 @@ export default function PublicWebsitePage({
                   {t('advisories.closeAdvisory')}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Click-to-View Programme Details Modal (Zero Horizontal Divider Lines) */}
+      {selectedProgramme && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="programme-details-modal-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedProgramme(null);
+            }
+          }}
+        >
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                  {categoryLabels[selectedProgramme.category] || selectedProgramme.category}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    String(selectedProgramme.status || '').toUpperCase() === 'ACTIVE'
+                      ? 'border border-emerald-200/80 bg-emerald-50 text-emerald-700'
+                      : 'border border-sky-200/80 bg-sky-50 text-sky-700'
+                  }`}
+                >
+                  {formatStatusLabel(selectedProgramme.status, statusLabels)}
+                </span>
+                <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                  {cleanZoneName(selectedProgramme.zone_name, t('advisories.stateWide'))}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedProgramme(null)}
+                aria-label={t('programmes.closeModalAria')}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-slate-700 transition-colors hover:bg-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <h3
+              id="programme-details-modal-title"
+              className="mt-4 text-2xl font-bold leading-snug tracking-tight text-slate-900"
+            >
+              {selectedProgramme.title}
+            </h3>
+
+            {selectedProgramme.description && (
+              <p className="mt-3 whitespace-pre-line text-base leading-relaxed text-slate-600">
+                {selectedProgramme.description}
+              </p>
+            )}
+
+            <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-stone-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {t('programmes.scopeLabel')}
+                </p>
+                <p className="mt-1.5 text-sm font-bold text-slate-900">
+                  {cleanZoneName(selectedProgramme.zone_name, t('advisories.stateWide'))}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-stone-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {t('programmes.leadUnitLabel')}
+                </p>
+                <p className="mt-1.5 text-sm font-bold text-slate-900">
+                  {selectedProgramme.department_name || t('programmes.leadUnitFallback')}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-stone-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {t('programmes.targetParticipantsLabel')}
+                </p>
+                <p className="mt-1.5 text-sm font-bold text-slate-900">
+                  {Number.isFinite(Number(selectedProgramme.target_participants)) &&
+                  Number(selectedProgramme.target_participants) > 0
+                    ? Number(selectedProgramme.target_participants).toLocaleString('en-NG')
+                    : t('programmes.targetParticipantsFallback')}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedProgramme(null)}
+                className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-stone-50"
+              >
+                {t('programmes.closeModal')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedProgramme(null);
+                  if (onOpenRegister) onOpenRegister();
+                }}
+                className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              >
+                {t('programmes.registerToParticipateCta')}
+              </button>
             </div>
           </div>
         </div>
