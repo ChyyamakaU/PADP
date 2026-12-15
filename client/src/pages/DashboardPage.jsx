@@ -21,6 +21,12 @@ function cleanZoneName(name) {
   return String(name).replace(/\s*\(Demo\)\s*/gi, '').trim();
 }
 
+function clampPct(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(100, num));
+}
+
 export default function DashboardPage({ onNavigate }) {
   const { user, hasRole } = useAuth();
   const isPm = hasRole('PM');
@@ -104,18 +110,44 @@ export default function DashboardPage({ onNavigate }) {
     return FALLBACK_ZONE_HQ[cleaned] || row.zone_code || '';
   };
 
+  const zoneRows = metrics?.zone_breakdown || [];
+
+  const assignedScopeBadge = useMemo(() => {
+    if (isFieldOfficer) {
+      return formatUserGeoScope(user);
+    }
+    if (user?.zone_name) {
+      return cleanZoneName(user.zone_name);
+    }
+    if (zoneRows.length === 1 && zoneRows[0]?.zone_name) {
+      return cleanZoneName(zoneRows[0].zone_name);
+    }
+    return formatUserGeoScope(user) || 'Assigned Zone';
+  }, [isFieldOfficer, user, zoneRows]);
+
   const kpiCards = useMemo(() => {
     if (!metrics) return [];
+    const totalFarmersNum = Number(metrics.total_farmers ?? 0);
     const registryCards = [
       {
         id: 'registered-farmers',
         group: 'REGISTRY',
         title: 'Registered Farmers',
-        value: Number(metrics.total_farmers ?? 0).toLocaleString('en-NG'),
+        value: totalFarmersNum.toLocaleString('en-NG'),
+        progressPct: null,
         subLabel: (
           <>
             {metrics.ussd_farmers ?? 0} via USSD • {metrics.wia_farmers ?? 0} WIA members
           </>
+        ),
+        actionLink: (
+          <button
+            type="button"
+            onClick={() => onNavigate?.('farmers', null)}
+            className="mt-3 inline-flex items-center text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            View all {totalFarmersNum.toLocaleString('en-NG')} farmers →
+          </button>
         ),
       },
       {
@@ -123,6 +155,7 @@ export default function DashboardPage({ onNavigate }) {
         group: 'REGISTRY',
         title: 'Verification Rate',
         value: `${metrics.verification_rate_pct ?? 0}%`,
+        progressPct: clampPct(metrics.verification_rate_pct),
         subLabel: (
           <>
             {metrics.verified_farmers ?? 0} verified •{' '}
@@ -141,6 +174,7 @@ export default function DashboardPage({ onNavigate }) {
         group: 'REGISTRY',
         title: 'Extension Coverage',
         value: `${metrics.extension_coverage_pct ?? 0}%`,
+        progressPct: clampPct(metrics.extension_coverage_pct),
         subLabel: (
           <>
             {metrics.farmers_reached ?? 0} farmers reached across {metrics.total_visits ?? 0} visits
@@ -155,6 +189,7 @@ export default function DashboardPage({ onNavigate }) {
         group: 'FIELD',
         title: 'Follow-up Completion',
         value: `${metrics.follow_up_completion_pct ?? 0}%`,
+        progressPct: clampPct(metrics.follow_up_completion_pct),
         subLabel: (
           <>
             {metrics.follow_ups_completed ?? 0} completed •{' '}
@@ -173,13 +208,24 @@ export default function DashboardPage({ onNavigate }) {
         group: 'FIELD',
         title: 'Active Programmes',
         value: Number(metrics.active_programmes ?? 0).toLocaleString('en-NG'),
+        progressPct: null,
         subLabel: <>{metrics.total_programmes ?? 0} total extension programmes</>,
+        actionLink: (
+          <button
+            type="button"
+            onClick={() => onNavigate?.('programmes', null)}
+            className="mt-3 inline-flex items-center text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            View programmes →
+          </button>
+        ),
       },
       {
         id: 'open-support-queries',
         group: 'FIELD',
         title: 'Open Support Queries',
         value: Number(metrics.open_queries ?? 0).toLocaleString('en-NG'),
+        progressPct: null,
         subLabel: (
           <>
             <button
@@ -195,12 +241,10 @@ export default function DashboardPage({ onNavigate }) {
       },
     ];
 
-    if (kpiView === 'REGISTRY') return registryCards;
-    if (kpiView === 'FIELD') return fieldCards;
+    if (isPm && kpiView === 'REGISTRY') return registryCards;
+    if (isPm && kpiView === 'FIELD') return fieldCards;
     return [...registryCards, ...fieldCards];
-  }, [metrics, kpiView, onNavigate]);
-
-  const zoneRows = metrics?.zone_breakdown || [];
+  }, [metrics, isPm, kpiView, onNavigate]);
 
   const zoneTotals = useMemo(() => {
     const farmers = zoneRows.reduce((sum, r) => sum + Number(r.total_farmers || 0), 0);
@@ -218,87 +262,81 @@ export default function DashboardPage({ onNavigate }) {
 
   return (
     <div className="bg-stone-50">
-      {/* SINGLE UNIFIED TOP HEADER ROW */}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">M&amp;E Dashboard</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Plateau Agricultural Development Programme
-            {!isPm && user ? ` • ${formatUserGeoScope(user)}` : ''}
-          </p>
-        </div>
-
-        {/* Right Unified Control Bar */}
+      {/* SINGLE-ROW NON-WRAPPING CONTROL BAR */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3 xl:flex-nowrap">
         <div className="flex flex-wrap items-center gap-2.5">
-          {isPm && (
-            <select
-              aria-label="Filter dashboard by zone"
-              value={selectedZoneId}
-              onChange={(e) => setSelectedZoneId(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
-            >
-              <option value="">All Zones</option>
-              {zones.map((zone) => (
-                <option key={zone.id} value={zone.id}>
-                  {cleanZoneName(zone.name)}
-                </option>
-              ))}
-            </select>
+          {isPm ? (
+            <>
+              <select
+                aria-label="Filter dashboard by zone"
+                value={selectedZoneId}
+                onChange={(e) => setSelectedZoneId(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+              >
+                <option value="">All Zones</option>
+                {zones.map((zone) => (
+                  <option key={zone.id} value={zone.id}>
+                    {cleanZoneName(zone.name)}
+                  </option>
+                ))}
+              </select>
+
+              <div
+                className="inline-flex items-center rounded-full border border-slate-200 bg-white p-1 text-xs font-semibold"
+                role="tablist"
+                aria-label="Filter KPI category view"
+              >
+                {KPI_VIEW_OPTIONS.map((opt) => {
+                  const isActive = kpiView === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setKpiView(opt.id)}
+                      className={`whitespace-nowrap rounded-full px-3 py-1 transition-colors ${
+                        isActive
+                          ? 'bg-emerald-800 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <span className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
+              {assignedScopeBadge}
+            </span>
           )}
 
-          {/* KPI View Filter Pill */}
-          <div
-            className="inline-flex items-center rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold"
-            role="tablist"
-            aria-label="Filter KPI category view"
-          >
-            {KPI_VIEW_OPTIONS.map((opt) => {
-              const isActive = kpiView === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setKpiView(opt.id)}
-                  className={`rounded-lg px-2.5 py-1.5 transition-colors ${
-                    isActive
-                      ? 'bg-emerald-800 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Compact Timestamp & Refresh Button */}
           <button
             type="button"
             onClick={() => loadData({ silent: true })}
             disabled={refreshing || loading}
-            className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-emerald-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-emerald-800 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             <span>
-              {refreshedTimeLabel ? `Updated ${refreshedTimeLabel} • Refresh` : 'Refresh'}
+              {refreshedTimeLabel ? `Refreshed ${refreshedTimeLabel} • Refresh` : 'Refresh'}
             </span>
           </button>
-
-          {/* Primary Export CTA */}
-          {canExport && (
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={exporting}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
-            >
-              <Download className="h-4 w-4 shrink-0" />
-              <span>{exporting ? 'Exporting...' : 'Export Farmers CSV'}</span>
-            </button>
-          )}
         </div>
+
+        {canExport && (
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={exporting}
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+          >
+            <Download className="h-4 w-4 shrink-0" />
+            <span>{exporting ? 'Exporting...' : 'Export Farmers CSV'}</span>
+          </button>
+        )}
       </div>
 
       {error && (
@@ -314,13 +352,14 @@ export default function DashboardPage({ onNavigate }) {
       {/* CLEAN TYPOGRAPHIC 6-KPI GRID */}
       {loading && !metrics ? (
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: kpiView === 'ALL' ? 6 : 3 }).map((_, idx) => (
+          {Array.from({ length: isPm && kpiView !== 'ALL' ? 3 : 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-32 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5"
+              className="h-36 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5"
             >
               <div className="h-3 w-28 rounded bg-slate-200" />
               <div className="mt-4 h-7 w-20 rounded bg-slate-200" />
+              <div className="mt-4 h-1.5 w-full rounded-full bg-stone-100" />
               <div className="mt-3 h-3 w-40 rounded bg-slate-100" />
             </div>
           ))}
@@ -341,8 +380,24 @@ export default function DashboardPage({ onNavigate }) {
                     <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
                       {card.value}
                     </p>
+
+                    {card.progressPct !== null && (
+                      <div
+                        className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-stone-100"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className="h-full rounded-full bg-emerald-700 transition-all duration-300"
+                          style={{ width: `${card.progressPct}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-500">{card.subLabel}</p>
+
+                  <div>
+                    <p className="mt-3 text-xs leading-relaxed text-slate-500">{card.subLabel}</p>
+                    {card.actionLink}
+                  </div>
                 </div>
               ))}
             </div>
@@ -386,6 +441,7 @@ export default function DashboardPage({ onNavigate }) {
                       <th className="px-4 py-2.5 text-right">USSD Signups</th>
                       <th className="px-4 py-2.5 text-right">Field Visits</th>
                       <th className="px-4 py-2.5 text-right">Open Queries</th>
+                      <th className="px-4 py-2.5 text-right">Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -398,6 +454,12 @@ export default function DashboardPage({ onNavigate }) {
                               : 0;
                           const hqTown = getZoneHq(row);
                           const clickable = isPm && !selectedZoneId;
+                          const statusBadge =
+                            row.open_queries > 0
+                              ? { label: 'Queries Open', className: 'bg-rose-50 text-rose-700' }
+                              : row.pending_farmers > 0
+                                ? { label: 'Pending Review', className: 'bg-sky-50 text-sky-800' }
+                                : { label: 'On Track', className: 'bg-emerald-50 text-emerald-800' };
                           return (
                             <tr
                               key={row.zone_id}
@@ -410,9 +472,9 @@ export default function DashboardPage({ onNavigate }) {
                                   );
                                 }
                               }}
-                              className={`transition-colors even:bg-stone-50/70 hover:bg-emerald-50/40 ${
-                                isPm ? 'cursor-pointer' : ''
-                              }`}
+                              className={`transition-colors hover:bg-emerald-50/40 ${
+                                zoneRows.length === 1 ? 'bg-stone-50/70' : 'even:bg-stone-50/70'
+                              } ${isPm ? 'cursor-pointer' : ''}`}
                               title={
                                 clickable
                                   ? `Filter dashboard to ${cleanZoneName(row.zone_name)}`
@@ -443,7 +505,7 @@ export default function DashboardPage({ onNavigate }) {
                               <td className="px-4 py-3.5 text-right font-medium text-slate-700">
                                 {Number(row.total_visits ?? 0).toLocaleString('en-NG')}
                               </td>
-                              <td className="px-4 py-3.5 text-right last:rounded-r-xl">
+                              <td className="px-4 py-3.5 text-right">
                                 <span
                                   className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                     row.open_queries > 0
@@ -454,51 +516,63 @@ export default function DashboardPage({ onNavigate }) {
                                   {row.open_queries ?? 0}
                                 </span>
                               </td>
+                              <td className="px-4 py-3.5 text-right last:rounded-r-xl">
+                                <span
+                                  className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusBadge.className}`}
+                                >
+                                  {statusBadge.label}
+                                </span>
+                              </td>
                             </tr>
                           );
                         })}
 
-                        {/* Highlighted All Zones (Total) Summary Row */}
-                        <tr className="bg-stone-100 font-semibold text-slate-900">
-                          <td className="px-4 py-3.5 first:rounded-l-xl">
-                            {selectedZoneId
-                              ? `${cleanZoneName(zoneRows[0]?.zone_name)} (Total)`
-                              : 'All Zones (Total)'}
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            {zoneTotals.farmers.toLocaleString('en-NG')}
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            <span className="text-emerald-800">
-                              {zoneTotals.verified.toLocaleString('en-NG')}
-                            </span>
-                            <span className="ml-1.5 text-xs font-medium text-slate-500">
-                              ({zoneTotals.pct}%)
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-right text-indigo-800">
-                            {zoneTotals.ussd.toLocaleString('en-NG')}
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            {zoneTotals.visits.toLocaleString('en-NG')}
-                          </td>
-                          <td className="px-4 py-3.5 text-right last:rounded-r-xl">
-                            <span
-                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                zoneTotals.openQueries > 0
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-white text-slate-700'
-                              }`}
-                            >
-                              {zoneTotals.openQueries}
-                            </span>
-                          </td>
-                        </tr>
+                        {/* Show summary row ONLY when multiple zones are displayed (omit for single-zone Level 2 / filtered views) */}
+                        {zoneRows.length > 1 && (
+                          <tr className="bg-stone-100 font-semibold text-slate-900">
+                            <td className="px-4 py-3.5 first:rounded-l-xl">
+                              All Zones (Total)
+                            </td>
+                            <td className="px-4 py-3.5 text-right">
+                              {zoneTotals.farmers.toLocaleString('en-NG')}
+                            </td>
+                            <td className="px-4 py-3.5 text-right">
+                              <span className="text-emerald-800">
+                                {zoneTotals.verified.toLocaleString('en-NG')}
+                              </span>
+                              <span className="ml-1.5 text-xs font-medium text-slate-500">
+                                ({zoneTotals.pct}%)
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 text-right text-indigo-800">
+                              {zoneTotals.ussd.toLocaleString('en-NG')}
+                            </td>
+                            <td className="px-4 py-3.5 text-right">
+                              {zoneTotals.visits.toLocaleString('en-NG')}
+                            </td>
+                            <td className="px-4 py-3.5 text-right">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                  zoneTotals.openQueries > 0
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-white text-slate-700'
+                                }`}
+                              >
+                                {zoneTotals.openQueries}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 text-right last:rounded-r-xl">
+                              <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
+                                Statewide
+                              </span>
+                            </td>
+                          </tr>
+                        )}
                       </>
                     ) : (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={7}
                           className="rounded-xl bg-stone-50 px-5 py-8 text-center text-sm text-slate-500"
                         >
                           No zonal metrics available for your current scope.

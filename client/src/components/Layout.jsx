@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from './Modal.jsx';
-import StatusBadge from './StatusBadge.jsx';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'M&E Dashboard', icon: BarChart3, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
@@ -26,7 +25,7 @@ const NAV_ITEMS = [
   { id: 'extension', label: 'Extension Hub', icon: ClipboardCheck, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
   { id: 'programmes', label: 'Programmes', icon: BookOpen, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
   { id: 'ussd', label: 'USSD Simulator', icon: Smartphone, roles: ['PM', 'ZONAL_SUPERVISOR', 'FIELD_OFFICER'] },
-  { id: 'admin', label: 'Org & Audit', icon: ShieldCheck, roles: ['PM', 'ZONAL_SUPERVISOR'] },
+  { id: 'admin', label: 'Org & Audit', icon: ShieldCheck, roles: ['PM'] },
 ];
 
 const ROLE_HIERARCHY_META = {
@@ -53,11 +52,11 @@ const ROLE_HIERARCHY_META = {
       'Verify or reject pending farmers and assign Block/Cell/Village in your zone',
       'Log extension visits, respond to queries, and publish advisories for your zone',
       'Create zone programmes and manage participant attendance',
-      'Add villages within your zone and view zone-scoped staff, audit logs, and USSD logs',
+      'Add villages within your zone and test the interactive USSD simulator',
     ],
     restricted: [
       'Cannot view, verify, or export farmers from other agricultural zones',
-      'Cannot create or deactivate staff accounts (requires Level 1 PM)',
+      'Cannot access HQ Org & Audit Administration or manage staff accounts (requires Level 1 PM)',
       'Cannot create new Zones, Blocks, or Cells (requires Level 1 PM)',
       'Cannot publish State-wide advisories or view HQ / other-zone audit trails',
     ],
@@ -87,24 +86,61 @@ export function formatUserGeoScope(user) {
   if (user.role === 'PM') {
     return 'All Plateau State Zones';
   }
+  const cleanZone = user.zone_name
+    ? String(user.zone_name).replace(/\s*\(Demo\)\s*/gi, '').trim()
+    : null;
   const parts = [
-    user.zone_name,
+    cleanZone,
     user.block_name ? `${user.block_name} Block` : null,
     user.cell_name ? `${user.cell_name} Cell` : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' › ') : 'Assigned Zone';
 }
 
+function getStaffInitials(fullName) {
+  const cleaned = String(fullName || '')
+    .replace(/\b(dr|engr|hajiya|alhaji|mallam|mr|mrs|ms|prof|chief|ngo)\.?\s+/gi, '')
+    .trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'PA';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+const STAFF_AVATAR_MAP = {
+  'dr. bitrus gyang pam': '/staff/pm-bitrus-pam.jpg',
+  'hajiya amina danjuma': '/staff/zpm-amina-danjuma.jpg',
+  'engr. nankpak goar': '/staff/zs-nankpak-goar.jpg',
+  'chuwang davou dalyop': '/staff/fo-chuwang-dalyop.jpg',
+};
+
+function resolveStaffAvatar(user) {
+  if (!user) return '';
+  const explicit = user.avatarUrl || user.photoUrl || user.avatar_url || user.photo_url;
+  if (explicit) return explicit;
+  const nameKey = String(user.full_name || '').trim().toLowerCase();
+  if (STAFF_AVATAR_MAP[nameKey]) return STAFF_AVATAR_MAP[nameKey];
+  if (user.role === 'PM') return '/staff/pm-bitrus-pam.jpg';
+  if (user.role === 'ZONAL_SUPERVISOR') return '/staff/zpm-amina-danjuma.jpg';
+  return '';
+}
+
 export default function Layout({ activeTab, onTabChange, onViewPublic, children }) {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const visibleNavItems = NAV_ITEMS.filter((item) => user && item.roles.includes(user.role));
   const currentNav = visibleNavItems.find((item) => item.id === activeTab) || visibleNavItems[0];
   const geoScope = formatUserGeoScope(user);
   const hierarchyMeta = ROLE_HIERARCHY_META[user?.role] || ROLE_HIERARCHY_META.FIELD_OFFICER;
-  const isDashboard = activeTab === 'dashboard';
+  const avatarSrc = resolveStaffAvatar(user);
+  const staffInitials = getStaffInitials(user?.full_name);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarSrc, user?.id]);
 
   const handleSelectTab = (tabId) => {
     onTabChange(tabId);
@@ -138,7 +174,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
         </div>
       </div>
 
-      {/* Calm, Lighter Navigation */}
+      {/* Role-Scoped Calm Sidebar Navigation */}
       <nav className="flex-1 space-y-1.5 overflow-y-auto px-3.5 py-3" aria-label="Main navigation">
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
@@ -152,7 +188,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
               className={`group flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${
                 isActive
                   ? 'border border-emerald-200/80 bg-emerald-50 font-semibold text-emerald-900'
-                  : 'border border-transparent font-medium text-slate-600 hover:bg-stone-100 hover:text-slate-900'
+                  : 'font-medium text-slate-600 hover:bg-stone-100 hover:text-slate-900'
               }`}
             >
               <Icon
@@ -166,64 +202,42 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
         })}
       </nav>
 
-      {/* Bottom Staff Profile Section — Flat Card, Zero Horizontal Dividers */}
-      <div className="p-3.5">
-        <div className="space-y-2.5 rounded-2xl bg-stone-50 p-3.5">
-          <div>
-            <span
-              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${hierarchyMeta.badgeClass}`}
-            >
-              {hierarchyMeta.badge}
-            </span>
-            <p className="mt-2 truncate text-sm font-bold text-slate-900">
-              {user?.full_name}
-            </p>
-            <p className="truncate text-xs font-medium text-slate-500">
-              {user?.job_title || user?.role}
-            </p>
-          </div>
-
-          <div className="flex items-start gap-1.5 rounded-xl bg-white px-2.5 py-2 text-xs text-slate-600">
-            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
-            <span className="leading-snug">{geoScope}</span>
-          </div>
-
-          <div className="space-y-1.5 pt-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                setPermissionsOpen(true);
-              }}
-              className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-stone-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 hover:text-slate-900"
-            >
-              <KeyRound className="h-3.5 w-3.5 text-emerald-700" />
-              My Permissions
-            </button>
-
-            {onViewPublic && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  onViewPublic();
-                }}
-                className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-stone-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 hover:text-slate-900"
+      {/* Bottom-Left Staff Profile Area — Office Holder Avatar, Name/Title, Single Sign Out Button ONLY */}
+      <div className="p-4">
+        <div className="rounded-2xl bg-stone-50 p-3.5">
+          <div className="flex items-center gap-3">
+            {avatarSrc && !avatarFailed ? (
+              <img
+                src={avatarSrc}
+                alt={user?.full_name || 'Staff portrait'}
+                onError={() => setAvatarFailed(true)}
+                className="h-10 w-10 shrink-0 rounded-full bg-emerald-100 object-cover object-top ring-2 ring-emerald-200/70"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-800 ring-2 ring-emerald-200/70"
               >
-                <Globe className="h-3.5 w-3.5 text-emerald-700" />
-                Public Website
-              </button>
+                {staffInitials}
+              </span>
             )}
 
-            <button
-              type="button"
-              onClick={logout}
-              className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl bg-rose-50/80 px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
-            </button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-slate-900">{user?.full_name}</p>
+              <p className="text-xs leading-snug text-slate-500">
+                {user?.job_title || user?.role}
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={logout}
+            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200/80 bg-rose-50/80 px-3 py-2.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            <span>Sign Out</span>
+          </button>
         </div>
       </div>
     </div>
@@ -247,37 +261,61 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
 
       {/* Main Content Shell */}
       <div className="flex min-h-screen flex-col lg:pl-72">
-        {/* Compact Top Bar: Mobile-only on Dashboard (since Dashboard renders its unified header), clean context header on other tabs */}
-        <header
-          className={`sticky top-0 z-20 items-center justify-between gap-4 bg-stone-50/95 px-4 py-3.5 backdrop-blur-sm sm:px-6 lg:px-8 ${
-            isDashboard ? 'flex lg:hidden' : 'flex'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 hover:bg-stone-100 lg:hidden"
-              aria-label="Open navigation menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div>
-              <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
-                {currentNav?.label || 'PADP'}
-              </h1>
-              <p className="hidden text-xs text-slate-500 sm:block">
-                Plateau Agricultural Development Programme
-              </p>
+        {/* Unified Top Header Bar — Role Badge, Public Website & My Permissions rendered ONLY ONCE here */}
+        <header className="sticky top-0 z-20 bg-stone-50/95 px-4 py-4 backdrop-blur-sm sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 hover:bg-stone-100 lg:hidden"
+                aria-label="Open navigation menu"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <div>
+                <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  {currentNav?.label || 'PADP'}
+                </h1>
+                <p className="text-xs text-slate-500 sm:text-sm">
+                  {activeTab === 'dashboard'
+                    ? 'Plateau Agricultural Development Programme • Monitoring & Evaluation'
+                    : 'Plateau Agricultural Development Programme'}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <StatusBadge value={user?.role} />
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span
+                className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${hierarchyMeta.badgeClass}`}
+              >
+                {hierarchyMeta.badge}
+              </span>
+
+              {onViewPublic && (
+                <button
+                  type="button"
+                  onClick={onViewPublic}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 hover:text-slate-900"
+                >
+                  <Globe className="h-3.5 w-3.5 text-emerald-700" />
+                  <span>Public Website</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setPermissionsOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 hover:text-slate-900"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-emerald-700" />
+                <span>My Permissions</span>
+              </button>
+            </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-8 pt-2 sm:px-6 lg:px-8">
           {children}
         </main>
       </div>

@@ -138,7 +138,7 @@ function AppShell() {
     setTabIntent(intent ? { ...intent, tab: tabId, seq: Date.now() } : null);
   }, []);
 
-  const canAccessAdmin = hasRole('PM', 'ZONAL_SUPERVISOR');
+  const canAccessAdmin = hasRole('PM');
 
   const openPortal = useCallback(() => {
     setViewMode('portal');
