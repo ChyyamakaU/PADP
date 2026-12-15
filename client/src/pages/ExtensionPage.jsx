@@ -1,27 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
   Bot,
-  Calendar,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  ClipboardCheck,
-  Clock,
-  HelpCircle,
-  MapPin,
-  Megaphone,
-  MessageSquarePlus,
   Plus,
-  Sprout,
-  User,
+  Search,
 } from 'lucide-react';
 import { api } from '../api/client.js';
 import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
-import StatusBadge from '../components/StatusBadge.jsx';
 
 const VEA_QUICK_PROMPTS = [
   'Integrated Pest Management for Irish potato and tomato',
@@ -50,18 +40,88 @@ function formatDate(value) {
   return d.toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+function cleanZoneName(name, fallback = 'State-wide') {
+  if (!name) return fallback;
+  return String(name).replace(/\s*\(Demo\)\s*/gi, '').trim();
+}
+
+function getQueryStatusPill(status) {
+  const key = String(status || '').toUpperCase();
+  if (key === 'RESOLVED') {
+    return {
+      label: 'Resolved',
+      className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+    };
+  }
+  if (key === 'IN_PROGRESS') {
+    return {
+      label: 'In Progress',
+      className: 'bg-sky-50 text-sky-800 border border-sky-200/80',
+    };
+  }
+  return {
+    label: 'Open',
+    className: 'bg-rose-50 text-rose-700 border border-rose-200',
+  };
+}
+
+function getAdvisoryStatusPill(status) {
+  const key = String(status || '').toUpperCase();
+  if (key === 'PUBLISHED') {
+    return {
+      label: 'Published',
+      className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+    };
+  }
+  return {
+    label: 'Draft',
+    className: 'bg-stone-100 text-slate-700 border border-slate-200',
+  };
+}
+
+function getAiStatusPill(status) {
+  const key = String(status || '').toUpperCase();
+  if (key === 'RESOLVED') {
+    return {
+      label: 'Resolved',
+      className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+    };
+  }
+  if (key === 'IN_REVIEW') {
+    return {
+      label: 'In Review',
+      className: 'bg-sky-50 text-sky-800 border border-sky-200/80',
+    };
+  }
+  return {
+    label: 'Pending',
+    className: 'bg-stone-100 text-slate-700 border border-slate-200',
+  };
+}
+
+function formatSourceShort(source) {
+  const key = String(source || '').toUpperCase();
+  if (key === 'USSD') return 'USSD';
+  if (key === 'WEB_PUBLIC') return 'Web';
+  if (key === 'OFFICER_ASSISTED') return 'Officer';
+  return source || 'Field Desk';
+}
+
 export default function ExtensionPage({ initialSubTab = 'visits' }) {
   const { user, hasRole } = useAuth();
   const isPm = hasRole('PM');
   const canPublishAdvisory = hasRole('PM', 'ZONAL_SUPERVISOR');
 
   const [subTab, setSubTab] = useState(initialSubTab || 'visits');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedIds, setExpandedIds] = useState({});
 
   useEffect(() => {
     if (initialSubTab) {
       setSubTab(initialSubTab);
     }
   }, [initialSubTab]);
+
   const [aiCases, setAiCases] = useState([]);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
@@ -69,8 +129,8 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
   const [aiActionId, setAiActionId] = useState('');
   const [veaLang, setVeaLang] = useState('en');
   const [veaPendingPrompt, setVeaPendingPrompt] = useState(null);
-  const [expandedCaseIds, setExpandedCaseIds] = useState({});
   const [caseNotesDraft, setCaseNotesDraft] = useState({});
+
   const [visits, setVisits] = useState([]);
   const [queries, setQueries] = useState([]);
   const [advisories, setAdvisories] = useState([]);
@@ -134,6 +194,10 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
   const [advisoryError, setAdvisoryError] = useState('');
   const [advisorySubmitting, setAdvisorySubmitting] = useState(false);
 
+  const toggleExpanded = (key) => {
+    setExpandedIds((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const loadAiCases = useCallback(async () => {
     setAiLoading(true);
     setAiError('');
@@ -181,6 +245,10 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
     }
   }, [loadAiCases]);
 
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
   const updateAiCase = async (id, status, reviewNotes) => {
     setAiActionId(id + (status || 'NOTES'));
     setAiError('');
@@ -207,17 +275,6 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
     });
     setAiOpen(true);
   };
-
-  const toggleCaseExpanded = (caseItem) => {
-    setExpandedCaseIds((prev) => ({ ...prev, [caseItem.id]: !prev[caseItem.id] }));
-    setCaseNotesDraft((prev) =>
-      prev[caseItem.id] === undefined ? { ...prev, [caseItem.id]: caseItem.review_notes || '' } : prev,
-    );
-  };
-
-  useEffect(() => {
-    loadAll();
-  }, [loadAll]);
 
   // --- Handlers: Field Visits ---
   const openVisitModal = () => {
@@ -403,736 +460,788 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
     }
   };
 
-  const openQueriesCount = queries.filter((q) => q.status === 'OPEN').length;
-  const pendingAiCasesCount = aiCases.filter((c) => c.status === 'PENDING').length;
+  // Filtered lists per tab
+  const term = searchQuery.trim().toLowerCase();
+
+  const filteredVisits = useMemo(() => {
+    if (!term) return visits;
+    return visits.filter((v) =>
+      [v.topic, v.farmer_name, v.farmer_code, v.zone_name, v.block_name, v.officer_name, v.observations]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(term)),
+    );
+  }, [visits, term]);
+
+  const filteredQueries = useMemo(() => {
+    if (!term) return queries;
+    return queries.filter((q) =>
+      [q.query_ref, q.category, q.farmer_name, q.farmer_phone, q.zone_name, q.description, q.response_notes]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(term)),
+    );
+  }, [queries, term]);
+
+  const filteredAdvisories = useMemo(() => {
+    if (!term) return advisories;
+    return advisories.filter((a) =>
+      [a.title, a.topic, a.crop_focus, a.zone_name, a.body, a.published_by_name]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(term)),
+    );
+  }, [advisories, term]);
+
+  const filteredAiCases = useMemo(() => {
+    if (!term) return aiCases;
+    return aiCases.filter((c) =>
+      [
+        c.case_ref,
+        c.farmer_name,
+        c.farmer_phone,
+        c.zone_name,
+        c.block_name,
+        c.question,
+        c.ai_response_summary,
+        c.diagnosis_json?.likely_issue,
+        c.assigned_officer_name,
+      ]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(term)),
+    );
+  }, [aiCases, term]);
+
+  const searchPlaceholder =
+    subTab === 'queries'
+      ? 'Search queries or farmer...'
+      : subTab === 'advisories'
+        ? 'Search advisories or crop...'
+        : subTab === 'ai'
+          ? 'Search AI cases or farmer...'
+          : 'Search visits or farmer...';
+
+  const tabItems = [
+    { id: 'visits', label: `Field Visits (${visits.length})` },
+    { id: 'queries', label: `Support Queries (${queries.length})` },
+    { id: 'advisories', label: `Advisories / Info Centre (${advisories.length})` },
+    { id: 'ai', label: `VEA Research & AI Cases (${aiCases.length})` },
+  ];
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Extension Hub</h2>
-          <p className="text-sm text-slate-500">
-            Log field visits, track follow-ups, respond to farmer queries, and publish crop
-            advisories.
-          </p>
+    <div className="bg-stone-50">
+      {/* SINGLE-ROW CANVAS TOOLBAR (NO DUPLICATE HEADING, NO OUTER WHITE BOX) */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        {/* Left Category Tabs */}
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Extension Hub sections">
+          {tabItems.map((tab) => {
+            const isActive = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setSubTab(tab.id);
+                  if (tab.id === 'ai') loadAiCases();
+                }}
+                className={`whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-emerald-800 text-white'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-stone-100/70'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        {/* Right Controls: Search + Contextual Primary CTA */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-60"
+            />
+          </div>
+
           {subTab === 'visits' && (
-            <button type="button" onClick={openVisitModal} className="btn-primary">
-              <Plus className="h-4 w-4" />
-              Log Field Visit
+            <button
+              type="button"
+              onClick={openVisitModal}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Log Field Visit</span>
             </button>
           )}
           {subTab === 'queries' && (
-            <button type="button" onClick={openQueryModal} className="btn-primary">
-              <MessageSquarePlus className="h-4 w-4" />
-              Log Farmer Query
+            <button
+              type="button"
+              onClick={openQueryModal}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>New Query</span>
             </button>
           )}
           {subTab === 'advisories' && canPublishAdvisory && (
-            <button type="button" onClick={openAdvisoryModal} className="btn-primary">
-              <Megaphone className="h-4 w-4" />
-              Publish Advisory
+            <button
+              type="button"
+              onClick={openAdvisoryModal}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Publish Advisory</span>
             </button>
           )}
           {subTab === 'ai' && (
-            <button type="button" onClick={() => setAiOpen(true)} className="btn-primary">
-              <Bot className="h-4 w-4" />
-              Open VEA Research AI
+            <button
+              type="button"
+              onClick={() => setAiOpen(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>New AI Case</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-[#E7E5DF] pb-3">
-        <button
-          type="button"
-          onClick={() => setSubTab('visits')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            subTab === 'visits'
-              ? 'bg-padp-600 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
-          }`}
-        >
-          <ClipboardCheck className="h-4 w-4" />
-          Field Visits
-          <span
-            className={`rounded-full px-2 py-0.5 text-sm ${
-              subTab === 'visits' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            {visits.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab('queries')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            subTab === 'queries'
-              ? 'bg-padp-600 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
-          }`}
-        >
-          <HelpCircle className="h-4 w-4" />
-          Support Queries
-          <span
-            className={`rounded-full px-2 py-0.5 text-sm ${
-              subTab === 'queries'
-                ? 'bg-white/20 text-white'
-                : openQueriesCount > 0
-                  ? 'bg-rose-100 text-rose-700'
-                  : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            {queries.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab('advisories')}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            subTab === 'advisories'
-              ? 'bg-padp-600 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
-          }`}
-        >
-          <Megaphone className="h-4 w-4" />
-          Advisories / Info Centre
-          <span
-            className={`rounded-full px-2 py-0.5 text-sm ${
-              subTab === 'advisories' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            {advisories.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => { setSubTab('ai'); loadAiCases(); }}
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            subTab === 'ai'
-              ? 'bg-padp-600 text-white shadow-sm'
-              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
-          }`}
-        >
-          <Bot className="h-4 w-4" />
-          VEA Research &amp; AI Cases
-          <span
-            className={`rounded-full px-2 py-0.5 text-sm ${
-              subTab === 'ai'
-                ? 'bg-white/20 text-white'
-                : pendingAiCasesCount > 0
-                  ? 'bg-rose-100 text-rose-700'
-                  : 'bg-slate-100 text-slate-700'
-            }`}
-            title={`${pendingAiCasesCount} pending AI escalation case(s)`}
-          >
-            {pendingAiCasesCount}
-          </span>
-        </button>
-      </div>
-
       {error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          role="alert"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
           <span>{error}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="rounded-2xl border border-[#E7E5DF] bg-white p-10 text-center text-sm text-slate-500">
-          Loading extension hub records...
+        <div className="mt-5 space-y-3">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
+            />
+          ))}
         </div>
       ) : (
         <>
-          {/* SUB-TAB 1: FIELD VISITS */}
+          {/* SUB-TAB 1: FIELD VISITS ACCORDION LIST */}
           {subTab === 'visits' && (
-            <div className="space-y-4">
-              {visits.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-                  No extension visits logged in your operational scope yet.
+            <div className="mt-5 space-y-3">
+              {filteredVisits.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+                  {term
+                    ? 'No field visits match your search.'
+                    : 'No extension visits logged in your operational scope yet.'}
                 </div>
               ) : (
-                visits.map((visit) => (
-                  <div
-                    key={visit.id}
-                    className="rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm"
-                  >
-                    <div className="flex flex-col gap-3 border-b border-[#E7E5DF] pb-4 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <h3 className="text-base font-bold text-slate-900">{visit.topic}</h3>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
-                          <span className="font-semibold text-padp-800">
-                            {visit.farmer_name}{' '}
-                            <span className="font-mono text-slate-500">({visit.farmer_code})</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                            {[visit.zone_name, visit.block_name, visit.cell_name]
-                              .filter(Boolean)
-                              .join(' › ')}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                            {formatDate(visit.visit_date)}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <User className="h-3.5 w-3.5 text-slate-400" />
-                            VEA: {visit.officer_name}
-                          </span>
-                        </div>
-                      </div>
+                filteredVisits.map((visit) => {
+                  const key = `visit-${visit.id}`;
+                  const isExpanded = Boolean(expandedIds[key]);
+                  const isFollowUpDue = Boolean(
+                    visit.follow_up_required && !visit.follow_up_completed,
+                  );
+                  const isFollowUpDone = Boolean(
+                    visit.follow_up_required && visit.follow_up_completed,
+                  );
+                  const metaParts = [
+                    `${visit.farmer_name}${visit.farmer_code ? ` (${visit.farmer_code})` : ''}`,
+                    cleanZoneName(visit.zone_name, ''),
+                    visit.block_name,
+                    formatDate(visit.visit_date),
+                    visit.officer_name ? `VEA: ${visit.officer_name}` : '',
+                  ].filter(Boolean);
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        {visit.follow_up_required ? (
-                          visit.follow_up_completed ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Follow-up Completed
-                            </span>
-                          ) : (
-                            <>
-                              <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-stone-300">
-                                <Clock className="h-3.5 w-3.5" />
+                  return (
+                    <div
+                      key={visit.id}
+                      className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
+                    >
+                      {/* Collapsed Summary Header */}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleExpanded(key)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            toggleExpanded(key);
+                          }
+                        }}
+                        className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-sm font-bold text-slate-900">{visit.topic}</h3>
+                            {isFollowUpDue && (
+                              <span className="rounded-full border border-slate-200 bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                                 Follow-up Due
                                 {visit.follow_up_date ? `: ${formatDate(visit.follow_up_date)}` : ''}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => openFollowUpModal(visit)}
-                                className="btn-primary px-3 py-1.5 text-sm"
-                              >
-                                Mark Follow-up Done
-                              </button>
-                            </>
-                          )
-                        ) : (
-                          <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600">
-                            Routine Visit
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5]/70 p-3.5">
-                        <p className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">
-                          Field Observations
-                        </p>
-                        <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
-                          {visit.observations}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-padp-100 bg-padp-50/50 p-3.5">
-                        <p className="text-[13px] font-semibold uppercase tracking-wide text-padp-800">
-                          Extension Recommendations
-                        </p>
-                        <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
-                          {visit.recommendations || 'No additional recommendations recorded.'}
-                        </p>
-                      </div>
-                    </div>
-
-                    {visit.follow_up_completed && visit.follow_up_notes && (
-                      <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-sm text-emerald-900">
-                        <span className="font-semibold">Follow-up Outcome: </span>
-                        {visit.follow_up_notes}
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {/* SUB-TAB 2: SUPPORT QUERIES */}
-          {subTab === 'queries' && (
-            <div className="overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-[#E7E5DF] text-left text-sm">
-                  <thead className="bg-[#FAF9F5] text-sm font-semibold uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th className="px-5 py-3">Query Ref</th>
-                      <th className="px-4 py-3">Farmer &amp; Zone</th>
-                      <th className="px-4 py-3">Issue &amp; Response Notes</th>
-                      <th className="px-4 py-3">Source</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-5 py-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E7E5DF] bg-white">
-                    {queries.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="px-5 py-10 text-center text-sm text-slate-500">
-                          No farmer support queries found in your operational scope.
-                        </td>
-                      </tr>
-                    ) : (
-                      queries.map((q) => (
-                        <tr key={q.id} className="align-top hover:bg-[#FAF9F5]/80">
-                          <td className="px-5 py-3.5">
-                            <p className="font-mono text-sm font-bold text-padp-800">
-                              {q.query_ref}
-                            </p>
-                            <p className="mt-1 text-[13px] text-slate-400">
-                              {formatDate(q.created_at)}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <p className="font-semibold text-slate-900">
-                              {q.farmer_name || 'Unregistered Caller'}
-                            </p>
-                            <p className="text-sm text-slate-500">{q.farmer_phone}</p>
-                            <p className="mt-1 text-sm text-slate-500">
-                              {q.zone_name || 'Zone Unspecified'}
-                            </p>
-                          </td>
-                          <td className="max-w-md px-4 py-3.5">
-                            <p className="text-sm font-semibold text-slate-800">{q.category}</p>
-                            <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                              {q.description}
-                            </p>
-                            {q.response_notes && (
-                              <div className="mt-2 rounded-lg border border-padp-100 bg-padp-50/60 px-2.5 py-2 text-sm text-padp-900">
-                                <span className="font-semibold">Extension Advice: </span>
-                                {q.response_notes}
-                              </div>
                             )}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <StatusBadge value={q.source} />
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <StatusBadge value={q.status} />
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
+                          </div>
+                          <p className="mt-1 truncate text-xs text-slate-500">
+                            {metaParts.join(' • ')}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-3">
+                          {isFollowUpDue ? (
                             <button
                               type="button"
-                              onClick={() => openRespondModal(q)}
-                              className={
-                                q.status === 'OPEN'
-                                  ? 'btn-primary px-3 py-1.5 text-sm'
-                                  : 'btn-secondary px-3 py-1.5 text-sm'
-                              }
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openFollowUpModal(visit);
+                              }}
+                              className="rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
                             >
-                              Respond
+                              Mark Follow-up Done
                             </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                          ) : isFollowUpDone ? (
+                            <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                              Follow-up Completed
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                              Routine Visit
+                            </span>
+                          )}
 
-          {/* SUB-TAB 3: ADVISORIES / INFO CENTRE */}
-          {subTab === 'advisories' && (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {advisories.length === 0 ? (
-                <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-                  No extension advisories available for your operational scope.
-                </div>
-              ) : (
-                advisories.map((adv) => (
-                  <article
-                    key={adv.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center rounded-full bg-padp-50 px-2.5 py-0.5 text-sm font-semibold text-padp-800 ring-1 ring-inset ring-padp-600/20">
-                          {adv.topic}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-sm font-medium text-slate-700">
-                            <MapPin className="h-3 w-3 text-slate-500" />
-                            {adv.zone_name || 'State-wide'}
-                          </span>
-                          <StatusBadge value={adv.status} />
+                          {isExpanded ? (
+                            <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                          )}
                         </div>
                       </div>
 
-                      <h3 className="mt-3 text-lg font-bold leading-snug text-slate-900">
-                        {adv.title}
-                      </h3>
+                      {/* Expanded Dropdown Body (Zero Horizontal Divider Lines) */}
+                      {isExpanded && (
+                        <div className="mt-4 pt-1">
+                          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                            <div className="rounded-xl bg-stone-50/90 p-4">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                FIELD OBSERVATIONS
+                              </p>
+                              <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+                                {visit.observations}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-emerald-50/70 p-4">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                                EXTENSION RECOMMENDATIONS
+                              </p>
+                              <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+                                {visit.recommendations || 'No additional recommendations recorded.'}
+                              </p>
+                            </div>
+                          </div>
 
-                      {adv.crop_focus && (
-                        <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-padp-700">
-                          <Sprout className="h-3.5 w-3.5" />
-                          Crop Focus: {adv.crop_focus}
-                        </p>
+                          {isFollowUpDone && visit.follow_up_notes && (
+                            <div className="mt-3 rounded-xl bg-emerald-50/80 px-4 py-2.5 text-xs font-medium text-emerald-900">
+                              <span className="font-semibold">Follow-up Outcome: </span>
+                              {visit.follow_up_notes}
+                            </div>
+                          )}
+                        </div>
                       )}
-
-                      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-600">
-                        {adv.body}
-                      </p>
                     </div>
-
-                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E5DF] pt-3 text-sm text-slate-500">
-                      <div>
-                        <span className="font-semibold text-slate-700">
-                          {adv.published_by_name || 'PADP Technical Desk'}
-                        </span>
-                        {adv.published_by_title && (
-                          <span className="text-slate-400"> • {adv.published_by_title}</span>
-                        )}
-                      </div>
-                      <span>Published {formatDate(adv.published_at || adv.created_at)}</span>
-                    </div>
-                  </article>
-                ))
+                  );
+                })
               )}
             </div>
           )}
-          {subTab === 'ai' && (
-            <div className="space-y-4">
-              <div className="grid gap-4 lg:grid-cols-3">
-                <div className="rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm lg:col-span-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
-                      VEA Research Workspace
-                    </p>
+
+          {/* SUB-TAB 2: SUPPORT QUERIES ACCORDION LIST */}
+          {subTab === 'queries' && (
+            <div className="mt-5 space-y-3">
+              {filteredQueries.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+                  {term
+                    ? 'No support queries match your search.'
+                    : 'No farmer support queries found in your operational scope.'}
+                </div>
+              ) : (
+                filteredQueries.map((q) => {
+                  const key = `query-${q.id}`;
+                  const isExpanded = Boolean(expandedIds[key]);
+                  const statusPill = getQueryStatusPill(q.status);
+                  const isOpen = String(q.status || '').toUpperCase() === 'OPEN';
+                  const metaParts = [
+                    q.farmer_name || 'Unregistered Caller',
+                    q.farmer_phone,
+                    cleanZoneName(q.zone_name, 'Zone Unspecified'),
+                    formatSourceShort(q.source),
+                    formatDate(q.created_at),
+                  ].filter(Boolean);
+
+                  return (
                     <div
-                      className="inline-flex rounded-lg border border-stone-300 bg-stone-50 p-0.5"
-                      role="group"
-                      aria-label="VEA Research AI language"
+                      key={q.id}
+                      className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
                     >
-                      {['en', 'ha'].map((langOption) => (
-                        <button
-                          key={langOption}
-                          type="button"
-                          onClick={() => setVeaLang(langOption)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                            veaLang === langOption
-                              ? 'bg-emerald-800 text-white'
-                              : 'text-slate-700 hover:bg-white'
-                          }`}
-                        >
-                          {langOption === 'en' ? 'English' : 'Hausa'}
-                        </button>
-                      ))}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleExpanded(key)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            toggleExpanded(key);
+                          }
+                        }}
+                        className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-sm font-bold text-slate-900">{q.category}</h3>
+                            <span className="rounded-full bg-stone-100 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
+                              {q.query_ref}
+                            </span>
+                          </div>
+                          <p className="mt-1 truncate text-xs text-slate-500">
+                            {metaParts.join(' • ')}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-3">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${statusPill.className}`}
+                          >
+                            {statusPill.label}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openRespondModal(q);
+                            }}
+                            className={
+                              isOpen
+                                ? 'rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700'
+                                : 'rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-50'
+                            }
+                          >
+                            Respond
+                          </button>
+                          {isExpanded ? (
+                            <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                          )}
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="mt-4 pt-1">
+                          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                            <div className="rounded-xl bg-stone-50/90 p-4">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                FARMER MESSAGE
+                              </p>
+                              <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+                                {q.description}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-emerald-50/70 p-4">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                                EXTENSION RESPONSE
+                              </p>
+                              <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+                                {q.response_notes || 'No officer response recorded yet.'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* SUB-TAB 3: ADVISORIES / INFO CENTRE ACCORDION LIST */}
+          {subTab === 'advisories' && (
+            <div className="mt-5 space-y-3">
+              {filteredAdvisories.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+                  {term
+                    ? 'No advisories match your search.'
+                    : 'No extension advisories available for your operational scope.'}
+                </div>
+              ) : (
+                filteredAdvisories.map((adv) => {
+                  const key = `advisory-${adv.id}`;
+                  const isExpanded = Boolean(expandedIds[key]);
+                  const statusPill = getAdvisoryStatusPill(adv.status);
+                  const metaParts = [
+                    adv.crop_focus ? `Crops: ${adv.crop_focus}` : '',
+                    cleanZoneName(adv.zone_name, 'State-wide'),
+                    formatDate(adv.published_at || adv.created_at),
+                    adv.published_by_name || 'PADP Technical Desk',
+                  ].filter(Boolean);
+
+                  return (
+                    <article
+                      key={adv.id}
+                      className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
+                    >
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleExpanded(key)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            toggleExpanded(key);
+                          }
+                        }}
+                        className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-sm font-bold text-slate-900">{adv.title}</h3>
+                            {adv.topic && (
+                              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                {adv.topic}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 truncate text-xs text-slate-500">
+                            {metaParts.join(' • ')}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-3">
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${statusPill.className}`}
+                          >
+                            {statusPill.label}
+                          </span>
+                          {isExpanded ? (
+                            <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                          )}
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="mt-4 pt-1">
+                          <div className="rounded-xl bg-stone-50/90 p-4">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                              ADVISORY CONTENT
+                            </p>
+                            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                              {adv.body}
+                            </p>
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                            <span>
+                              Issued by{' '}
+                              <strong className="font-semibold text-slate-800">
+                                {adv.published_by_name || 'PADP Technical Desk'}
+                              </strong>
+                              {adv.published_by_title ? ` • ${adv.published_by_title}` : ''}
+                            </span>
+                            {canPublishAdvisory && (
+                              <button
+                                type="button"
+                                onClick={openAdvisoryModal}
+                                className="font-semibold text-emerald-700 hover:underline"
+                              >
+                                + Publish Follow-up Advisory
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* SUB-TAB 4: VEA RESEARCH & AI CASES ACCORDION LIST */}
+          {subTab === 'ai' && (
+            <div className="mt-5 space-y-4">
+              {/* Compact VEA Research Quick-Launch Card */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+                      <Bot className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        VEA Research Workspace
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Launch an English or Hausa agronomic research session with Ama.
+                      </p>
                     </div>
                   </div>
-                  <h3 className="mt-2 text-lg font-bold text-slate-900">
-                    Ask PADP AI for field guidance
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                    Get updated agronomic and pest-control guidance in English or Hausa. Select a
-                    quick topic below to launch a VEA research session immediately.
-                  </p>
-                  <div className="mt-4 space-y-2">
-                    {VEA_QUICK_PROMPTS.map((tip) => (
+
+                  <div
+                    className="inline-flex rounded-xl border border-slate-200 bg-stone-50 p-0.5"
+                    role="group"
+                    aria-label="VEA Research AI language"
+                  >
+                    {['en', 'ha'].map((langOption) => (
                       <button
-                        key={tip}
+                        key={langOption}
                         type="button"
-                        onClick={() => launchVeaPrompt(tip)}
-                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-left text-sm font-medium text-slate-800 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-700/25"
+                        onClick={() => setVeaLang(langOption)}
+                        className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                          veaLang === langOption
+                            ? 'bg-emerald-800 text-white'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
-                        <span>{tip}</span>
-                        <ArrowUpRight className="h-4 w-4 shrink-0 text-emerald-700" />
+                        {langOption === 'en' ? 'English' : 'Hausa'}
                       </button>
                     ))}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setAiOpen(true)}
-                    className="btn-primary mt-4 w-full"
-                  >
-                    <Bot className="h-4 w-4" /> Open VEA Research AI
-                  </button>
                 </div>
 
-                <div className="rounded-2xl border border-[#E7E5DF] bg-white shadow-sm lg:col-span-2">
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-slate-900">
-                        Escalated Farmer AI Cases
-                      </h3>
-                      <p className="text-sm text-slate-500">
-                        {pendingAiCasesCount} pending • {aiCases.length} total cases logged for
-                        Block VEA review.
-                      </p>
-                    </div>
+                <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {VEA_QUICK_PROMPTS.map((tip) => (
                     <button
+                      key={tip}
                       type="button"
-                      onClick={loadAiCases}
-                      className="btn-secondary min-h-[40px] px-3 py-2 text-sm"
+                      onClick={() => launchVeaPrompt(tip)}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-stone-50 px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-900"
                     >
-                      Refresh
+                      <span className="truncate">{tip}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
                     </button>
-                  </div>
-                  {aiError && (
-                    <div className="mx-4 mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                      {aiError}
-                    </div>
-                  )}
-                  {aiLoading ? (
-                    <div className="p-8 text-sm text-slate-500">Loading AI cases...</div>
-                  ) : aiCases.length === 0 ? (
-                    <div className="p-8 text-sm text-slate-500">No escalated AI cases yet.</div>
-                  ) : (
-                    <div className="space-y-3 p-4 pt-0">
-                      {aiCases.map((c) => {
-                        const isExpanded = Boolean(expandedCaseIds[c.id]);
-                        const diag = c.diagnosis_json || {};
-                        const nonChemical =
-                          Array.isArray(diag.non_chemical_first) && diag.non_chemical_first.length > 0
-                            ? diag.non_chemical_first
-                            : diag.pesticide_input_guidance?.non_chemical_first || [];
-                        const immediateActions = diag.immediate_actions || [];
-                        const activeIngredients =
-                          diag.pesticide_input_guidance?.recommended_active_ingredients || [];
-                        const safeUseNotes = diag.pesticide_input_guidance?.safe_use_notes || [];
-                        const notesValue =
-                          caseNotesDraft[c.id] !== undefined
-                            ? caseNotesDraft[c.id]
-                            : c.review_notes || '';
+                  ))}
+                </div>
+              </div>
 
-                        return (
-                          <div key={c.id} className="rounded-xl border border-stone-200 bg-white p-4">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <p className="font-mono text-sm font-bold text-slate-900">
-                                    {c.case_ref}
-                                  </p>
-                                  <StatusBadge value={c.status} />
-                                  <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
-                                    {c.preferred_language === 'ha' ? 'Hausa' : 'English'}
-                                  </span>
-                                  {!c.zone_id && (
-                                    <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-                                      Zone Unassigned
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="mt-1 text-sm text-slate-600">
-                                  {c.farmer_name || 'Public Farmer'}
-                                  {c.farmer_phone ? ` • ${c.farmer_phone}` : ''}
-                                  {c.zone_name ? ` • ${c.zone_name}` : ''}
-                                  {c.block_name ? ` / ${c.block_name}` : ''}
+              {aiError && (
+                <div
+                  className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+                  role="alert"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  <span>{aiError}</span>
+                </div>
+              )}
+
+              {/* Escalated AI Cases Accordion Stack */}
+              <div className="space-y-3">
+                {aiLoading && aiCases.length === 0 ? (
+                  Array.from({ length: 3 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="h-20 animate-pulse rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
+                    />
+                  ))
+                ) : filteredAiCases.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+                    {term ? 'No AI cases match your search.' : 'No escalated AI cases yet.'}
+                  </div>
+                ) : (
+                  filteredAiCases.map((c) => {
+                    const key = `ai-${c.id}`;
+                    const isExpanded = Boolean(expandedIds[key]);
+                    const statusPill = getAiStatusPill(c.status);
+                    const diag = c.diagnosis_json || {};
+                    const nonChemical =
+                      Array.isArray(diag.non_chemical_first) && diag.non_chemical_first.length > 0
+                        ? diag.non_chemical_first
+                        : diag.pesticide_input_guidance?.non_chemical_first || [];
+                    const immediateActions = diag.immediate_actions || [];
+                    const activeIngredients =
+                      diag.pesticide_input_guidance?.recommended_active_ingredients || [];
+                    const safeUseNotes = diag.pesticide_input_guidance?.safe_use_notes || [];
+                    const notesValue =
+                      caseNotesDraft[c.id] !== undefined
+                        ? caseNotesDraft[c.id]
+                        : c.review_notes || '';
+
+                    const caseTitle = diag.likely_issue || c.question || c.case_ref;
+                    const metaParts = [
+                      c.farmer_name || 'Public Farmer',
+                      cleanZoneName(c.zone_name, 'Zone Unassigned'),
+                      c.block_name,
+                      formatDate(c.created_at),
+                      c.assigned_officer_name ? `VEA: ${c.assigned_officer_name}` : '',
+                    ].filter(Boolean);
+
+                    return (
+                      <div
+                        key={c.id}
+                        className="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80"
+                      >
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={isExpanded}
+                          onClick={() => {
+                            toggleExpanded(key);
+                            setCaseNotesDraft((prev) =>
+                              prev[c.id] === undefined
+                                ? { ...prev, [c.id]: c.review_notes || '' }
+                                : prev,
+                            );
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              toggleExpanded(key);
+                            }
+                          }}
+                          className="flex cursor-pointer flex-col justify-between gap-3 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="truncate text-sm font-bold text-slate-900">
+                                {caseTitle}
+                              </h3>
+                              <span className="rounded-full bg-stone-100 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
+                                {c.case_ref}
+                              </span>
+                              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                {c.preferred_language === 'ha' ? 'Hausa' : 'English'}
+                              </span>
+                            </div>
+                            <p className="mt-1 truncate text-xs text-slate-500">
+                              {metaParts.join(' • ')}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-3">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-semibold ${statusPill.className}`}
+                            >
+                              {statusPill.label}
+                            </span>
+                            {isExpanded ? (
+                              <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                            )}
+                          </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="mt-4 space-y-3.5 pt-1">
+                            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                              <div className="rounded-xl bg-stone-50/90 p-4">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                  DIAGNOSTIC PROMPT &amp; FARMER CONTEXT
                                 </p>
+                                <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
+                                  {c.question}
+                                </p>
+                                {c.farmer_phone && (
+                                  <p className="mt-2 text-xs text-slate-500">
+                                    Callback Phone:{' '}
+                                    <strong className="text-slate-700">{c.farmer_phone}</strong>
+                                  </p>
+                                )}
                               </div>
-                              <div className="flex items-center gap-2">
-                                <p className="text-xs text-slate-500">{formatDate(c.created_at)}</p>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleCaseExpanded(c)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-stone-100"
-                                >
-                                  {isExpanded ? 'Hide Details' : 'Inspect & Review'}
-                                  {isExpanded ? (
-                                    <ChevronUp className="h-3.5 w-3.5" />
-                                  ) : (
-                                    <ChevronDown className="h-3.5 w-3.5" />
-                                  )}
-                                </button>
+
+                              <div className="rounded-xl bg-emerald-50/70 p-4">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                                  AI-ASSISTED EXTENSION GUIDANCE
+                                </p>
+                                {diag.likely_issue && (
+                                  <p className="mt-1.5 text-xs font-semibold text-emerald-950">
+                                    Likely issue: {diag.likely_issue} ({diag.confidence || 'Low'}{' '}
+                                    confidence)
+                                  </p>
+                                )}
+                                <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-800">
+                                  {c.ai_response_summary}
+                                </p>
                               </div>
                             </div>
 
-                            <p className="mt-3 text-sm text-slate-800">
-                              <span className="font-semibold">Question:</span> {c.question}
-                            </p>
-                            <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
-                              <span className="font-semibold">AI summary:</span>{' '}
-                              {c.ai_response_summary}
-                            </p>
-
-                            {diag.likely_issue && (
-                              <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-slate-700">
-                                <p>
-                                  <span className="font-semibold text-slate-900">Likely issue:</span>{' '}
-                                  {diag.likely_issue}{' '}
-                                  <span className="ml-1 inline-flex rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-inset ring-stone-300">
-                                    {diag.confidence || 'Low'} confidence
-                                  </span>
-                                </p>
-                                {diag.confidence_note && (
-                                  <p className="mt-1 text-xs text-slate-600">
-                                    {diag.confidence_note}
+                            {(immediateActions.length > 0 ||
+                              nonChemical.length > 0 ||
+                              activeIngredients.length > 0 ||
+                              safeUseNotes.length > 0) && (
+                              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                                <div className="rounded-xl bg-stone-50/90 p-4">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                                    IMMEDIATE ACTIONS &amp; IPM FIRST
                                   </p>
-                                )}
-                              </div>
-                            )}
-
-                            {c.review_notes && !isExpanded && (
-                              <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-sm text-emerald-950">
-                                <span className="font-semibold">VEA Review Notes: </span>
-                                {c.review_notes}
-                                {c.assigned_officer_name && (
-                                  <span className="ml-2 text-xs text-emerald-800">
-                                    — {c.assigned_officer_name}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-
-                            {isExpanded && (
-                              <div className="mt-3 space-y-3 rounded-xl bg-stone-50 p-3.5">
-                                {(nonChemical.length > 0 ||
-                                  immediateActions.length > 0 ||
-                                  activeIngredients.length > 0 ||
-                                  safeUseNotes.length > 0) && (
-                                  <div className="grid gap-3 md:grid-cols-2">
-                                    <div className="rounded-lg border border-stone-200 bg-white p-3">
-                                      <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
-                                        Immediate Field Actions
-                                      </p>
-                                      {immediateActions.length > 0 ? (
-                                        <ul className="mt-1.5 space-y-1 text-sm text-slate-700">
-                                          {immediateActions.map((step, idx) => (
-                                            <li key={idx}>• {step}</li>
-                                          ))}
-                                        </ul>
-                                      ) : (
-                                        <p className="mt-1 text-xs text-slate-500">
-                                          None recorded.
-                                        </p>
-                                      )}
-
-                                      {nonChemical.length > 0 && (
-                                        <div className="mt-3 rounded-lg bg-emerald-50/70 p-2.5">
-                                          <p className="text-xs font-bold uppercase tracking-wide text-emerald-900">
-                                            Non-Chemical / IPM First
-                                          </p>
-                                          <ul className="mt-1 space-y-1 text-sm text-slate-700">
-                                            {nonChemical.map((step, idx) => (
-                                              <li key={idx}>• {step}</li>
-                                            ))}
-                                          </ul>
-                                        </div>
-                                      )}
-                                    </div>
-
-                                    <div className="rounded-lg border border-stone-200 bg-white p-3">
-                                      <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
-                                        Pesticide &amp; Input Guidance
-                                      </p>
-                                      <p className="mt-1.5 text-xs font-semibold text-slate-600">
-                                        Active Ingredients / Types:
-                                      </p>
-                                      {activeIngredients.length > 0 ? (
-                                        <ul className="mt-1 space-y-1 text-sm text-slate-700">
-                                          {activeIngredients.map((item, idx) => (
-                                            <li key={idx}>• {item}</li>
-                                          ))}
-                                        </ul>
-                                      ) : (
-                                        <p className="mt-1 text-xs text-slate-500">
-                                          None recorded.
-                                        </p>
-                                      )}
-
-                                      <p className="mt-2.5 text-xs font-semibold text-slate-600">
-                                        PPE &amp; Safe-Use Notes:
-                                      </p>
-                                      {safeUseNotes.length > 0 ? (
-                                        <ul className="mt-1 space-y-1 text-sm text-slate-700">
-                                          {safeUseNotes.map((note, idx) => (
-                                            <li key={idx}>• {note}</li>
-                                          ))}
-                                        </ul>
-                                      ) : (
-                                        <p className="mt-1 text-xs text-slate-500">
-                                          None recorded.
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-
-                                {diag.when_to_escalate && (
-                                  <p className="text-xs text-slate-600">
-                                    <span className="font-semibold text-slate-800">
-                                      Escalation guidance:
-                                    </span>{' '}
-                                    {diag.when_to_escalate}
-                                  </p>
-                                )}
-
-                                <div className="rounded-lg border border-stone-200 bg-white p-3">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <label
-                                      htmlFor={`case-notes-${c.id}`}
-                                      className="text-xs font-bold uppercase tracking-wide text-slate-700"
-                                    >
-                                      VEA Field Verification &amp; Review Notes
-                                    </label>
-                                    {c.assigned_officer_name && (
-                                      <span className="text-xs text-slate-500">
-                                        Assigned: {c.assigned_officer_name}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <textarea
-                                    id={`case-notes-${c.id}`}
-                                    rows={3}
-                                    value={notesValue}
-                                    onChange={(e) =>
-                                      setCaseNotesDraft((prev) => ({
-                                        ...prev,
-                                        [c.id]: e.target.value,
-                                      }))
-                                    }
-                                    placeholder="Record field confirmation findings, farm visit date, or advice shared with the farmer..."
-                                    className="input-field mt-2 min-h-[76px] py-2 text-sm"
-                                  />
-                                  <div className="mt-2.5 flex flex-wrap gap-2">
-                                    <button
-                                      type="button"
-                                      disabled={Boolean(aiActionId)}
-                                      onClick={() => updateAiCase(c.id, undefined, notesValue)}
-                                      className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs"
-                                    >
-                                      {aiActionId === c.id + 'NOTES'
-                                        ? 'Saving...'
-                                        : 'Save Review Notes'}
-                                    </button>
-                                    {c.status !== 'IN_REVIEW' && c.status !== 'RESOLVED' && (
-                                      <button
-                                        type="button"
-                                        disabled={Boolean(aiActionId)}
-                                        onClick={() => updateAiCase(c.id, 'IN_REVIEW', notesValue)}
-                                        className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs"
-                                      >
-                                        {aiActionId === c.id + 'IN_REVIEW'
-                                          ? 'Updating...'
-                                          : 'Mark In Review'}
-                                      </button>
-                                    )}
-                                    {c.status !== 'RESOLVED' && (
-                                      <button
-                                        type="button"
-                                        disabled={Boolean(aiActionId)}
-                                        onClick={() => updateAiCase(c.id, 'RESOLVED', notesValue)}
-                                        className="btn-primary min-h-[36px] px-3 py-1.5 text-xs"
-                                      >
-                                        {aiActionId === c.id + 'RESOLVED'
-                                          ? 'Updating...'
-                                          : 'Mark Resolved'}
-                                      </button>
-                                    )}
-                                  </div>
+                                  <ul className="mt-2 space-y-1 text-xs leading-relaxed text-slate-700">
+                                    {[...immediateActions, ...nonChemical].map((step, idx) => (
+                                      <li key={idx}>• {step}</li>
+                                    ))}
+                                  </ul>
                                 </div>
+
+                                {(activeIngredients.length > 0 || safeUseNotes.length > 0) && (
+                                  <div className="rounded-xl bg-stone-50/90 p-4">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                                      SAFE-USE &amp; TECHNICAL NOTES
+                                    </p>
+                                    <ul className="mt-2 space-y-1 text-xs leading-relaxed text-slate-700">
+                                      {[...activeIngredients, ...safeUseNotes].map((note, idx) => (
+                                        <li key={idx}>• {note}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                )}
                               </div>
                             )}
 
-                            {!isExpanded && (
+                            {/* VEA Review Notes & Status Actions */}
+                            <div className="rounded-xl bg-stone-50/90 p-4">
+                              <label
+                                htmlFor={`case-notes-${c.id}`}
+                                className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600"
+                              >
+                                VEA FIELD VERIFICATION &amp; REVIEW NOTES
+                              </label>
+                              <textarea
+                                id={`case-notes-${c.id}`}
+                                rows={2}
+                                value={notesValue}
+                                onChange={(e) =>
+                                  setCaseNotesDraft((prev) => ({
+                                    ...prev,
+                                    [c.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Record field confirmation findings or advice shared with the farmer..."
+                                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none"
+                              />
                               <div className="mt-3 flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  disabled={Boolean(aiActionId)}
+                                  onClick={() => updateAiCase(c.id, undefined, notesValue)}
+                                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 disabled:opacity-50"
+                                >
+                                  {aiActionId === c.id + 'NOTES'
+                                    ? 'Saving...'
+                                    : 'Save Review Notes'}
+                                </button>
                                 {c.status !== 'IN_REVIEW' && c.status !== 'RESOLVED' && (
                                   <button
                                     type="button"
                                     disabled={Boolean(aiActionId)}
                                     onClick={() => updateAiCase(c.id, 'IN_REVIEW', notesValue)}
-                                    className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs"
+                                    className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 disabled:opacity-50"
                                   >
                                     {aiActionId === c.id + 'IN_REVIEW'
                                       ? 'Updating...'
@@ -1144,7 +1253,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                                     type="button"
                                     disabled={Boolean(aiActionId)}
                                     onClick={() => updateAiCase(c.id, 'RESOLVED', notesValue)}
-                                    className="btn-primary min-h-[36px] px-3 py-1.5 text-xs"
+                                    className="rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
                                   >
                                     {aiActionId === c.id + 'RESOLVED'
                                       ? 'Updating...'
@@ -1152,13 +1261,13 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                                   </button>
                                 )}
                               </div>
-                            )}
+                            </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           )}
@@ -1192,7 +1301,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                 <option value="">Select farmer</option>
                 {farmers.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.full_name} ({f.farmer_code}) — {f.zone_name}
+                    {f.full_name} ({f.farmer_code}) — {cleanZoneName(f.zone_name)}
                   </option>
                 ))}
               </select>
@@ -1249,7 +1358,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-4">
+          <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
               <input
                 type="checkbox"
@@ -1257,7 +1366,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                 onChange={(e) =>
                   setVisitForm((f) => ({ ...f, follow_up_required: e.target.checked }))
                 }
-                className="h-4 w-4 rounded border-slate-300 text-padp-700 focus:ring-padp-600"
+                className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
               />
               Schedule Follow-up Visit
             </label>
@@ -1279,7 +1388,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             )}
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setVisitModalOpen(false)}
@@ -1325,7 +1434,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-4">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setFollowUpTarget(null)}
@@ -1411,7 +1520,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                 <option value="">Select zone</option>
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
-                    {z.name}
+                    {cleanZoneName(z.name)}
                   </option>
                 ))}
               </select>
@@ -1448,7 +1557,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setQueryModalOpen(false)}
@@ -1484,7 +1593,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
               </div>
             )}
 
-            <div className="rounded-xl border border-[#E7E5DF] bg-[#FAF9F5] p-3.5 text-sm text-slate-700">
+            <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-sm text-slate-700">
               <p className="font-semibold text-slate-900">{respondTarget.category}</p>
               <p className="mt-1 leading-relaxed">{respondTarget.description}</p>
             </div>
@@ -1515,7 +1624,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
               />
             </div>
 
-          <div className="flex justify-end gap-2.5 pt-4">
+            <div className="flex justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setRespondTarget(null)}
@@ -1593,7 +1702,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                 {isPm && <option value="">State-wide (All Plateau Zones)</option>}
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
-                    {z.name}
+                    {cleanZoneName(z.name)}
                   </option>
                 ))}
               </select>
@@ -1624,7 +1733,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setAdvisoryModalOpen(false)}
