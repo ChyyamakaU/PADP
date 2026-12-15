@@ -1,4 +1,7 @@
+import { useMemo, useState } from 'react';
 import {
+  ArrowRight,
+  ChevronRight,
   Compass,
   Eye,
   Flower2,
@@ -54,11 +57,18 @@ function cleanZoneName(name, fallback = 'State-wide') {
 
 export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
   const { t } = useLanguage();
+  const [activeDisciplineId, setActiveDisciplineId] = useState('crops');
 
   const disciplines = t('mission.disciplines');
   const heroStats = t('aboutPage.heroStats');
   const coreMandateItems = t('aboutPage.coreMandateItems');
   const structureMetrics = t('aboutPage.structureMetrics');
+
+  const activeDiscipline = useMemo(
+    () => disciplines.find((d) => d.id === activeDisciplineId) || disciplines[0],
+    [disciplines, activeDisciplineId],
+  );
+  const ActiveDisciplineIcon = DISCIPLINE_ICONS[activeDiscipline?.id] || Sprout;
 
   const displayZones =
     zones.length > 0
@@ -84,7 +94,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
           blocks_count: zone.lgas.length,
         }));
 
-  const handleNavigateContact = (event) => {
+  const handleInternalLink = (event, href) => {
     if (
       event.button === 0 &&
       !event.metaKey &&
@@ -93,7 +103,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
       !event.altKey
     ) {
       event.preventDefault();
-      if (onNavigate) onNavigate('/contact');
+      if (onNavigate) onNavigate(href);
     }
   };
 
@@ -198,7 +208,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
         </div>
       </section>
 
-      {/* 7 CORE TECHNICAL DISCIPLINES */}
+      {/* INTERACTIVE 7 CORE TECHNICAL DISCIPLINES EXPLORER */}
       <section className="bg-stone-50 py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
@@ -213,38 +223,61 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
             </p>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {disciplines.map((disc, idx) => {
-              const Icon = DISCIPLINE_ICONS[disc.id] || Sprout;
+          {/* Interactive 7-Discipline Switcher Tabs */}
+          <div
+            className="mb-6 mt-7 flex flex-wrap gap-2.5"
+            role="tablist"
+            aria-label={t('mission.tabsAria')}
+          >
+            {disciplines.map((disc) => {
+              const isActive = disc.id === activeDiscipline.id;
               return (
-                <article
+                <button
                   key={disc.id}
-                  className="flex h-full flex-col justify-between rounded-2xl border border-stone-200 bg-white p-6"
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveDisciplineId(disc.id)}
+                  className={`rounded-xl border px-4 py-2.5 text-sm transition ${
+                    isActive
+                      ? 'border-emerald-800 bg-emerald-800 font-semibold text-white'
+                      : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300'
+                  }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="rounded-full bg-stone-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-600">
-                        0{idx + 1}
-                      </span>
-                    </div>
+                  {disc.name}
+                </button>
+              );
+            })}
+          </div>
 
-                    <p className="mt-4 text-xs font-bold uppercase tracking-wider text-emerald-700">
-                      {disc.name}
-                    </p>
-                    <h3 className="mt-1 text-lg font-bold leading-snug text-slate-900">
-                      {disc.headline}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                      {disc.description}
-                    </p>
+          {/* Structured Two-Column Active Discipline Detail Card */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-6 sm:p-8">
+            <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+              <div className="flex flex-col justify-between lg:col-span-7">
+                <div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+                      <ActiveDisciplineIcon className="h-5 w-5" />
+                    </span>
+                    <span className="inline-flex w-fit items-center rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                      {t('mission.activeDisciplinePill')}
+                    </span>
                   </div>
+                  <h3 className="mt-4 text-xl font-bold text-slate-900 sm:text-2xl">
+                    {activeDiscipline.headline}
+                  </h3>
+                  <p className="mt-3 text-base leading-relaxed text-slate-600">
+                    {activeDiscipline.description}
+                  </p>
+                </div>
 
-                  <ul className="mt-5 space-y-2 text-sm text-slate-700">
-                    {disc.highlights.map((point) => (
-                      <li key={point} className="flex items-start gap-2">
+                <div>
+                  <p className="mb-3 mt-6 text-xs font-bold uppercase tracking-wider text-slate-900">
+                    {t('mission.keyGuidanceLabel')}
+                  </p>
+                  <ul className="space-y-2.5 text-sm text-slate-700 sm:text-[15px]">
+                    {activeDiscipline.highlights.map((point) => (
+                      <li key={point} className="flex items-start gap-2.5">
                         <span
                           className="mt-0.5 font-bold leading-none text-emerald-700"
                           aria-hidden="true"
@@ -255,9 +288,39 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                       </li>
                     ))}
                   </ul>
-                </article>
-              );
-            })}
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between rounded-xl border border-stone-200/80 bg-stone-50 p-6 lg:col-span-5">
+                <div>
+                  <h4 className="text-base font-bold text-slate-900 sm:text-lg">
+                    {t('mission.farmerGuidanceHeading')}
+                  </h4>
+                  <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+                    {activeDiscipline.seasonalGuidance}
+                  </p>
+                </div>
+
+                <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 text-sm font-semibold">
+                  <a
+                    href="/#news"
+                    onClick={(e) => handleInternalLink(e, '/#news')}
+                    className="inline-flex items-center gap-1.5 text-emerald-800 hover:underline"
+                  >
+                    {t('mission.readAdvisories')}
+                    <ArrowRight className="h-4 w-4" />
+                  </a>
+                  <a
+                    href="/contact"
+                    onClick={(e) => handleInternalLink(e, '/contact')}
+                    className="inline-flex items-center gap-1 text-slate-700 hover:text-emerald-800 hover:underline"
+                  >
+                    {t('mission.findZoneOffice')}
+                    <ChevronRight className="h-4 w-4" />
+                  </a>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -373,7 +436,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 </button>
                 <a
                   href="/contact"
-                  onClick={handleNavigateContact}
+                  onClick={(e) => handleInternalLink(e, '/contact')}
                   className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-stone-100"
                 >
                   {t('aboutPage.ctaContact')}

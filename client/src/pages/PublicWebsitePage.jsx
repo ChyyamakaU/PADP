@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
-  ChevronRight,
+  Layers,
   MapPin,
   Sprout,
+  Users,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import Modal from '../components/Modal.jsx';
@@ -51,6 +51,12 @@ const CATEGORY_BADGE_STYLES = {
   CROP_ADVISORIES: 'bg-emerald-50 text-emerald-800',
   ANNOUNCEMENTS: 'bg-sky-50 text-sky-900',
   FIELD_REPORTS: 'bg-stone-200 text-slate-800',
+};
+
+const ABOUT_SUMMARY_ICONS = {
+  disciplines: Layers,
+  'vea-network': Users,
+  'demo-farms': Sprout,
 };
 
 function AnimatedStatNumber({ target, active }) {
@@ -140,7 +146,7 @@ export default function PublicWebsitePage({
 }) {
   const { t } = useLanguage();
 
-  const disciplines = t('mission.disciplines');
+  const aboutSummaryCards = t('mission.summaryCards');
   const serviceChain = t('coverage.steps');
   const quickActions = t('quickAccess.items');
   const categoryLabels = t('programmes.categories');
@@ -156,7 +162,6 @@ export default function PublicWebsitePage({
   const [heroMounted, setHeroMounted] = useState(false);
   const [statsVisible, setStatsVisible] = useState(false);
   const statsSectionRef = useRef(null);
-  const [activeDisciplineId, setActiveDisciplineId] = useState('crops');
   const [activeQuickAction, setActiveQuickAction] = useState(0);
   const [selectedNewsCategory, setSelectedNewsCategory] = useState('ALL');
   const [readingUpdate, setReadingUpdate] = useState(null);
@@ -207,11 +212,6 @@ export default function PublicWebsitePage({
   const programmes = overview?.programmes || [];
   const zones = overview?.zones || [];
   const stats = overview?.stats || null;
-
-  const activeDiscipline = useMemo(
-    () => disciplines.find((d) => d.id === activeDisciplineId) || disciplines[0],
-    [disciplines, activeDisciplineId],
-  );
 
   // Combine live Crop Advisories from /api/public/overview with bilingual Announcements & Field Reports
   const allNewsItems = useMemo(() => {
@@ -462,123 +462,52 @@ export default function PublicWebsitePage({
         </div>
       )}
 
-      {/* CONCISE ABOUT PADP SUMMARY + INTERACTIVE 7-DISCIPLINE SWITCHER */}
-      <section id="mission" className="scroll-mt-24 bg-white py-14 sm:py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-            <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
+      {/* CONCISE ABOUT PADP SUMMARY */}
+      <section id="mission" className="scroll-mt-24 bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* Left Column — Concise Institutional Overview */}
+            <div className="lg:col-span-6">
+              <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700">
                 {t('mission.eyebrow')}
               </p>
-              <h2 className="mt-2 max-w-2xl text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
+              <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
                 {t('mission.headline')}
               </h2>
-              <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
                 {t('mission.subheadline')}
               </p>
+
+              <a
+                href="/about"
+                onClick={(e) => handleInternalLink(e, '/about')}
+                className="mt-7 inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-emerald-700"
+              >
+                {t('mission.learnMoreCta')}
+              </a>
             </div>
 
-            <a
-              href="/about"
-              onClick={(e) => handleInternalLink(e, '/about')}
-              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl border border-emerald-800 bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
-            >
-              {t('mission.learnMoreCta')}
-            </a>
-          </div>
-
-          {/* Interactive 7-Discipline Switcher */}
-          <div
-            className="mb-6 mt-7 flex flex-wrap gap-2.5"
-            role="tablist"
-            aria-label={t('mission.tabsAria')}
-          >
-            {disciplines.map((disc) => {
-              const isActive = disc.id === activeDiscipline.id;
-              return (
-                <button
-                  key={disc.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setActiveDisciplineId(disc.id)}
-                  className={`rounded-xl border px-4 py-2.5 text-sm transition ${
-                    isActive
-                      ? 'border-emerald-800 bg-emerald-800 font-semibold text-white'
-                      : 'border-stone-200 bg-white font-medium text-slate-700 hover:border-stone-300'
-                  }`}
-                >
-                  {disc.name}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Structured Two-Column Detail Card */}
-          <div className="rounded-2xl border border-stone-200 bg-white p-6 sm:p-8">
-            <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-              <div className="flex flex-col justify-between lg:col-span-7">
-                <div>
-                  <span className="inline-flex w-fit items-center rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                    {t('mission.activeDisciplinePill')}
-                  </span>
-                  <h3 className="mt-3 text-xl font-bold text-slate-900 sm:text-2xl">
-                    {activeDiscipline.headline}
-                  </h3>
-                  <p className="mt-3 text-base leading-relaxed text-slate-600">
-                    {activeDiscipline.description}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="mb-3 mt-6 text-xs font-bold uppercase tracking-wider text-slate-900">
-                    {t('mission.keyGuidanceLabel')}
-                  </p>
-                  <ul className="space-y-2.5 text-sm text-slate-700 sm:text-[15px]">
-                    {activeDiscipline.highlights.map((point) => (
-                      <li key={point} className="flex items-start gap-2.5">
-                        <span
-                          className="mt-0.5 font-bold leading-none text-emerald-700"
-                          aria-hidden="true"
-                        >
-                          ✓
-                        </span>
-                        <span>{point}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              <div className="flex flex-col justify-between rounded-xl border border-stone-200/80 bg-stone-50 p-6 lg:col-span-5">
-                <div>
-                  <h4 className="text-base font-bold text-slate-900 sm:text-lg">
-                    {t('mission.farmerGuidanceHeading')}
-                  </h4>
-                  <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-[15px]">
-                    {activeDiscipline.seasonalGuidance}
-                  </p>
-                </div>
-
-                <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 text-sm font-semibold">
-                  <a
-                    href="/#news"
-                    onClick={scrollToCropAdvisories}
-                    className="inline-flex items-center gap-1.5 text-emerald-800 hover:underline"
+            {/* Right Column — 3 Compact Summary Cards */}
+            <div className="space-y-4 lg:col-span-6">
+              {aboutSummaryCards.map((card) => {
+                const Icon = ABOUT_SUMMARY_ICONS[card.id] || Sprout;
+                return (
+                  <div
+                    key={card.id}
+                    className="flex items-start gap-4 rounded-2xl bg-stone-50 p-5"
                   >
-                    {t('mission.readAdvisories')}
-                    <ArrowRight className="h-4 w-4" />
-                  </a>
-                  <a
-                    href="/#coverage"
-                    onClick={(e) => handleInternalLink(e, '/#coverage')}
-                    className="inline-flex items-center gap-1 text-slate-700 hover:text-emerald-800 hover:underline"
-                  >
-                    {t('mission.findZoneOffice')}
-                    <ChevronRight className="h-4 w-4" />
-                  </a>
-                </div>
-              </div>
+                    <span className="shrink-0 rounded-xl bg-emerald-100 p-2.5 text-emerald-800">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">{card.title}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                        {card.description}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

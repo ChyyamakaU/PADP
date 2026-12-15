@@ -49,8 +49,28 @@ export const TRANSLATIONS = {
       eyebrow: 'ABOUT PADP',
       headline: 'Shifting farmers’ mindset from old habits to modern agriculture.',
       subheadline:
-        'As Plateau State’s primary grassroots agricultural extension agency in Jos, PADP connects farming communities with practical training across seven core disciplines.',
+        'Plateau State’s primary agricultural extension agency—connecting farming communities across all 17 LGAs with trained Village Extension Agents, Women in Agriculture (WIA) groups, and practical field demonstrations.',
       learnMoreCta: 'Learn more about PADP →',
+      summaryCards: [
+        {
+          id: 'disciplines',
+          title: '7 Technical Disciplines',
+          description:
+            'Practical training across crops, livestock, agroforestry, horticulture, engineering, WIA, and extension.',
+        },
+        {
+          id: 'vea-network',
+          title: 'Grassroots VEA Network',
+          description:
+            'Village Extension Agents embedded across Northern, Central, and Southern agricultural zones.',
+        },
+        {
+          id: 'demo-farms',
+          title: '8 Demonstration Farms',
+          description:
+            'Hands-on field plots where local farmers test climate-smart practices and improved seeds.',
+        },
+      ],
       tabsAria: 'PADP agricultural focus areas',
       activeDisciplinePill: 'ACTIVE DISCIPLINE FOCUS',
       keyGuidanceLabel: 'KEY GUIDANCE',
@@ -711,10 +731,30 @@ export const TRANSLATIONS = {
     },
     mission: {
       eyebrow: 'GAME DA PADP',
-      headline: 'Sauya tunanin manoma daga tsohuwar hanya zuwa noman zamani.',
+      headline: 'Canza tunanin manoma daga tsoffin hanyoyi zuwa noman zamani.',
       subheadline:
-        'A matsayin babbar hukumar tallafin aikin noma da ci gaban karkara ta Jihar Filato a Jos, PADP na bayar da horo da shawarwari a fannoni bakwai na noma.',
+        "Babbar hukumar fadada aikin gona ta Jihar Filato—wadda ke hada manoma a dukkan kananan hukumomi 17 da kwararrun jami'an VEA, kungiyoyin matan manoma (WIA), da gonakin gwaji.",
       learnMoreCta: 'Kara sani game da PADP →',
+      summaryCards: [
+        {
+          id: 'disciplines',
+          title: 'Fannonin Kwarewa 7',
+          description:
+            'Horarwa a kan amfanin gona, kiwo, dashen itatuwa, lambu, injiniyan noma, WIA, da fadada aikin gona.',
+        },
+        {
+          id: 'vea-network',
+          title: "Hanyar Sadarwar Jami'an VEA",
+          description:
+            "Jami'an fadada aikin gona a yankunan Arewa, Tsakiya, da Kudancin Jihar Filato.",
+        },
+        {
+          id: 'demo-farms',
+          title: 'Gonakin Gwaji 8',
+          description:
+            'Gonakin koyon aiki inda manoma ke gwada dabarun noman zamani da ingantaccen iri.',
+        },
+      ],
       tabsAria: 'Fannonin aikin noma na PADP',
       activeDisciplinePill: 'FANNIN DA AKE KALLO',
       keyGuidanceLabel: 'MUHIMMAN SHAWARWARI',
