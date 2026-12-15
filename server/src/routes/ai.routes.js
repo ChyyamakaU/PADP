@@ -12,6 +12,8 @@ import {
   MISSING_API_KEY_ERROR,
   buildEscalationSummary,
   generateExtensionReply,
+  generateSpeechAudio,
+  parseDataAudio,
   parseDataImage,
 } from '../services/aiService.js';
 
@@ -33,6 +35,14 @@ const aiEscalateRateLimiter = rateLimit({
   message: { error: 'Too many escalation requests from this network. Please wait and try again.' },
 });
 
+const aiTtsRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: Math.max((env.AI_RATE_LIMIT_MAX || 20) * 2, 40),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many audio playback requests from this network. Please wait and try again.' },
+});
+
 const optionalId = z.union([z.coerce.number().int().positive(), z.null(), z.literal('')]).optional();
 const uuidSchema = z.string().uuid();
 
@@ -44,6 +54,7 @@ const historyItemSchema = z.object({
 const assistSchema = z.object({
   message: z.string().trim().max(4000).optional().default(''),
   image: z.string().trim().max(8_000_000).optional().nullable(),
+  audio: z.string().trim().max(3_000_000).optional().nullable(),
   mode: z.enum(['farmer', 'vea']).optional().default('farmer'),
   topic: z.enum(['general', 'research', 'customer_care', 'photo_diagnosis']).optional().default('general'),
   language: z.enum(['en', 'ha', 'auto']).optional(),
@@ -54,9 +65,15 @@ const assistSchema = z.object({
 }).superRefine((val, ctx) => {
   const hasMessage = Boolean(val.message && val.message.trim());
   const hasImage = Boolean(val.image && String(val.image).trim());
-  if (!hasMessage && !hasImage) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['message'], message: 'Please enter a question or upload a crop photo.' });
+  const hasAudio = Boolean(val.audio && String(val.audio).trim());
+  if (!hasMessage && !hasImage && !hasAudio) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['message'], message: 'Please enter a question, record a voice note, or upload a crop photo.' });
   }
+});
+
+const ttsSchema = z.object({
+  text: z.string().trim().min(1, 'Text is required for audio synthesis.').max(2000),
+  language: z.enum(['en', 'ha']).optional().default('en'),
 });
 
 const escalateSchema = z.object({
@@ -164,6 +181,26 @@ function cleanOptionalId(value) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+const GEO_CACHE_TTL_MS = 300_000;
+let geoRefCache = null;
+let geoRefCachedAt = 0;
+
+async function getCachedGeoReference() {
+  const now = Date.now();
+  if (geoRefCache && now - geoRefCachedAt < GEO_CACHE_TTL_MS) {
+    return geoRefCache;
+  }
+  const [zonesRes, blocksRes] = await Promise.all([
+    query('SELECT id FROM zones'),
+    query('SELECT id, zone_id FROM blocks'),
+  ]);
+  const zoneIds = new Set(zonesRes.rows.map((r) => Number(r.id)));
+  const blockToZone = new Map(blocksRes.rows.map((r) => [Number(r.id), Number(r.zone_id)]));
+  geoRefCache = { zoneIds, blockToZone };
+  geoRefCachedAt = now;
+  return geoRefCache;
+}
+
 /**
  * Validates zone_id and block_id referential integrity and enforces AI table
  * geographic scope (zone_id / block_id only — ai_diagnosis_cases and
@@ -173,23 +210,22 @@ async function validateAiGeoScope(user, { zone_id = null, block_id = null } = {}
   const zoneId = cleanOptionalId(zone_id);
   const blockId = cleanOptionalId(block_id);
 
-  if (zoneId !== null) {
-    const zoneRes = await query('SELECT id FROM zones WHERE id = $1 LIMIT 1', [zoneId]);
-    if (zoneRes.rowCount === 0) {
+  if (zoneId !== null || blockId !== null) {
+    const { zoneIds, blockToZone } = await getCachedGeoReference();
+    if (zoneId !== null && !zoneIds.has(zoneId)) {
       throw createHttpError(400, 'Selected zone does not exist');
     }
-  }
 
-  if (blockId !== null) {
-    if (zoneId === null) {
-      throw createHttpError(400, 'zone_id is required when block_id is provided');
-    }
-    const blockRes = await query('SELECT id, zone_id FROM blocks WHERE id = $1 LIMIT 1', [blockId]);
-    if (blockRes.rowCount === 0) {
-      throw createHttpError(400, 'Selected block does not exist');
-    }
-    if (Number(blockRes.rows[0].zone_id) !== zoneId) {
-      throw createHttpError(400, 'Selected block does not belong to the specified zone');
+    if (blockId !== null) {
+      if (zoneId === null) {
+        throw createHttpError(400, 'zone_id is required when block_id is provided');
+      }
+      if (!blockToZone.has(blockId)) {
+        throw createHttpError(400, 'Selected block does not exist');
+      }
+      if (blockToZone.get(blockId) !== zoneId) {
+        throw createHttpError(400, 'Selected block does not belong to the specified zone');
+      }
     }
   }
 
@@ -264,6 +300,11 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
       return res.status(400).json({ error: parsedImage.error });
     }
 
+    const parsedAudio = body.audio ? parseDataAudio(body.audio) : null;
+    if (parsedAudio?.error) {
+      return res.status(400).json({ error: parsedAudio.error });
+    }
+
     if (!env.GEMINI_API_KEY) {
       return res.status(503).json({ error: MISSING_API_KEY_ERROR });
     }
@@ -276,6 +317,7 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
     const aiResult = await generateExtensionReply({
       message: body.message,
       imageDataUrl: body.image || null,
+      audioDataUrl: body.audio || null,
       mode,
       topic: body.topic || 'general',
       language: body.language,
@@ -362,6 +404,24 @@ router.post('/assist', aiAssistRateLimiter, optionalAuthenticate, validateBody(a
       error: publicError
         ? `PADP AI request failed: ${String(publicError).slice(0, 200)}`
         : 'PADP AI could not process this request right now. Please try again.',
+    });
+  }
+});
+
+router.post('/tts', aiTtsRateLimiter, validateBody(ttsSchema), async (req, res) => {
+  try {
+    if (!env.GEMINI_API_KEY) {
+      return res.status(503).json({ error: MISSING_API_KEY_ERROR });
+    }
+    const { text, language } = req.body;
+    const audioResult = await generateSpeechAudio({ text, language });
+    return res.status(200).json(audioResult);
+  } catch (error) {
+    const publicError = error?.publicMessage || error?.message;
+    const status = Number.isInteger(error?.status) ? error.status : 502;
+    console.error(`[PADP AI TTS Route ${status}]`, publicError || error);
+    return res.status(status).json({
+      error: publicError || 'PADP AI audio synthesis failed. Please try again.',
     });
   }
 });

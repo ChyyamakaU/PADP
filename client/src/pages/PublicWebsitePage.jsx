@@ -170,6 +170,13 @@ export default function PublicWebsitePage({ onOpenPortal }) {
     loadOverview();
   }, [loadOverview]);
 
+  // Pre-warm a sleeping hosted backend silently on initial page mount
+  useEffect(() => {
+    api.get('/health', undefined, { timeoutMs: 12_000 }).catch(() => {
+      // Silent background wake-up ping; ignore errors
+    });
+  }, []);
+
   const advisories = overview?.advisories || [];
   const programmes = overview?.programmes || [];
   const zones = overview?.zones || [];

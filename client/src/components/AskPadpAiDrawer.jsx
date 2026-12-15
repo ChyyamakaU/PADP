@@ -35,11 +35,16 @@ const UI_TEXT = {
       photo_diagnosis: 'Photo Diagnosis',
     },
     listen: 'Listen',
+    loadingAudio: 'Loading audio...',
     stop: 'Stop',
     cameraAria: 'Upload crop photo',
     micAria: 'Dictate message with voice',
     micStopAria: 'Stop voice dictation',
     listeningStatus: 'Listening... speak now',
+    recordingClipStatus: 'Recording voice note (max 15s)... tap mic to stop',
+    voiceNoteReady: 'Voice note ready — tap Send',
+    voiceNoteSentFallback: '[Voice note sent]',
+    removeVoiceNote: 'Remove',
     micUnsupported: 'Voice dictation is not supported in this browser. Please type your message instead.',
     micDenied: 'Microphone permission was not granted. Please allow access or type your message.',
     sendAria: 'Send message',
@@ -102,11 +107,16 @@ const UI_TEXT = {
       photo_diagnosis: 'Hoton Amfani',
     },
     listen: 'Saurara',
+    loadingAudio: 'Ana shirya murya...',
     stop: 'Tsayar',
     cameraAria: 'Loda hoton amfanin gona',
     micAria: 'Yi magana da murya',
     micStopAria: 'Tsayar da rikodin murya',
     listeningStatus: 'Ana sauraro... yi magana yanzu',
+    recordingClipStatus: 'Ana rikodin murya (iya dakika 15)... danna makirufo don tsayarwa',
+    voiceNoteReady: 'Sakon murya ya shirya — danna Aika',
+    voiceNoteSentFallback: '[An aika sakon murya]',
+    removeVoiceNote: 'Cire',
     micUnsupported: 'Wannan browser ba ta goyon bayan magana da murya ba. Da fatan za a rubuta sakonka.',
     micDenied: 'Ba a ba da izinin makirufo ba. Da fatan za a ba da izini ko a rubuta sakonka.',
     sendAria: 'Aika sako',
@@ -249,23 +259,45 @@ function buildDiagnosisSpeechText(diagnosis, t) {
   return parts.join(' ');
 }
 
-function ListenPill({ speaking, onToggle, t }) {
+function base64ToBlobUrl(base64, mimeType = 'audio/wav') {
+  const binary = window.atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: mimeType || 'audio/wav' });
+  return URL.createObjectURL(blob);
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not encode voice note'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function ListenPill({ speaking, loadingAudio = false, onToggle, t }) {
   return (
     <button
       type="button"
       onClick={onToggle}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+      disabled={loadingAudio}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-75 ${
         speaking
           ? 'border-emerald-700 bg-emerald-800 text-white'
           : 'border-stone-200 bg-stone-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900'
       }`}
     >
-      {speaking ? (
+      {loadingAudio ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700" />
+      ) : speaking ? (
         <Square className="h-3 w-3 fill-current" />
       ) : (
         <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
       )}
-      <span>{speaking ? t.stop : t.listen}</span>
+      <span>{loadingAudio ? t.loadingAudio : speaking ? t.stop : t.listen}</span>
     </button>
   );
 }
@@ -279,6 +311,7 @@ function DiagnosisCard({
   escalating,
   escalatedCaseRef,
   isSpeaking,
+  isLoadingAudio,
   onToggleSpeak,
 }) {
   const [formOpen, setFormOpen] = useState(false);
@@ -339,7 +372,12 @@ function DiagnosisCard({
             {t.confidenceLabels?.[diagnosis.confidence || 'Low'] || diagnosis.confidence || 'Low'}
           </span>
         </div>
-        <ListenPill speaking={isSpeaking} onToggle={onToggleSpeak} t={t} />
+        <ListenPill
+          speaking={isSpeaking}
+          loadingAudio={isLoadingAudio}
+          onToggle={onToggleSpeak}
+          t={t}
+        />
       </div>
 
       <p className="mt-2 text-sm text-slate-800">
@@ -566,13 +604,16 @@ export default function AskPadpAiDrawer({
   const [input, setInput] = useState('');
   const [imageDataUrl, setImageDataUrl] = useState('');
   const [imageName, setImageName] = useState('');
+  const [audioClipDataUrl, setAudioClipDataUrl] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [voiceNotice, setVoiceNotice] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [isRecordingClip, setIsRecordingClip] = useState(false);
   const [justRecordedVoice, setJustRecordedVoice] = useState(false);
   const [speakingId, setSpeakingId] = useState('');
+  const [loadingAudioId, setLoadingAudioId] = useState('');
 
   // Diagnosis card escalation states
   const [escalatingId, setEscalatingId] = useState('');
@@ -593,6 +634,12 @@ export default function AskPadpAiDrawer({
   const fileRef = useRef(null);
   const textareaRef = useRef(null);
   const recognitionRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const mediaStreamRef = useRef(null);
+  const clipTimerRef = useRef(null);
+  const audioPlayerRef = useRef(null);
+  const ttsCacheRef = useRef(new Map());
+  const ttsRequestSeqRef = useRef(0);
   const consumedPromptIdRef = useRef(null);
 
   const activeLang = detectedLang === 'ha' ? 'ha' : 'en';
@@ -604,8 +651,18 @@ export default function AskPadpAiDrawer({
     setDetectedLang(siteLang === 'ha' ? 'ha' : 'en');
   }, [siteLang]);
 
-  // Cancel any active speech synthesis cleanly
+  // Cancel any active audio playback or browser speech synthesis cleanly
   const stopSpeaking = useCallback(() => {
+    ttsRequestSeqRef.current += 1;
+    if (audioPlayerRef.current) {
+      try {
+        audioPlayerRef.current.pause();
+        audioPlayerRef.current.currentTime = 0;
+      } catch {
+        // ignore audio stop errors
+      }
+      audioPlayerRef.current = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -613,11 +670,16 @@ export default function AskPadpAiDrawer({
         // ignore speech synthesis cancellation errors
       }
     }
+    setLoadingAudioId('');
     setSpeakingId('');
   }, []);
 
-  // Cancel any active speech recognition cleanly
+  // Cancel any active speech recognition or MediaRecorder clip cleanly
   const stopRecording = useCallback(() => {
+    if (clipTimerRef.current) {
+      clearTimeout(clipTimerRef.current);
+      clipTimerRef.current = null;
+    }
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -626,23 +688,32 @@ export default function AskPadpAiDrawer({
       }
       recognitionRef.current = null;
     }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore stop errors
+      }
+    }
+    mediaRecorderRef.current = null;
+    if (mediaStreamRef.current) {
+      try {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      } catch {
+        // ignore track stop errors
+      }
+      mediaStreamRef.current = null;
+    }
     setIsRecording(false);
+    setIsRecordingClip(false);
   }, []);
 
-  const toggleSpeak = useCallback(
-    (id, text, langOverride) => {
+  const speakWithBrowserFallback = useCallback(
+    (id, cleanText, targetLang) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setSpeakingId('');
         return;
       }
-      if (speakingId === id) {
-        stopSpeaking();
-        return;
-      }
-      const cleanText = String(text || '').trim();
-      if (!cleanText) return;
-
-      stopSpeaking();
-      const targetLang = langOverride || activeLang;
       const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.lang = targetLang === 'ha' ? 'ha-NG' : 'en-NG';
       const voices = window.speechSynthesis.getVoices?.() || [];
@@ -659,10 +730,78 @@ export default function AskPadpAiDrawer({
         setSpeakingId('');
       }
     },
-    [speakingId, stopSpeaking, activeLang],
+    [],
   );
 
-  // Stop voice and TTS when drawer closes or unmounts
+  const playBlobUrl = useCallback((id, blobUrl, cleanText, targetLang) => {
+    const audio = new Audio(blobUrl);
+    audioPlayerRef.current = audio;
+    audio.onended = () => {
+      if (audioPlayerRef.current === audio) {
+        audioPlayerRef.current = null;
+      }
+      setSpeakingId('');
+    };
+    audio.onerror = () => {
+      if (audioPlayerRef.current === audio) {
+        audioPlayerRef.current = null;
+      }
+      speakWithBrowserFallback(id, cleanText, targetLang);
+    };
+    setSpeakingId(id);
+    audio.play().catch(() => {
+      if (audioPlayerRef.current === audio) {
+        audioPlayerRef.current = null;
+      }
+      speakWithBrowserFallback(id, cleanText, targetLang);
+    });
+  }, [speakWithBrowserFallback]);
+
+  const toggleSpeak = useCallback(
+    async (id, text, langOverride) => {
+      if (speakingId === id || loadingAudioId === id) {
+        stopSpeaking();
+        return;
+      }
+      const cleanText = String(text || '').trim();
+      if (!cleanText) return;
+
+      stopSpeaking();
+      const targetLang = (langOverride || activeLang) === 'ha' ? 'ha' : 'en';
+      const cacheKey = `${targetLang}:${cleanText}`;
+      const cachedUrl = ttsCacheRef.current.get(cacheKey);
+      if (cachedUrl) {
+        playBlobUrl(id, cachedUrl, cleanText, targetLang);
+        return;
+      }
+
+      const seq = ttsRequestSeqRef.current;
+      setLoadingAudioId(id);
+      try {
+        const res = await api.post(
+          '/ai/tts',
+          { text: cleanText, language: targetLang },
+          undefined,
+          { timeoutMs: 25_000 },
+        );
+        if (ttsRequestSeqRef.current !== seq) return;
+        if (!res?.audioBase64) {
+          throw new Error('Missing audio data');
+        }
+        const blobUrl = base64ToBlobUrl(res.audioBase64, res.mimeType || 'audio/wav');
+        ttsCacheRef.current.set(cacheKey, blobUrl);
+        setLoadingAudioId('');
+        playBlobUrl(id, blobUrl, cleanText, targetLang);
+      } catch {
+        if (ttsRequestSeqRef.current !== seq) return;
+        setLoadingAudioId('');
+        speakWithBrowserFallback(id, cleanText, targetLang);
+      }
+    },
+    [speakingId, loadingAudioId, stopSpeaking, activeLang, playBlobUrl, speakWithBrowserFallback],
+  );
+
+  // Stop voice and TTS when drawer closes or unmounts; revoke cached blob URLs on unmount
   useEffect(() => {
     if (!open) {
       stopSpeaking();
@@ -671,18 +810,34 @@ export default function AskPadpAiDrawer({
   }, [open, stopSpeaking, stopRecording]);
 
   useEffect(() => {
+    const cache = ttsCacheRef.current;
     return () => {
       stopSpeaking();
       stopRecording();
+      for (const url of cache.values()) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // ignore revoke errors
+        }
+      }
+      cache.clear();
     };
   }, [stopSpeaking, stopRecording]);
 
-  // Wake a sleeping hosted backend silently as soon as the drawer opens
+  // Wake a sleeping hosted backend silently on drawer open and keep alive every 4 minutes while open
   useEffect(() => {
     if (!open) return;
-    api.get('/health', undefined, { timeoutMs: 12_000 }).catch(() => {
-      // Silent background warm-up ping; ignore errors
-    });
+    const pingHealth = () => {
+      api.get('/health', undefined, { timeoutMs: 12_000 }).catch(() => {
+        // Silent background warm-up ping; ignore errors
+      });
+    };
+    pingHealth();
+    const keepAliveId = setInterval(pingHealth, 4 * 60 * 1000);
+    return () => {
+      clearInterval(keepAliveId);
+    };
   }, [open]);
 
   // Fetch public zones on demand for the escalation dropdowns
@@ -733,10 +888,10 @@ export default function AskPadpAiDrawer({
           typeof m.content === 'string' &&
           m.content.trim().length > 0,
       )
-      .slice(-10)
+      .slice(-4)
       .map((m) => ({
         role: m.role,
-        content: m.content.trim().slice(0, 2000),
+        content: m.content.trim().slice(0, 1500),
       }));
     while (turns.length > 0 && turns[0].role === 'assistant') {
       turns.shift();
@@ -751,6 +906,7 @@ export default function AskPadpAiDrawer({
     setInput('');
     setImageDataUrl('');
     setImageName('');
+    setAudioClipDataUrl('');
     setError('');
     setVoiceNotice('');
     setJustRecordedVoice(false);
@@ -796,12 +952,102 @@ export default function AskPadpAiDrawer({
     }
   };
 
+  const startMediaRecorderFallback = useCallback(async () => {
+    if (
+      typeof window === 'undefined' ||
+      typeof MediaRecorder === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
+      setVoiceNotice(t.micUnsupported);
+      return;
+    }
+
+    stopSpeaking();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/mp4'];
+      const chosenMime =
+        preferredTypes.find((type) => MediaRecorder.isTypeSupported?.(type)) || '';
+      const recorderOptions = {
+        audioBitsPerSecond: 16_000,
+        ...(chosenMime ? { mimeType: chosenMime } : {}),
+      };
+      const recorder = new MediaRecorder(stream, recorderOptions);
+      mediaRecorderRef.current = recorder;
+
+      const chunks = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          chunks.push(event.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        if (clipTimerRef.current) {
+          clearTimeout(clipTimerRef.current);
+          clipTimerRef.current = null;
+        }
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+          mediaStreamRef.current = null;
+        }
+        mediaRecorderRef.current = null;
+        setIsRecording(false);
+        setIsRecordingClip(false);
+
+        if (chunks.length > 0) {
+          try {
+            const blob = new Blob(chunks, {
+              type: recorder.mimeType || chosenMime || 'audio/webm',
+            });
+            if (blob.size > 0) {
+              const encoded = await blobToDataUrl(blob);
+              setAudioClipDataUrl(encoded);
+              setJustRecordedVoice(true);
+            }
+          } catch {
+            setVoiceNotice(t.micUnsupported);
+          }
+        }
+      };
+
+      recorder.onerror = () => {
+        stopRecording();
+        setVoiceNotice(t.micUnsupported);
+      };
+
+      setIsRecording(true);
+      setIsRecordingClip(true);
+      recorder.start();
+
+      // Cap voice clip strictly at 15 seconds for small, fast uploads
+      clipTimerRef.current = setTimeout(() => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          try {
+            mediaRecorderRef.current.stop();
+          } catch {
+            // ignore stop errors
+          }
+        }
+      }, 15_000);
+    } catch (err) {
+      stopRecording();
+      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        setVoiceNotice(t.micDenied);
+      } else {
+        setVoiceNotice(t.micUnsupported);
+      }
+    }
+  }, [stopSpeaking, stopRecording, t.micDenied, t.micUnsupported]);
+
   const startVoiceRecognition = useCallback(
     (langTag, fallbackLangTag = null) => {
       if (typeof window === 'undefined') return;
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        setVoiceNotice(t.micUnsupported);
+        startMediaRecorderFallback();
         return;
       }
 
@@ -813,7 +1059,7 @@ export default function AskPadpAiDrawer({
         recognition.continuous = false;
         recognition.maxAlternatives = 1;
 
-        let retriedWithFallback = false;
+        let handedOff = false;
 
         recognition.onstart = () => {
           setIsRecording(true);
@@ -833,23 +1079,26 @@ export default function AskPadpAiDrawer({
 
         recognition.onerror = (event) => {
           const code = event?.error || '';
-          if (code === 'language-not-supported' && fallbackLangTag && fallbackLangTag !== langTag) {
-            retriedWithFallback = true;
+          if (code === 'language-not-supported') {
+            handedOff = true;
             recognitionRef.current = null;
-            startVoiceRecognition(fallbackLangTag, null);
+            if (fallbackLangTag && fallbackLangTag !== langTag) {
+              startVoiceRecognition(fallbackLangTag, null);
+            } else {
+              setIsRecording(false);
+              startMediaRecorderFallback();
+            }
             return;
           }
           if (code === 'not-allowed' || code === 'service-not-allowed') {
             setVoiceNotice(t.micDenied);
-          } else if (code === 'language-not-supported') {
-            setVoiceNotice(t.micUnsupported);
           }
           setIsRecording(false);
           recognitionRef.current = null;
         };
 
         recognition.onend = () => {
-          if (!retriedWithFallback) {
+          if (!handedOff) {
             setIsRecording(false);
             recognitionRef.current = null;
           }
@@ -858,12 +1107,12 @@ export default function AskPadpAiDrawer({
         recognitionRef.current = recognition;
         recognition.start();
       } catch {
-        setVoiceNotice(t.micUnsupported);
         setIsRecording(false);
         recognitionRef.current = null;
+        startMediaRecorderFallback();
       }
     },
-    [stopSpeaking, t.micDenied, t.micUnsupported],
+    [stopSpeaking, startMediaRecorderFallback, t.micDenied],
   );
 
   const toggleVoiceDictation = () => {
@@ -881,7 +1130,8 @@ export default function AskPadpAiDrawer({
     async ({ textOverride = null, langOverride = null, topicOverride = null } = {}) => {
       const message = String(textOverride !== null ? textOverride : input).trim();
       const imageToSend = textOverride !== null ? '' : imageDataUrl;
-      if ((!message && !imageToSend) || loading) return;
+      const audioToSend = textOverride !== null ? '' : audioClipDataUrl;
+      if ((!message && !imageToSend && !audioToSend) || loading) return;
 
       stopRecording();
       const currentLang = langOverride || activeLang;
@@ -895,7 +1145,8 @@ export default function AskPadpAiDrawer({
       const userMsg = {
         id: crypto.randomUUID(),
         role: 'user',
-        content: message || t.photoUploadedFallback,
+        content:
+          message || (audioToSend ? t.voiceNoteSentFallback : t.photoUploadedFallback),
         image: imageToSend || null,
       };
       setMessages((prev) => [...prev, userMsg]);
@@ -903,6 +1154,7 @@ export default function AskPadpAiDrawer({
         setInput('');
         setImageDataUrl('');
         setImageName('');
+        setAudioClipDataUrl('');
       }
       setLoading(true);
       try {
@@ -911,6 +1163,7 @@ export default function AskPadpAiDrawer({
           {
             message,
             image: imageToSend || null,
+            ...(audioToSend ? { audio: audioToSend } : {}),
             mode,
             topic: sendTopic,
             language: requestLang,
@@ -956,12 +1209,14 @@ export default function AskPadpAiDrawer({
     [
       input,
       imageDataUrl,
+      audioClipDataUrl,
       loading,
       stopRecording,
       activeLang,
       activeTopic,
       mode,
       history,
+      t.voiceNoteSentFallback,
       t.photoUploadedFallback,
       t.noReply,
       t.wakeUpError,
@@ -1152,6 +1407,7 @@ export default function AskPadpAiDrawer({
                 <div className="mt-2.5">
                   <ListenPill
                     speaking={speakingId === 'greeting'}
+                    loadingAudio={loadingAudioId === 'greeting'}
                     onToggle={() => toggleSpeak('greeting', t.greeting, activeLang)}
                     t={t}
                   />
@@ -1183,6 +1439,7 @@ export default function AskPadpAiDrawer({
                     <div className="mt-2.5">
                       <ListenPill
                         speaking={speakingId === msg.id}
+                        loadingAudio={loadingAudioId === msg.id}
                         onToggle={() =>
                           toggleSpeak(
                             msg.id,
@@ -1204,6 +1461,7 @@ export default function AskPadpAiDrawer({
                       escalating={escalatingId === msg.id}
                       escalatedCaseRef={escalatedRefs[msg.id] || ''}
                       isSpeaking={speakingId === `${msg.id}-diag`}
+                      isLoadingAudio={loadingAudioId === `${msg.id}-diag`}
                       onToggleSpeak={() =>
                         toggleSpeak(
                           `${msg.id}-diag`,
@@ -1445,6 +1703,25 @@ export default function AskPadpAiDrawer({
             </div>
           )}
 
+          {audioClipDataUrl && (
+            <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
+                <Mic className="h-4 w-4 shrink-0 text-emerald-700" />
+                <span>{t.voiceNoteReady}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAudioClipDataUrl('');
+                  if (!input.trim()) setJustRecordedVoice(false);
+                }}
+                className="rounded-lg px-2 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+              >
+                {t.removeVoiceNote}
+              </button>
+            </div>
+          )}
+
           {/* Unified White Composer Card */}
           <div className="rounded-2xl border border-stone-200 bg-white p-3">
             <textarea
@@ -1453,12 +1730,18 @@ export default function AskPadpAiDrawer({
               onChange={(e) => {
                 const nextVal = e.target.value;
                 setInput(nextVal);
-                if (!nextVal.trim()) {
+                if (!nextVal.trim() && !audioClipDataUrl) {
                   setJustRecordedVoice(false);
                 }
               }}
               rows={1}
-              placeholder={isRecording ? t.listeningStatus : t.placeholder}
+              placeholder={
+                isRecordingClip
+                  ? t.recordingClipStatus
+                  : isRecording
+                    ? t.listeningStatus
+                    : t.placeholder
+              }
               className="block max-h-32 w-full resize-none border-0 bg-transparent px-1 py-0.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
@@ -1503,16 +1786,20 @@ export default function AskPadpAiDrawer({
                   <Mic className="h-4 w-4" />
                 </button>
                 {isRecording && (
-                  <span className="text-xs font-semibold text-red-600">{t.listeningStatus}</span>
+                  <span className="text-xs font-semibold text-red-600">
+                    {isRecordingClip ? t.recordingClipStatus : t.listeningStatus}
+                  </span>
                 )}
               </div>
 
               <button
                 type="button"
                 onClick={() => sendMessage()}
-                disabled={loading || (!input.trim() && !imageDataUrl)}
+                disabled={loading || (!input.trim() && !imageDataUrl && !audioClipDataUrl)}
                 className={`inline-flex items-center justify-center rounded-xl bg-emerald-800 p-2.5 text-white transition-all hover:bg-emerald-900 disabled:opacity-50 ${
-                  justRecordedVoice && input.trim() ? 'ring-2 ring-emerald-400 ring-offset-1' : ''
+                  justRecordedVoice && (input.trim() || audioClipDataUrl)
+                    ? 'ring-2 ring-emerald-400 ring-offset-1'
+                    : ''
                 }`}
                 aria-label={t.sendAria}
                 title={t.sendAria}

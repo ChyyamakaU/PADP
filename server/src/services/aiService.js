@@ -2,11 +2,14 @@ import { env } from '../config/env.js';
 import {
   buildConversationContents,
   buildEscalationSummary,
+  cleanTextForTts,
+  ensurePlayableWavAudio,
   extractAiReplyAndDiagnosis,
   extractJsonObject,
   normalizeDiagnosis,
   normalizeLanguage,
   normalizeMode,
+  parseDataAudio,
   parseDataImage,
   sanitizeHistory,
 } from './aiHelpers.js';
@@ -14,11 +17,14 @@ import {
 export {
   buildConversationContents,
   buildEscalationSummary,
+  cleanTextForTts,
+  ensurePlayableWavAudio,
   extractAiReplyAndDiagnosis,
   extractJsonObject,
   normalizeDiagnosis,
   normalizeLanguage,
   normalizeMode,
+  parseDataAudio,
   parseDataImage,
   sanitizeHistory,
 };
@@ -46,6 +52,7 @@ export const MISSING_API_KEY_ERROR =
   'PADP AI service is not configured yet (missing GEMINI_API_KEY on server).';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
 export const GEMINI_ATTEMPT_TIMEOUT_MS = 18_000;
 
 export const DEPRECATED_GEMINI_MODELS = new Set([
@@ -229,17 +236,22 @@ function normalizeTopic(topic) {
 function buildSystemInstruction({ mode, language, topic = 'general' }) {
   const modeRule =
     mode === 'vea'
-      ? 'Mode: VEA Research Workspace. Provide technically sound, field-ready agronomic guidance for Village Extension Agents, including concise stepwise protocols, scouting signs, and IPM options practical for Plateau LGAs.'
-      : 'Mode: Public Farmer Support. Give concise, practical, farmer-friendly answers (3–5 short sentences or brief actionable steps) that are easy to read and listen to aloud. When risk is high, advise contacting the nearest Block VEA/Zonal Office.';
+      ? 'Mode: VEA Research Workspace. Provide technically sound, field-ready agronomic guidance for Village Extension Agents, using concise stepwise protocols and IPM options for Plateau LGAs.'
+      : 'Mode: Public Farmer Support. Give direct, practical, farmer-friendly answers. When risk is high, advise contacting the nearest Block VEA/Zonal Office.';
   const brevityRule =
-    'Style: Keep replies concise (3–5 short sentences or 3–4 brief actionable steps), warm, clear, and easy to understand when read aloud via audio playback in English or Hausa.';
+    'Style: Always answer in 2–4 concise, practical sentences (or 3 brief bullet steps) with zero filler, easy to read and listen to aloud in English or Hausa.';
   const topicRule = TOPIC_RULES[normalizeTopic(topic)] || TOPIC_RULES.general;
   return [PLATEAU_CONTEXT, modeRule, brevityRule, topicRule, LANGUAGE_RULES[language]].join('\n\n');
 }
 
-function buildUserText({ message, mode, language, hasImage }) {
+function buildUserText({ message, mode, language, hasImage, hasAudio }) {
   const lines = [];
   if (message) lines.push(message);
+  if (hasAudio) {
+    lines.push(
+      'Listen carefully to the attached farmer voice note (English or Hausa), understand their farming question, and answer directly in the same language (Hausa if spoken in Hausa, English if spoken in English).',
+    );
+  }
   if (hasImage) {
     lines.push(
       mode === 'vea'
@@ -256,10 +268,10 @@ function buildUserText({ message, mode, language, hasImage }) {
   if (!hasImage) {
     lines.push(`Return ONLY valid JSON (no markdown code fence) with this shape:
 {
-  "reply": "concise, practical, farmer-friendly agricultural answer in ${targetLang} (3–5 short sentences or brief actionable steps) grounded in Plateau State crops and extension practices",
+  "reply": "2–4 concise, practical sentences (or 3 brief steps) with zero filler in ${targetLang} grounded in Plateau State crops and extension practices",
   "diagnosis": null
 }
-Rules: Keep "reply" concise and easy to listen to aloud (IPM/cultural steps first, then active ingredients and PPE safety only if relevant). Set "diagnosis" to null since no crop photo was provided. Never include prices, sellers, brands, or voucher promises.`);
+Rules: Keep "reply" concise and natural to listen to aloud (IPM/cultural steps first, then active ingredients and PPE safety only if relevant). Set "diagnosis" to null. Never include prices, sellers, brands, or voucher promises.`);
     return lines.join('\n\n');
   }
 
@@ -296,6 +308,7 @@ export function ensureAiConfigured() {
 export async function generateExtensionReply({
   message,
   imageDataUrl,
+  audioDataUrl,
   mode,
   topic = 'general',
   language,
@@ -311,7 +324,14 @@ export async function generateExtensionReply({
     err.status = 400;
     throw err;
   }
+  const parsedAudio = audioDataUrl ? parseDataAudio(audioDataUrl) : null;
+  if (parsedAudio?.error) {
+    const err = new Error(parsedAudio.error);
+    err.status = 400;
+    throw err;
+  }
   const hasImage = Boolean(parsedImage?.data);
+  const hasAudio = Boolean(parsedAudio?.data);
 
   const systemInstruction = buildSystemInstruction({
     mode: normalizedMode,
@@ -323,8 +343,9 @@ export async function generateExtensionReply({
     mode: normalizedMode,
     language: normalizedLanguage,
     hasImage,
+    hasAudio,
   });
-  const contents = buildConversationContents({ history, userText, parsedImage });
+  const contents = buildConversationContents({ history, userText, parsedImage, parsedAudio });
 
   const { GoogleGenAI } = await import('@google/genai');
   const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
@@ -347,8 +368,8 @@ export async function generateExtensionReply({
             contents,
             config: {
               systemInstruction,
-              temperature: 0.3,
-              maxOutputTokens: 1024,
+              temperature: 0.25,
+              maxOutputTokens: hasImage ? 750 : 350,
               responseMimeType: 'application/json',
               abortSignal,
             },
@@ -416,3 +437,115 @@ export async function generateExtensionReply({
 }
 
 export const generatePadpAiResponse = generateExtensionReply;
+
+export async function generateSpeechAudio({ text, language = 'en' }) {
+  ensureAiConfigured();
+  const cleanText = cleanTextForTts(text, 600);
+  if (!cleanText) {
+    const err = new Error('Text is required to generate speech audio.');
+    err.status = 400;
+    throw err;
+  }
+
+  const targetLang = language === 'ha' ? 'ha' : 'en';
+  const deliveryStyle =
+    targetLang === 'ha'
+      ? 'Warm, natural female Nigerian Hausa speaker from Northern Nigeria with authentic Hausa intonation and clear crop pronunciation.'
+      : 'Warm, clear female Nigerian English speaker with natural Jos Plateau accent.';
+
+  const { GoogleGenAI } = await import('@google/genai');
+  const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+
+  let response = null;
+  let lastError = null;
+  let lastModel = GEMINI_TTS_MODELS[0];
+
+  for (let i = 0; i < GEMINI_TTS_MODELS.length; i += 1) {
+    const candidateModel = GEMINI_TTS_MODELS[i];
+    lastModel = candidateModel;
+
+    const invokeTts = (includeSpeechMetadata) =>
+      runWithTimeout(
+        (abortSignal) =>
+          ai.models.generateContent({
+            model: candidateModel,
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: cleanText }],
+                ...(includeSpeechMetadata
+                  ? { speechMetadata: { prompt: deliveryStyle } }
+                  : {}),
+              },
+            ],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: 'Aoede',
+                  },
+                },
+              },
+              abortSignal,
+            },
+          }),
+        GEMINI_ATTEMPT_TIMEOUT_MS,
+      );
+
+    try {
+      response = await invokeTts(true);
+      lastError = null;
+      break;
+    } catch (err) {
+      const meta = extractGeminiErrorMeta(err);
+      const combined = `${meta.code} ${meta.safeMessage}`.toUpperCase();
+      if (meta.status === 400 && (combined.includes('SPEECHMETADATA') || combined.includes('SPEECH_METADATA') || combined.includes('UNKNOWN NAME'))) {
+        try {
+          response = await invokeTts(false);
+          lastError = null;
+          break;
+        } catch (retryErr) {
+          err = retryErr;
+        }
+      }
+
+      lastError = err;
+      const finalMeta = extractGeminiErrorMeta(err);
+      console.error('[PADP AI TTS Error]', {
+        model: candidateModel,
+        status: finalMeta.status,
+        code: finalMeta.code || undefined,
+        message: finalMeta.safeMessage || 'Unknown Gemini TTS error',
+      });
+
+      const hasNextCandidate = i < GEMINI_TTS_MODELS.length - 1;
+      const shouldFallback =
+        hasNextCandidate &&
+        (isModelNotFoundError(finalMeta) ||
+          finalMeta.status === 503 ||
+          isTimeoutError(err, finalMeta));
+      if (shouldFallback) {
+        continue;
+      }
+      throw mapGeminiApiError(err, candidateModel);
+    }
+  }
+
+  if (!response && lastError) {
+    throw mapGeminiApiError(lastError, lastModel);
+  }
+
+  const parts = response?.candidates?.[0]?.content?.parts || [];
+  const audioPart = parts.find((p) => p?.inlineData?.data);
+  if (!audioPart?.inlineData?.data) {
+    const err = new Error('PADP AI TTS did not return audio data.');
+    err.status = 502;
+    throw err;
+  }
+
+  return ensurePlayableWavAudio(
+    audioPart.inlineData.data,
+    audioPart.inlineData.mimeType || 'audio/wav',
+  );
+}

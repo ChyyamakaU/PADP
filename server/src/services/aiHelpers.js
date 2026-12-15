@@ -65,8 +65,8 @@ export function sanitizeHistory(history = []) {
     }
   }
 
-  // Keep at most the last 10 turns while preserving a leading 'user' turn
-  const trimmed = merged.slice(-10);
+  // Keep at most the last 4 turns while preserving a leading 'user' turn for fast prompt payloads
+  const trimmed = merged.slice(-4);
   while (trimmed.length > 0 && trimmed[0].role === 'model') {
     trimmed.shift();
   }
@@ -82,11 +82,19 @@ export function sanitizeHistory(history = []) {
  * alternating user -> model -> user structure (never starts with model,
  * never ends with duplicate consecutive user turns).
  */
-export function buildConversationContents({ history = [], userText, parsedImage = null }) {
+export function buildConversationContents({
+  history = [],
+  userText,
+  parsedImage = null,
+  parsedAudio = null,
+}) {
   const safeHistory = sanitizeHistory(history);
   const currentParts = [
     ...(parsedImage?.data
       ? [{ inlineData: { mimeType: parsedImage.mimeType, data: parsedImage.data } }]
+      : []),
+    ...(parsedAudio?.data
+      ? [{ inlineData: { mimeType: parsedAudio.mimeType, data: parsedAudio.data } }]
       : []),
     { text: userText },
   ];
@@ -127,6 +135,84 @@ export function parseDataImage(dataUrl) {
     return { error: 'Image is too large. Maximum size is 5 MB.' };
   }
   return { mimeType, data: bytes.toString('base64'), size: bytes.length };
+}
+
+export function parseDataAudio(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl) return null;
+  const match = dataUrl.match(
+    /^data:(audio\/(?:webm|ogg|mp4|mpeg|wav|x-wav|aac))(?:;[^,]+)?;base64,([A-Za-z0-9+/=\s]+)$/i,
+  );
+  if (!match) return { error: 'Invalid audio format. Supported formats: WEBM, OGG, MP4, MP3, WAV.' };
+  const mimeType = match[1].toLowerCase() === 'audio/x-wav' ? 'audio/wav' : match[1].toLowerCase();
+  const base64 = match[2].replace(/\s+/g, '');
+  let bytes;
+  try {
+    bytes = Buffer.from(base64, 'base64');
+  } catch {
+    return { error: 'Invalid audio data.' };
+  }
+  if (!bytes.length) return { error: 'Audio clip is empty.' };
+  if (bytes.length > 2 * 1024 * 1024) {
+    return { error: 'Voice note is too large. Please keep voice notes under 15 seconds.' };
+  }
+  return { mimeType, data: bytes.toString('base64'), size: bytes.length };
+}
+
+export function cleanTextForTts(rawText, maxChars = 600) {
+  const cleaned = String(rawText || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[`*_#~]/g, '')
+    .replace(/^\s*[-•‣▪▸]\s+/gm, '')
+    .replace(/\s*•\s*/g, ', ')
+    .replace(/\r?\n+/g, '. ')
+    .replace(/([:?!.])\s*\./g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (cleaned.length <= maxChars) return cleaned;
+  const slice = cleaned.slice(0, maxChars);
+  const lastStop = Math.max(slice.lastIndexOf('.'), slice.lastIndexOf('?'), slice.lastIndexOf('!'));
+  if (lastStop > maxChars * 0.5) {
+    return slice.slice(0, lastStop + 1).trim();
+  }
+  return slice.trim();
+}
+
+export function ensurePlayableWavAudio(base64Data, rawMimeType = 'audio/wav') {
+  const mime = String(rawMimeType || 'audio/wav').trim();
+  const lower = mime.toLowerCase();
+  if (!lower.includes('pcm') && !lower.includes('l16')) {
+    return { audioBase64: base64Data, mimeType: mime || 'audio/wav' };
+  }
+
+  // Wrap raw signed 16-bit LE PCM from Gemini TTS in a standard 44-byte RIFF/WAVE header
+  const rateMatch = lower.match(/rate=(\d+)/);
+  const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+  const pcmBuffer = Buffer.from(base64Data, 'base64');
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+  const blockAlign = numChannels * (bitsPerSample / 8);
+  const wavHeader = Buffer.alloc(44);
+
+  wavHeader.write('RIFF', 0);
+  wavHeader.writeUInt32LE(36 + pcmBuffer.length, 4);
+  wavHeader.write('WAVE', 8);
+  wavHeader.write('fmt ', 12);
+  wavHeader.writeUInt32LE(16, 16);
+  wavHeader.writeUInt16LE(1, 20);
+  wavHeader.writeUInt16LE(numChannels, 22);
+  wavHeader.writeUInt32LE(sampleRate, 24);
+  wavHeader.writeUInt32LE(byteRate, 28);
+  wavHeader.writeUInt16LE(blockAlign, 32);
+  wavHeader.writeUInt16LE(bitsPerSample, 34);
+  wavHeader.write('data', 36);
+  wavHeader.writeUInt32LE(pcmBuffer.length, 40);
+
+  return {
+    audioBase64: Buffer.concat([wavHeader, pcmBuffer]).toString('base64'),
+    mimeType: 'audio/wav',
+  };
 }
 
 export function stripCodeFences(text) {
