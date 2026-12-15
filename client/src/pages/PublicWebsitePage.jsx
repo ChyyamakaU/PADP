@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   MapPin,
   Menu,
+  MessageCircle,
   ShieldCheck,
   Smartphone,
   Sprout,
@@ -14,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api/client.js';
+import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -207,6 +209,20 @@ const QUICK_ACTIONS = [
   },
   {
     number: '02',
+    title: 'Ask PADP AI',
+    pill: '24/7 FARMER SUPPORT • ENGLISH & HAUSA',
+    summary:
+      'Ask farming questions anytime and get clear extension guidance when a VEA is not nearby. You can also upload a crop photo for pest or disease diagnosis.',
+    highlights: [
+      'Answers common farming and PADP extension questions in English or Hausa',
+      'Crop photo diagnosis with practical next steps',
+      'Option to log a case for Block VEA review',
+    ],
+    ctaLabel: 'Ask PADP AI',
+    action: 'ask-ai',
+  },
+  {
+    number: '03',
     title: 'Read Crop Advisories',
     pill: 'SEASONAL EXTENSION BULLETINS',
     summary:
@@ -220,7 +236,7 @@ const QUICK_ACTIONS = [
     href: '#advisories',
   },
   {
-    number: '03',
+    number: '04',
     title: 'Training & WIA Programmes',
     pill: 'FIELD DEMONSTRATIONS & WOMEN IN AGRICULTURE',
     summary:
@@ -233,22 +249,7 @@ const QUICK_ACTIONS = [
     ctaLabel: 'View programmes',
     href: '#programmes',
   },
-  {
-    number: '04',
-    title: 'Find Your Zone & LGA',
-    pill: '3 AGRICULTURAL ZONES • 17 LGAS',
-    summary:
-      'Locate your agricultural zone, zonal headquarters, and local Village Extension Agent coverage across Northern, Central, and Southern Plateau.',
-    highlights: [
-      'Northern Zone (Jos), Central Zone (Pankshin), and Southern Zone (Shendam)',
-      'Full directory of all 17 Local Government Areas',
-      'Direct connection to zonal extension coordination offices',
-    ],
-    ctaLabel: 'Explore coverage',
-    href: '#coverage',
-  },
 ];
-
 const CATEGORY_LABELS = {
   TRAINING_WORKSHOP: 'Training Workshop',
   WIA_INITIATIVE: 'WIA Initiative',
@@ -316,6 +317,7 @@ export default function PublicWebsitePage({ onOpenPortal }) {
   const [ussdJumpRequest, setUssdJumpRequest] = useState(null);
   const [heroImgError, setHeroImgError] = useState(false);
   const [programmeScrollPct, setProgrammeScrollPct] = useState(0);
+  const [askAiOpen, setAskAiOpen] = useState(false);
 
   // Public Web Farmer Registration Modal
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -1082,6 +1084,14 @@ export default function PublicWebsitePage({ onOpenPortal }) {
                           <button
                             type="button"
                             onClick={openRegisterModal}
+                            className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
+                          >
+                            {selected.ctaLabel} →
+                          </button>
+                        ) : selected.action === 'ask-ai' ? (
+                          <button
+                            type="button"
+                            onClick={() => setAskAiOpen(true)}
                             className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-900"
                           >
                             {selected.ctaLabel} →
@@ -1915,6 +1925,18 @@ export default function PublicWebsitePage({ onOpenPortal }) {
           </div>
         )}
       </Modal>
+
+      <button
+        type="button"
+        onClick={() => setAskAiOpen(true)}
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-800 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
+        aria-label="Ask PADP AI"
+      >
+        <MessageCircle className="h-5 w-5" />
+        <span>Ask PADP AI</span>
+      </button>
+
+      <AskPadpAiDrawer open={askAiOpen} onClose={() => setAskAiOpen(false)} />
     </div>
   );
 }

@@ -24,6 +24,14 @@ export function generateProgrammeCode() {
   return `PRG-${year}-${randomToken(4)}`;
 }
 
+export function generateCaseRef(prefix = 'AIC') {
+  const safe = String(prefix || 'AIC').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 4) || 'AIC';
+  const d = new Date();
+  const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  return `${safe}-${ymd}-${randomToken(5)}`;
+}
+
+
 /**
  * Normalizes Nigerian phone numbers (e.g., 080..., 234..., +234...) to +234...
  */

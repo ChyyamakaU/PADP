@@ -13,11 +13,15 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
   DATABASE_URL: z.string().trim().min(1, 'DATABASE_URL is required'),
   DATABASE_SSL: z.string().trim().default('true'),
+  DB_CA_CERT: z.string().trim().optional(),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters long'),
   JWT_EXPIRES_IN: z.string().trim().min(1).default('8h'),
   CORS_ORIGIN: z.string().trim().min(1).default('http://localhost:5173'),
   USSD_WEBHOOK_SECRET: z.string().optional(),
   ALLOW_PUBLIC_USSD_CALLBACK: z.string().trim().default('true'),
+  GEMINI_API_KEY: z.string().trim().optional(),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-flash-latest'),
+  AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
 });
 
 const parsed = envSchema.safeParse(process.env);

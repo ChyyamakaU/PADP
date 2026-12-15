@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  Bot,
   Calendar,
   CheckCircle2,
   ClipboardCheck,
@@ -14,6 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { api } from '../api/client.js';
+import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import Modal from '../components/Modal.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -44,6 +46,11 @@ export default function ExtensionPage() {
   const canPublishAdvisory = hasRole('PM', 'ZONAL_SUPERVISOR');
 
   const [subTab, setSubTab] = useState('visits');
+  const [aiCases, setAiCases] = useState([]);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiActionId, setAiActionId] = useState('');
   const [visits, setVisits] = useState([]);
   const [queries, setQueries] = useState([]);
   const [advisories, setAdvisories] = useState([]);
@@ -129,6 +136,32 @@ export default function ExtensionPage() {
       setLoading(false);
     }
   }, []);
+
+  const loadAiCases = useCallback(async () => {
+    setAiLoading(true);
+    setAiError('');
+    try {
+      const res = await api.get('/ai/escalations');
+      setAiCases(res.cases || []);
+    } catch (err) {
+      setAiError(err.message || 'Failed to load escalated AI cases');
+    } finally {
+      setAiLoading(false);
+    }
+  }, []);
+
+  const updateAiCase = async (id, status) => {
+    setAiActionId(id + status);
+    setAiError('');
+    try {
+      await api.patch(`/ai/escalations/${id}`, { status });
+      await loadAiCases();
+    } catch (err) {
+      setAiError(err.message || 'Could not update case');
+    } finally {
+      setAiActionId('');
+    }
+  };
 
   useEffect(() => {
     loadAll();
@@ -351,6 +384,12 @@ export default function ExtensionPage() {
               Publish Advisory
             </button>
           )}
+          {subTab === 'ai' && (
+            <button type="button" onClick={() => setAiOpen(true)} className="btn-primary">
+              <Bot className="h-4 w-4" />
+              Open VEA Research AI
+            </button>
+          )}
         </div>
       </div>
 
@@ -417,6 +456,22 @@ export default function ExtensionPage() {
             }`}
           >
             {advisories.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { setSubTab('ai'); loadAiCases(); }}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+            subTab === 'ai'
+              ? 'bg-padp-600 text-white shadow-sm'
+              : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-[#FAF9F5]'
+          }`}
+        >
+          <Bot className="h-4 w-4" />
+          VEA Research & AI Cases
+          <span className={`rounded-full px-2 py-0.5 text-sm ${subTab === 'ai' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'}`}>
+            {aiCases.length}
           </span>
         </button>
       </div>
@@ -675,6 +730,74 @@ export default function ExtensionPage() {
               )}
             </div>
           )}
+          {subTab === 'ai' && (
+            <div className="space-y-4">
+              <div className="grid gap-4 lg:grid-cols-3">
+                <div className="rounded-2xl border border-[#E7E5DF] bg-white p-5 shadow-sm lg:col-span-1">
+                  <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">VEA Research Workspace</p>
+                  <h3 className="mt-2 text-lg font-bold text-slate-900">Ask PADP AI for field guidance</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">Get updated agronomic and pest-control guidance in English or Hausa. Use it to prepare field advice and share clear steps with farmers.</p>
+                  <div className="mt-4 space-y-2">
+                    {['Integrated Pest Management for Irish potato and tomato', 'Safe pesticide application and PPE checklist', 'Post-harvest handling for maize and vegetables', 'Soil and ridge conservation on Plateau slopes'].map((tip) => (
+                      <div key={tip} className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-slate-700">{tip}</div>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => setAiOpen(true)} className="btn-primary mt-4 w-full">
+                    <Bot className="h-4 w-4" /> Open VEA Research AI
+                  </button>
+                </div>
+
+                <div className="rounded-2xl border border-[#E7E5DF] bg-white shadow-sm lg:col-span-2">
+                  <div className="flex items-center justify-between gap-3 px-5 py-4">
+                    <div>
+                      <h3 className="text-base font-semibold text-slate-900">Escalated Farmer AI Cases</h3>
+                      <p className="text-sm text-slate-500">Cases logged for Block VEA review.</p>
+                    </div>
+                    <button type="button" onClick={loadAiCases} className="btn-secondary min-h-[40px] px-3 py-2 text-sm">Refresh</button>
+                  </div>
+                  {aiError && <div className="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{aiError}</div>}
+                  {aiLoading ? (
+                    <div className="p-8 text-sm text-slate-500">Loading AI cases...</div>
+                  ) : aiCases.length === 0 ? (
+                    <div className="p-8 text-sm text-slate-500">No escalated AI cases yet.</div>
+                  ) : (
+                    <div className="space-y-3 p-4 pt-0">
+                      {aiCases.map((c) => (
+                        <div key={c.id} className="rounded-xl border border-stone-200 p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-semibold text-slate-900">{c.case_ref}</p>
+                                <StatusBadge value={c.status} />
+                                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{c.preferred_language === 'ha' ? 'Hausa' : 'English'}</span>
+                              </div>
+                              <p className="mt-1 text-sm text-slate-600">{c.farmer_name || 'Farmer'} {c.farmer_phone ? `• ${c.farmer_phone}` : ''} {c.zone_name ? `• ${c.zone_name}` : ''}{c.block_name ? ` / ${c.block_name}` : ''}</p>
+                            </div>
+                            <p className="text-xs text-slate-500">{formatDate(c.created_at)}</p>
+                          </div>
+                          <p className="mt-3 text-sm text-slate-800"><span className="font-semibold">Question:</span> {c.question}</p>
+                          <p className="mt-2 text-sm text-slate-700"><span className="font-semibold">AI summary:</span> {c.ai_response_summary}</p>
+                          {c.diagnosis_json?.likely_issue && (
+                            <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm text-slate-700">
+                              <p><span className="font-semibold">Likely issue:</span> {c.diagnosis_json.likely_issue} ({c.diagnosis_json.confidence || 'Low'})</p>
+                            </div>
+                          )}
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {c.status !== 'IN_REVIEW' && c.status !== 'RESOLVED' && (
+                              <button type="button" disabled={aiActionId===c.id+'IN_REVIEW'} onClick={() => updateAiCase(c.id, 'IN_REVIEW')} className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs">Mark In Review</button>
+                            )}
+                            {c.status !== 'RESOLVED' && (
+                              <button type="button" disabled={aiActionId===c.id+'RESOLVED'} onClick={() => updateAiCase(c.id, 'RESOLVED')} className="btn-secondary min-h-[36px] px-3 py-1.5 text-xs">Mark Resolved</button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -838,7 +961,7 @@ export default function ExtensionPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end gap-2.5 pt-4">
             <button
               type="button"
               onClick={() => setFollowUpTarget(null)}
@@ -1028,7 +1151,7 @@ export default function ExtensionPage() {
               />
             </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-[#E7E5DF] pt-4">
+          <div className="flex justify-end gap-2.5 pt-4">
               <button
                 type="button"
                 onClick={() => setRespondTarget(null)}
@@ -1151,6 +1274,8 @@ export default function ExtensionPage() {
           </div>
         </form>
       </Modal>
+
+      <AskPadpAiDrawer open={aiOpen} onClose={() => setAiOpen(false)} initialLanguage="en" mode="vea" />
     </div>
   );
 }
