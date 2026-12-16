@@ -189,7 +189,7 @@ export default function ContactPage({ onOpenAskAi }) {
   return (
     <div>
       {/* PAGE HEADER */}
-      <section className="bg-emerald-700 py-14 text-white sm:py-20">
+      <section className="bg-[#0A3622] py-14 text-white sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-300">
@@ -584,7 +584,7 @@ export default function ContactPage({ onOpenAskAi }) {
             </div>
 
             {/* Instant Crop Guidance (Ask Ama) Card */}
-            <aside className="rounded-2xl bg-emerald-700 p-6 text-white sm:p-8 lg:col-span-4">
+            <aside className="rounded-2xl bg-[#0A3622] p-6 text-white sm:p-8 lg:col-span-4">
               <div className="flex items-center gap-3">
                 <img
                   src="/ama-avatar.jpg"
