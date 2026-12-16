@@ -198,7 +198,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
               key={link.id}
               type="button"
               onClick={() => scrollToSection(link.id)}
-              className="whitespace-nowrap rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700/30"
+              className="whitespace-nowrap rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-slate-900/30"
             >
               {link.label}
             </button>

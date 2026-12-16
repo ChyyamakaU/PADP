@@ -180,9 +180,9 @@ export default function ContactPage({ onOpenAskAi }) {
   };
 
   const getInputClass = (fieldName) =>
-    `input-field mt-1.5 ${
+    `input-field mt-1.5 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 ${
       touched[fieldName] && errors[fieldName]
-        ? 'border-red-600 focus:border-red-600 focus:ring-red-600/20'
+        ? 'border-red-600 focus:border-slate-900'
         : ''
     }`;
 

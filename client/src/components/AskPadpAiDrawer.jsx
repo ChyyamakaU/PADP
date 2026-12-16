@@ -1741,7 +1741,7 @@ export default function AskPadpAiDrawer({
                     ? t.listeningStatus
                     : t.placeholder
               }
-              className="block max-h-32 w-full resize-none border-0 bg-transparent px-1 py-0.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+              className="block max-h-32 w-full resize-none border-0 bg-transparent px-1 py-0.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();

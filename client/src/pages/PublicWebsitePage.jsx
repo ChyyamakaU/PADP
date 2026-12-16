@@ -924,7 +924,7 @@ export default function PublicWebsitePage({
                         setReadingUpdate(item);
                       }
                     }}
-                    className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-stone-50 transition-colors hover:bg-stone-100/80 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
+                    className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-stone-50 transition-colors hover:bg-stone-100/80 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
                   >
                     {/* Top Card Image */}
                     <div className="aspect-[16/10] w-full overflow-hidden bg-emerald-950/10">
@@ -1064,7 +1064,7 @@ export default function PublicWebsitePage({
                         setSelectedProgramme(prog);
                       }
                     }}
-                    className="flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 transition-colors hover:border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2"
+                    className="flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 transition-colors hover:border-emerald-300 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
@@ -1187,7 +1187,7 @@ export default function PublicWebsitePage({
                 type="button"
                 onClick={() => setReadingUpdate(null)}
                 aria-label={t('advisories.closeModalAria')}
-                className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-800 shadow-sm transition-colors hover:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-800 shadow-sm transition-colors hover:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1314,7 +1314,7 @@ export default function PublicWebsitePage({
                 type="button"
                 onClick={() => setSelectedProgramme(null)}
                 aria-label={t('programmes.closeModalAria')}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-slate-700 transition-colors hover:bg-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-slate-700 transition-colors hover:bg-stone-200 focus:outline-none focus:ring-2 focus:ring-slate-900"
               >
                 <X className="h-4 w-4" />
               </button>

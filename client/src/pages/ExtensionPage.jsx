@@ -572,7 +572,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-60"
+              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 sm:w-60"
             />
           </div>
 
@@ -1231,7 +1231,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                                   }))
                                 }
                                 placeholder="Record field confirmation findings or advice shared with the farmer..."
-                                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none"
+                                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
                               />
                               <div className="mt-3 flex flex-wrap gap-2">
                                 <button
@@ -1374,7 +1374,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                 onChange={(e) =>
                   setVisitForm((f) => ({ ...f, follow_up_required: e.target.checked }))
                 }
-                className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                className="h-4 w-4 rounded border-slate-300 text-emerald-700 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
               />
               Schedule Follow-up Visit
             </label>

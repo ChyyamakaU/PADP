@@ -268,7 +268,7 @@ export default function DashboardPage({ onNavigate }) {
                 aria-label="Filter dashboard by zone"
                 value={selectedZoneId}
                 onChange={(e) => setSelectedZoneId(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
               >
                 <option value="">All Zones</option>
                 {zones.map((zone) => (

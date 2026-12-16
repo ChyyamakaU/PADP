@@ -20,10 +20,10 @@ const BASE_INPUT_LAYOUT =
   'block min-h-[48px] w-full rounded-xl px-4 py-3 text-base transition disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-slate-500';
 
 const VALID_INPUT_STYLE =
-  'border border-stone-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20';
+  'border border-stone-300 bg-white text-slate-900 placeholder:text-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0';
 
 const INVALID_INPUT_STYLE =
-  'border-2 border-red-600 bg-red-50/60 text-red-950 placeholder:text-red-400 focus:border-red-600 focus:outline-none focus:ring-2 focus:ring-red-600/20';
+  'border-2 border-red-600 bg-red-50/60 text-red-950 placeholder:text-red-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0';
 
 export function getRegistrationInputClass(isInvalid, marginClass = 'mt-1.5') {
   return `${BASE_INPUT_LAYOUT} ${marginClass} ${isInvalid ? INVALID_INPUT_STYLE : VALID_INPUT_STYLE}`;

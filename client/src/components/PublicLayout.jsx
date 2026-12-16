@@ -1008,10 +1008,10 @@ export default function PublicLayout({
                     aria-describedby={
                       getRegFieldError('consent_given') ? 'public-reg-consent-error' : undefined
                     }
-                    className={`mt-1 h-4 w-4 shrink-0 rounded ${
+                    className={`mt-1 h-4 w-4 shrink-0 rounded hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 ${
                       getRegFieldError('consent_given')
-                        ? 'border-red-600 text-red-600 focus:ring-red-600'
-                        : 'border-stone-300 text-emerald-700 focus:ring-emerald-700'
+                        ? 'border-red-600 text-red-600'
+                        : 'border-stone-300 text-emerald-700'
                     }`}
                   />
                   <span>
@@ -1066,7 +1066,7 @@ export default function PublicLayout({
       <button
         type="button"
         onClick={onOpenAskAi}
-        className="fixed bottom-5 right-5 z-40 inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-emerald-400/30 bg-emerald-900 py-1.5 pl-2 pr-4 text-white shadow-lg shadow-emerald-950/35 transition-all duration-200 hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2"
+        className="fixed bottom-5 right-5 z-40 inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-emerald-400/30 bg-emerald-900 py-1.5 pl-2 pr-4 text-white shadow-lg shadow-emerald-950/35 transition-all duration-200 hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
         aria-label={t('floatingAi.ariaLabel')}
       >
         <span className="relative shrink-0">

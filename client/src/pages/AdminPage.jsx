@@ -79,7 +79,7 @@ function getLevelMeta(role) {
   if (level === 3) {
     return {
       levelLabel: 'Level 3',
-      pillClass: 'bg-teal-50 text-teal-800 border border-teal-200/80',
+      pillClass: 'bg-teal-50 text-teal-800 ring-1 ring-teal-200/80',
       roleLabel: 'Block Supervisor (BES)',
     };
   }
@@ -682,7 +682,7 @@ export default function AdminPage({ onNavigate }) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search territory, staff, news, or logs..."
-              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-60"
+              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 sm:w-60"
             />
           </div>
 
@@ -2020,7 +2020,7 @@ export default function AdminPage({ onNavigate }) {
               <button
                 type="button"
                 onClick={closeNewsModal}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-700/30"
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-900/30"
                 aria-label="Close news editor"
               >
                 <X className="h-5 w-5" />

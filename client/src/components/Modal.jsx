@@ -43,7 +43,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, size = 'lg', c
       <div
         className={`relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-[#E7E5DF] bg-white shadow-2xl ${sizeClass}`}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#E7E5DF] bg-white px-6 py-4">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 bg-white px-6 py-4 shadow-[0_1px_0_0_#E7E5DF]">
           <div>
             <h2 id="padp-modal-title" className="text-lg font-semibold text-slate-900">
               {title}
@@ -53,7 +53,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, size = 'lg', c
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-padp-600"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-900"
             aria-label="Close modal"
           >
             <X className="h-5 w-5" />

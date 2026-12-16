@@ -689,7 +689,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search farmer, code, or crop..."
-              className="w-56 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-64"
+              className="w-56 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 sm:w-64"
             />
           </div>
 
@@ -699,7 +699,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
               aria-label="Filter farmers by agricultural zone"
               value={zoneFilter}
               onChange={(e) => setZoneFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
             >
               <option value="">All Zones</option>
               {geo.zones.map((zone) => (
@@ -744,7 +744,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                     id="farmers-source-filter"
                     value={sourceFilter}
                     onChange={(e) => setSourceFilter(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-stone-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-emerald-700 focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-stone-50 px-3 py-2 text-sm font-medium text-slate-800 hover:border-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-0"
                   >
                     <option value="">All Sources</option>
                     <option value="WEB_PUBLIC">Web Registration</option>
@@ -759,7 +759,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                     type="checkbox"
                     checked={wiaOnly}
                     onChange={(e) => setWiaOnly(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-emerald-800 focus:ring-emerald-700"
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-800 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
                   />
                 </label>
 
@@ -877,7 +877,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                     openFarmerDrawer(farmer);
                   }
                 }}
-                className="flex cursor-pointer flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2 sm:flex-row sm:items-center"
+                className="flex cursor-pointer flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 transition-colors hover:border-emerald-300/80 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 sm:flex-row sm:items-center"
               >
                 {/* Left Identity */}
                 <div className="flex min-w-0 items-center gap-3.5 sm:w-[36%]">
@@ -1138,7 +1138,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                 onChange={(e) =>
                   setRegisterForm((f) => ({ ...f, is_wia_member: e.target.checked }))
                 }
-                className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                className="h-4 w-4 rounded border-slate-300 text-emerald-700 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
               />
               Women in Agriculture (WIA) Member
             </label>
@@ -1149,7 +1149,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                 onChange={(e) =>
                   setRegisterForm((f) => ({ ...f, is_contact_farmer: e.target.checked }))
                 }
-                className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                className="h-4 w-4 rounded border-slate-300 text-emerald-700 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
               />
               Contact Farmer
             </label>
@@ -1513,7 +1513,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                             village_id: '',
                           }))
                         }
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-700 focus:outline-none disabled:bg-stone-100 disabled:text-slate-500"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 disabled:bg-stone-100 disabled:text-slate-500"
                       >
                         <option value="">Unassigned</option>
                         {verifyBlocks.map((b) => (
@@ -1536,7 +1536,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                             village_id: '',
                           }))
                         }
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-700 focus:outline-none disabled:bg-stone-100 disabled:text-slate-400"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 disabled:bg-stone-100 disabled:text-slate-400"
                       >
                         <option value="">Unassigned</option>
                         {verifyCells.map((c) => (
@@ -1562,7 +1562,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                             village_name_text: selected ? selected.name : f.village_name_text,
                           }));
                         }}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-700 focus:outline-none disabled:bg-stone-100 disabled:text-slate-400"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 disabled:bg-stone-100 disabled:text-slate-400"
                       >
                         <option value="">Unassigned</option>
                         {verifyVillages.map((v) => (
@@ -1621,7 +1621,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                         setVerifyForm((f) => ({ ...f, verification_notes: e.target.value }))
                       }
                       placeholder="Document field confirmation or reason for rejection..."
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
                     />
                   </div>
 

@@ -509,7 +509,7 @@ export default function InteractiveUssdPhone({
 
               {/* DIALER SCREEN */}
               <div className="flex flex-1 flex-col justify-between px-4 pb-2 pt-3">
-                <div className="flex min-h-[60px] flex-col justify-center border-b border-stone-200 pb-2">
+                <div className="flex min-h-[60px] flex-col justify-center pb-2 shadow-[0_1px_0_0_#e7e5e4]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex-1 overflow-x-auto text-center">
                       {dialedNumber ? (
@@ -602,7 +602,7 @@ export default function InteractiveUssdPhone({
                   {/* Interactive CON Menu / Free-Text Input */}
                   {phoneState === 'con' && (
                     <div className="flex max-h-[420px] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10">
-                      <div className="flex items-center justify-between gap-2 border-b border-stone-200 bg-stone-50 px-3.5 py-2">
+                      <div className="flex items-center justify-between gap-2 bg-stone-50 px-3.5 py-2 shadow-[0_1px_0_0_#e7e5e4]">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] font-bold tracking-wide text-emerald-800">
                             PADP • {USSD_SERVICE_CODE}
@@ -672,7 +672,7 @@ export default function InteractiveUssdPhone({
                                 setReplyText(e.target.value);
                               }}
                               placeholder="Type your answer..."
-                              className="block w-full border-b-2 border-emerald-700 bg-transparent px-0.5 py-1.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none"
+                              className="block w-full rounded-lg border border-slate-900 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
                             />
 
                             {suggestionChips.length > 0 && (
@@ -699,7 +699,7 @@ export default function InteractiveUssdPhone({
                               </div>
                             )}
 
-                            <div className="mt-3 flex items-center justify-end gap-2.5 border-t border-stone-100 pt-2.5">
+                            <div className="mt-3 flex items-center justify-end gap-2.5 pt-2.5 shadow-[0_-1px_0_0_#f5f5f4]">
                               <button
                                 type="button"
                                 onClick={handleDismissToDialer}
@@ -720,7 +720,7 @@ export default function InteractiveUssdPhone({
                       </div>
 
                       {hasMenuOptions && (
-                        <div className="flex items-center justify-between border-t border-stone-200 bg-white px-3.5 py-2">
+                        <div className="flex items-center justify-between bg-white px-3.5 py-2 shadow-[0_-1px_0_0_#e7e5e4]">
                           <span className="text-[11px] text-slate-500">
                             {isAutoPlaying ? 'Tap any option to explore' : 'Tap an option'}
                           </span>

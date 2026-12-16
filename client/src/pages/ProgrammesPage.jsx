@@ -355,7 +355,7 @@ export default function ProgrammesPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search programmes or code..."
-              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20 sm:w-60"
+              className="w-52 rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3.5 text-sm text-slate-800 placeholder:text-slate-400 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 sm:w-60"
             />
           </div>
 
@@ -365,7 +365,7 @@ export default function ProgrammesPage() {
               aria-label="Filter programmes by zone"
               value={zoneFilter}
               onChange={(e) => setZoneFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
             >
               <option value="">All Zones</option>
               <option value="STATEWIDE">State-wide</option>
@@ -831,7 +831,7 @@ export default function ProgrammesPage() {
                                 disabled={updatingEnrollmentId === item.id}
                                 value={item.attendance_status}
                                 onChange={(e) => handleAttendanceChange(item, e.target.value)}
-                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-emerald-700 focus:outline-none"
+                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
                               >
                                 <option value="ENROLLED">ENROLLED</option>
                                 <option value="ATTENDED">ATTENDED</option>
