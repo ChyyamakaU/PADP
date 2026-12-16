@@ -264,8 +264,8 @@ async function seedDemoData() {
         full_name: 'Mrs. Talatu Dalyop',
         email: 'vea.gashish@padp.demo',
         phone: '+2348031001006',
-        role: 'FIELD_OFFICER',
-        job_title: 'Field Officer / VEA (Gashish Cell)',
+        role: 'VEA',
+        job_title: 'VEA (Gashish Cell)',
         department_id: deptByCode.EXT,
         zone_id: zoneByCode['ZN-NORTH'],
         block_id: blockByCode['BLK-BLD'],
@@ -275,8 +275,8 @@ async function seedDemoData() {
         full_name: 'Chuwang Davou Dalyop',
         email: 'officer.heipang@padp.demo',
         phone: '+2348031001004',
-        role: 'FIELD_OFFICER',
-        job_title: 'Field Officer / VEA (Heipang Cell)',
+        role: 'VEA',
+        job_title: 'VEA (Heipang Cell)',
         department_id: deptByCode.EXT,
         zone_id: zoneByCode['ZN-NORTH'],
         block_id: blockByCode['BLK-BLD'],
@@ -966,9 +966,11 @@ async function seedDemoData() {
 
 async function ensureFourTierDemoAccounts() {
   await query(
-    `ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+    `UPDATE users SET role = 'VEA', updated_at = NOW()
+       WHERE role NOT IN ('PM', 'HQ_ADMIN', 'PROGRAMME_MANAGER', 'ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'VEA');
+     ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
      ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (
-       role IN ('PM', 'HQ_ADMIN', 'PROGRAMME_MANAGER', 'ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'FIELD_OFFICER', 'VEA')
+       role IN ('PM', 'HQ_ADMIN', 'PROGRAMME_MANAGER', 'ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'VEA')
      );`,
   );
   const passwordHash = await bcrypt.hash('PadpDemo2026!', 12);
@@ -1024,8 +1026,8 @@ async function ensureFourTierDemoAccounts() {
       full_name: 'Mrs. Talatu Dalyop',
       email: 'vea.gashish@padp.demo',
       phone: '+2348031001006',
-      role: 'FIELD_OFFICER',
-      job_title: 'Field Officer / VEA (Gashish Cell)',
+      role: 'VEA',
+      job_title: 'VEA (Gashish Cell)',
       department_id: extDeptId,
       zone_id: northZoneId,
       block_id: bldBlockId,

@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS villages (
   UNIQUE (cell_id, name)
 );
 
--- 6. Staff Users (4-Tier RBAC: Level 1 PM/HQ_ADMIN, Level 2 ZONAL_MANAGER/ZONAL_SUPERVISOR, Level 3 BLOCK_SUPERVISOR, Level 4 FIELD_OFFICER/VEA)
+-- 6. Staff Users (4-Tier RBAC: Level 1 PM/HQ_ADMIN, Level 2 ZONAL_MANAGER/ZONAL_SUPERVISOR, Level 3 BLOCK_SUPERVISOR, Level 4 VEA)
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   full_name VARCHAR(150) NOT NULL,
@@ -67,7 +67,6 @@ CREATE TABLE IF NOT EXISTS users (
       'ZONAL_SUPERVISOR',
       'ZONAL_MANAGER',
       'BLOCK_SUPERVISOR',
-      'FIELD_OFFICER',
       'VEA'
     )
   ),

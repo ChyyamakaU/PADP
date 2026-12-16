@@ -972,7 +972,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
         subtitle={
           canVerify
             ? 'Registrations submitted by Block Supervisors, Zonal Managers, or HQ Admins are verified upon submission.'
-            : 'Registrations submitted by Field Officers (VEAs) enter the Block verification queue as PENDING.'
+            : 'Registrations submitted by VEAs enter the Block verification queue as PENDING.'
         }
       >
         <form noValidate onSubmit={handleRegisterSubmit} className="space-y-4">

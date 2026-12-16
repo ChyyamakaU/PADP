@@ -43,8 +43,8 @@ const DEMO_ROLE_CARDS = [
   },
   {
     id: 'level-4',
-    title: 'Level 4 • Field Officer (VEA)',
-    pill: 'Field/VEA',
+    title: 'Level 4 • VEA',
+    pill: 'VEA',
     scope: 'Gashish Cell • Farmer Registration',
     email: 'vea.gashish@padp.demo',
     icon: Sprout,
@@ -267,7 +267,7 @@ export default function LoginPage({ onBackToPublic }) {
             <div className="mt-5 flex items-center gap-2 text-[13px] text-slate-500">
               <ShieldCheck className="h-4 w-4 shrink-0 text-padp-600" />
               <span>
-                4-tier hierarchical RBAC (HQ → Zone → Block → Field/VEA) &amp; geographic isolation
+                4-tier hierarchical RBAC (HQ → Zone → Block → VEA) &amp; geographic isolation
                 enforced server-side.
               </span>
             </div>

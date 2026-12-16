@@ -5,7 +5,6 @@ export const ROLE_LEVELS = {
   ZONAL_SUPERVISOR: 2,
   ZONAL_MANAGER: 2,
   BLOCK_SUPERVISOR: 3,
-  FIELD_OFFICER: 4,
   VEA: 4,
 };
 
@@ -45,7 +44,7 @@ export function formatRoleProfileTitle(user) {
   if (level === 3) {
     return `Block Supervisor (${user.block_name || 'Assigned Block'})`;
   }
-  return `Field Officer / VEA (${user.cell_name ? `${user.cell_name} Cell` : 'Assigned Cell'})`;
+  return `VEA (${user.cell_name ? `${user.cell_name} Cell` : 'Assigned Cell'})`;
 }
 
 export function formatTerritoryBadge(user) {

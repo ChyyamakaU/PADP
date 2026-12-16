@@ -214,7 +214,7 @@ router.get(
         params.push(req.user.zone_id);
         conditions.push(`u.zone_id = $${params.length}`);
         conditions.push(
-          `u.role IN ('ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'FIELD_OFFICER', 'VEA')`,
+          `u.role IN ('ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'VEA')`,
         );
       }
 
@@ -263,7 +263,7 @@ router.post(
       const targetLevel = getRoleLevel(role);
       if (targetLevel !== 1 && !zone_id) {
         return res.status(400).json({
-          error: 'zone_id is required for Zonal, Block Supervisor, and Field Officer (VEA) accounts',
+          error: 'zone_id is required for Zonal, Block Supervisor, and VEA accounts',
         });
       }
       if (targetLevel === 3 && !block_id) {
@@ -273,7 +273,7 @@ router.post(
       }
       if (targetLevel === 4 && (!block_id || !cell_id)) {
         return res.status(400).json({
-          error: 'block_id and cell_id are required for Level 4 Field Officer (VEA) accounts',
+          error: 'block_id and cell_id are required for Level 4 VEA accounts',
         });
       }
 

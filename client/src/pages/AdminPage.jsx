@@ -86,7 +86,7 @@ function getLevelMeta(role) {
   return {
     levelLabel: 'Level 4',
     pillClass: 'bg-stone-100 text-slate-700 border border-slate-200',
-    roleLabel: 'Field Officer (VEA)',
+    roleLabel: 'VEA',
   };
 }
 
@@ -198,7 +198,7 @@ export default function AdminPage({ onNavigate }) {
     email: '',
     phone: '',
     password: '',
-    role: 'FIELD_OFFICER',
+    role: 'VEA',
     job_title: '',
     department_id: '',
     zone_id: '',
@@ -336,7 +336,7 @@ export default function AdminPage({ onNavigate }) {
       email: '',
       phone: '',
       password: '',
-      role: 'FIELD_OFFICER',
+      role: 'VEA',
       job_title: 'Village Extension Agent (VEA)',
       department_id: geo.departments[0] ? String(geo.departments[0].id) : '',
       zone_id: geo.zones[0] ? String(geo.zones[0].id) : '',
@@ -1001,7 +1001,7 @@ export default function AdminPage({ onNavigate }) {
               const cardKey = `staff-${member.id}`;
               const isExpanded = Boolean(expandedIds[cardKey]);
               const levelMeta = getLevelMeta(member.role);
-              const rolePermissions = ROLE_HIERARCHY_META[member.role] || ROLE_HIERARCHY_META.FIELD_OFFICER;
+              const rolePermissions = ROLE_HIERARCHY_META[member.role] || ROLE_HIERARCHY_META.VEA;
               const scopeLabel =
                 getRoleLevel(member.role) === 1
                   ? 'All Plateau Zones'
@@ -1792,7 +1792,7 @@ export default function AdminPage({ onNavigate }) {
         isOpen={staffModalOpen}
         onClose={() => setStaffModalOpen(false)}
         title="Create PADP Staff Account"
-        subtitle="Provision a role-scoped account across Levels 1–4 (HQ, Zone, Block, or Field/VEA)."
+        subtitle="Provision a role-scoped account across Levels 1–4 (HQ, Zone, Block, or VEA)."
       >
         <form onSubmit={handleCreateStaff} className="space-y-4">
           {staffError && (
@@ -1865,7 +1865,7 @@ export default function AdminPage({ onNavigate }) {
                 }
                 className="input-field mt-1"
               >
-                <option value="FIELD_OFFICER">Level 4 — FIELD_OFFICER (VEA)</option>
+                <option value="VEA">Level 4 — VEA</option>
                 <option value="BLOCK_SUPERVISOR">Level 3 — BLOCK_SUPERVISOR (BES)</option>
                 <option value="ZONAL_MANAGER">Level 2 — ZONAL_MANAGER</option>
                 <option value="PM">Level 1 — PM (HQ Admin)</option>

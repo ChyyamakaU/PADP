@@ -37,7 +37,6 @@ const BADGE_STYLES = {
   ZONAL_SUPERVISOR: 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/25',
   ZONAL_MANAGER: 'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-600/25',
   BLOCK_SUPERVISOR: 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/25',
-  FIELD_OFFICER: 'bg-stone-100 text-slate-800 ring-1 ring-inset ring-stone-500/25',
   VEA: 'bg-stone-100 text-slate-800 ring-1 ring-inset ring-stone-500/25',
 };
 
@@ -52,8 +51,7 @@ const LABELS = {
   ZONAL_SUPERVISOR: 'Zonal Supervisor',
   ZONAL_MANAGER: 'Zonal Manager',
   BLOCK_SUPERVISOR: 'Block Supervisor',
-  FIELD_OFFICER: 'Field Officer (VEA)',
-  VEA: 'Field Officer (VEA)',
+  VEA: 'VEA',
   USSD: 'USSD',
 };
 

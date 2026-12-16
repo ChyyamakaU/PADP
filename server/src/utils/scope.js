@@ -15,7 +15,7 @@ export function createHttpError(status, message, details) {
  * - Level 1 (PM / HQ_ADMIN / PROGRAMME_MANAGER): state-wide (no geographic filter)
  * - Level 2 (ZONAL_MANAGER / ZONAL_SUPERVISOR): strictly assigned zone_id
  * - Level 3 (BLOCK_SUPERVISOR): strictly assigned zone_id + block_id (all cells/villages in block)
- * - Level 4 (FIELD_OFFICER / VEA): strictly assigned zone_id + block_id + cell_id
+ * - Level 4 (VEA): strictly assigned zone_id + block_id + cell_id
  */
 export function applyGeoScope(user, alias, params, conditions) {
   if (!user) {

@@ -91,7 +91,7 @@ export const LEVEL_HIERARCHY_META = {
   },
   4: {
     level: 4,
-    badge: 'Level 4 • Field Officer (VEA)',
+    badge: 'Level 4 • VEA',
     badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
     shortScope: 'Cell & Village-Scoped (Submits Pending Registrations)',
     summary:
@@ -119,7 +119,6 @@ export const ROLE_HIERARCHY_META = {
   ZONAL_SUPERVISOR: LEVEL_HIERARCHY_META[2],
   ZONAL_MANAGER: LEVEL_HIERARCHY_META[2],
   BLOCK_SUPERVISOR: LEVEL_HIERARCHY_META[3],
-  FIELD_OFFICER: LEVEL_HIERARCHY_META[4],
   VEA: LEVEL_HIERARCHY_META[4],
 };
 
@@ -422,7 +421,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
           {/* 4-Tier PADP Access Hierarchy Reference */}
           <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-600">
-              PADP 4-Tier Access Hierarchy (HQ → Zone → Block → Field / VEA)
+              PADP 4-Tier Access Hierarchy (HQ → Zone → Block → VEA)
             </h3>
             <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {[1, 2, 3, 4].map((lvl) => {

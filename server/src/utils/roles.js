@@ -5,7 +5,6 @@ export const ROLE_LEVELS = {
   ZONAL_SUPERVISOR: 2,
   ZONAL_MANAGER: 2,
   BLOCK_SUPERVISOR: 3,
-  FIELD_OFFICER: 4,
   VEA: 4,
 };
 
@@ -13,10 +12,10 @@ export const ALL_ROLES = Object.keys(ROLE_LEVELS);
 export const LEVEL_1_ROLES = ['PM', 'HQ_ADMIN', 'PROGRAMME_MANAGER'];
 export const LEVEL_2_ROLES = ['ZONAL_SUPERVISOR', 'ZONAL_MANAGER'];
 export const LEVEL_3_ROLES = ['BLOCK_SUPERVISOR'];
-export const LEVEL_4_ROLES = ['FIELD_OFFICER', 'VEA'];
+export const LEVEL_4_ROLES = ['VEA'];
 
 export const ROLE_CHECK_SQL =
-  "role IN ('PM', 'HQ_ADMIN', 'PROGRAMME_MANAGER', 'ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'FIELD_OFFICER', 'VEA')";
+  "role IN ('PM', 'HQ_ADMIN', 'PROGRAMME_MANAGER', 'ZONAL_SUPERVISOR', 'ZONAL_MANAGER', 'BLOCK_SUPERVISOR', 'VEA')";
 
 /**
  * Resolves a PADP role string to its 4-tier hierarchy level (1..4).

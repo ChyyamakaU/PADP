@@ -31,7 +31,7 @@ export default function DashboardPage({ onNavigate }) {
   const { user, roleLevel, hasLevel } = useAuth();
   const isPm = hasLevel(1);
   const isBlockSupervisor = roleLevel === 3;
-  const isFieldOfficer = roleLevel === 4;
+  const isVea = roleLevel === 4;
   const canExport = hasLevel(1, 2);
 
   const [selectedZoneId, setSelectedZoneId] = useState('');
@@ -406,14 +406,14 @@ export default function DashboardPage({ onNavigate }) {
                   <h2 className="text-base font-bold text-slate-900">
                     {isBlockSupervisor
                       ? 'Assigned Block Summary'
-                      : isFieldOfficer
+                      : isVea
                         ? 'Assigned Cell Summary'
                         : 'Zonal Performance Breakdown'}
                   </h2>
                   <p className="mt-0.5 text-sm text-slate-500">
                     {isBlockSupervisor
                       ? 'Farmer registry, verifications, USSD signups, field visits, and open queries strictly within your assigned Block (LGA).'
-                      : isFieldOfficer
+                      : isVea
                         ? 'Farmer registry, verifications, USSD signups, field visits, and open queries strictly within your assigned Cell.'
                         : 'Reconciliation of farmer registry, verifications, USSD signups, field visits, and open support queries per zone.'}
                   </p>
@@ -437,7 +437,7 @@ export default function DashboardPage({ onNavigate }) {
                       <th className="px-4 py-2.5">
                         {isBlockSupervisor
                           ? 'Assigned Block (LGA)'
-                          : isFieldOfficer
+                          : isVea
                             ? 'Assigned Cell'
                             : 'Agricultural Zone'}
                       </th>

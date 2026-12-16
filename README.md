@@ -32,7 +32,7 @@ Access is enforced server-side via JWT authentication, role guards, and paramete
 | :--- | :--- | :--- |
 | `PM` (Programme Manager) | Level 1 • HQ Admin | State-wide oversight across all zones; zone-filtered M&E dashboard; farmer registration, verification, and CSV export; state-wide or zonal advisory and programme publishing; Zone/Block/Cell/Village management; staff account creation and activation/deactivation; full audit trail and USSD gateway logs. |
 | `ZONAL_SUPERVISOR` | Level 2 • Zonal Supervisor | Strictly scoped to assigned Agricultural Zone; zonal M&E metrics and farmer CSV export; verify/reject pending farmers and assign Block/Cell/Village; log visits and respond to queries; publish zonal advisories; create zonal programmes; add villages in-zone; view zone-scoped staff, audit logs, and USSD logs. |
-| `FIELD_OFFICER` (VEA) | Level 3 • Field Operations | Strictly scoped to assigned Zone, Block, and Cell; officer-assisted farmer registration (submitted as `PENDING`); log field visits and complete follow-ups; log and respond to support queries; enroll scoped farmers into eligible programmes and record attendance; test the USSD simulator. Restricted from verification, publishing, CSV exports, Org & Audit Administration, and raw USSD gateway logs. |
+| `VEA` | Level 4 • VEA | Strictly scoped to assigned Zone, Block, and Cell; officer-assisted farmer registration (submitted as `PENDING`); log field visits and complete follow-ups; log and respond to support queries; enroll scoped farmers into eligible programmes and record attendance; test the USSD simulator. Restricted from verification, publishing, CSV exports, Org & Audit Administration, and raw USSD gateway logs. |
 
 **Authenticated Modules:**
 
