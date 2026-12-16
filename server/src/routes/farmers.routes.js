@@ -58,6 +58,10 @@ const FARMER_SELECT = `
   f.registered_by,
   ru.full_name AS registered_by_name,
   f.is_demo,
+  f.client_uuid,
+  f.captured_at,
+  f.synced_at,
+  f.sync_source,
   f.created_at,
   f.updated_at
 `;
@@ -169,7 +173,21 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
     const targetCellId = body.cell_id ?? (isLevel(req.user, 4) ? req.user.cell_id : null);
     const targetVillageId = body.village_id ?? null;
 
+    const clientUuid = body.client_uuid || null;
+    const capturedAt = body.captured_at || null;
+
     const createdFarmer = await withTransaction(async (client) => {
+      if (clientUuid) {
+        const existingRes = await client.query(
+          `SELECT ${FARMER_SELECT} ${FARMER_JOINS} WHERE f.client_uuid = $1 LIMIT 1`,
+          [clientUuid],
+        );
+        if (existingRes.rowCount > 0) {
+          assertRecordInGeoScope(req.user, existingRes.rows[0], 'farmer');
+          return existingRes.rows[0];
+        }
+      }
+
       if (targetVillageId !== null && targetVillageId !== undefined) {
         const villageCheckRes = await client.query(
           `SELECT v.id, v.name, v.cell_id, c.block_id, b.zone_id
@@ -279,14 +297,17 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
            farmer_code, full_name, phone, gender, is_wia_member, farmer_group,
            is_contact_farmer, zone_id, block_id, cell_id, village_id, village_name_text,
            primary_crops, farm_size_hectares, registration_source, verification_status,
-           verification_notes, verified_by, verified_at, registered_by, is_demo
+           verification_notes, verified_by, verified_at, registered_by, is_demo,
+           client_uuid, captured_at, synced_at, sync_source
          )
          VALUES (
            $1, $2, $3, $4, $5, $6,
            $7, $8, $9, $10, $11, $12,
            $13, $14, 'OFFICER_ASSISTED', $15,
-           $16, $17, $18, $19, FALSE
+           $16, $17, $18, $19, FALSE,
+           COALESCE($20::uuid, gen_random_uuid()), COALESCE($21::timestamptz, NOW()), NOW(), 'online'
          )
+         ON CONFLICT (client_uuid) DO NOTHING
          RETURNING id`,
         [
           farmerCode,
@@ -308,8 +329,22 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
           verifiedBy,
           verifiedAt,
           req.user.id,
+          clientUuid,
+          capturedAt,
         ],
       );
+
+      if (insertRes.rowCount === 0) {
+        const existingRes = await client.query(
+          `SELECT ${FARMER_SELECT} ${FARMER_JOINS} WHERE f.client_uuid = $1 LIMIT 1`,
+          [clientUuid],
+        );
+        if (existingRes.rowCount > 0) {
+          return existingRes.rows[0];
+        }
+        const err = createHttpError(409, 'This farmer registration has already been received.');
+        throw err;
+      }
 
       const newId = insertRes.rows[0].id;
       const fullRes = await client.query(
@@ -329,6 +364,8 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
             farmer_code: farmerCode,
             registration_source: 'OFFICER_ASSISTED',
             verification_status: verificationStatus,
+            client_uuid: clientUuid,
+            sync_source: 'online',
           },
           ipAddress: getClientIp(req),
         },

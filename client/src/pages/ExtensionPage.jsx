@@ -5,6 +5,7 @@ import {
   Bot,
   ChevronDown,
   ChevronUp,
+  CloudOff,
   Plus,
   Search,
 } from 'lucide-react';
@@ -13,6 +14,11 @@ import AskPadpAiDrawer from '../components/AskPadpAiDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatTerritoryBadge } from '../utils/roles.js';
 import Modal from '../components/Modal.jsx';
+import {
+  createClientUuid,
+  enqueueRecord,
+  getOfflineReference,
+} from '../lib/offlineSync';
 
 const VEA_QUICK_PROMPTS = [
   'Integrated Pest Management for Irish potato and tomato',
@@ -154,6 +160,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
   });
   const [visitError, setVisitError] = useState('');
   const [visitSubmitting, setVisitSubmitting] = useState(false);
+  const [visitNotice, setVisitNotice] = useState('');
 
   // Follow-up Modal
   const [followUpTarget, setFollowUpTarget] = useState(null);
@@ -281,6 +288,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
   // --- Handlers: Field Visits ---
   const openVisitModal = () => {
     setVisitError('');
+    setVisitNotice('');
     setVisitForm({
       farmer_id: farmers[0]?.id || '',
       visit_date: todayIso(),
@@ -297,22 +305,61 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
     e.preventDefault();
     setVisitError('');
     setVisitSubmitting(true);
+
+    const payload = {
+      farmer_id: visitForm.farmer_id,
+      visit_date: visitForm.visit_date,
+      topic: visitForm.topic.trim(),
+      observations: visitForm.observations.trim(),
+      recommendations: visitForm.recommendations.trim() || null,
+      follow_up_required: Boolean(visitForm.follow_up_required),
+      follow_up_date:
+        visitForm.follow_up_required && visitForm.follow_up_date ? visitForm.follow_up_date : null,
+    };
+    const clientUuid = createClientUuid();
+    const capturedAt = new Date().toISOString();
+
+    const queueOfflineVisit = async () => {
+      const record = await enqueueRecord('field_visit', payload, {
+        id: clientUuid,
+        capturedAt,
+      });
+      setVisitModalOpen(false);
+      setVisitNotice(
+        `Field visit saved offline on this device (${getOfflineReference(record)}). It will sync automatically when internet returns.`,
+      );
+    };
+
+    const isConnectivityFailure = (err) =>
+      Boolean(
+        err &&
+          (err.isNetworkError ||
+            err.name === 'TypeError' ||
+            /failed to fetch|networkerror|network request failed/i.test(err.message || '')),
+      );
+
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await queueOfflineVisit();
+        return;
+      }
+
       await api.post('/extension/visits', {
-        farmer_id: visitForm.farmer_id,
-        visit_date: visitForm.visit_date,
-        topic: visitForm.topic.trim(),
-        observations: visitForm.observations.trim(),
-        recommendations: visitForm.recommendations.trim() || null,
-        follow_up_required: Boolean(visitForm.follow_up_required),
-        follow_up_date:
-          visitForm.follow_up_required && visitForm.follow_up_date
-            ? visitForm.follow_up_date
-            : null,
+        ...payload,
+        client_uuid: clientUuid,
+        captured_at: capturedAt,
       });
       setVisitModalOpen(false);
       await loadAll();
     } catch (err) {
+      if (isConnectivityFailure(err)) {
+        try {
+          await queueOfflineVisit();
+        } catch (queueErr) {
+          setVisitError(queueErr.message || 'Could not save field visit offline');
+        }
+        return;
+      }
       setVisitError(err.message || 'Could not log field visit');
     } finally {
       setVisitSubmitting(false);
@@ -618,6 +665,25 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
           )}
         </div>
       </div>
+
+      {visitNotice && (
+        <div
+          className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          role="status"
+        >
+          <div className="flex items-start gap-2.5">
+            <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+            <span>{visitNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVisitNotice('')}
+            className="shrink-0 text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {error && (
         <div

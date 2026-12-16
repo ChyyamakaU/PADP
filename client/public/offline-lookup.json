@@ -1,0 +1,76 @@
+{
+  "description": "PADP offline static lookup reference for field agents",
+  "zones": [
+    {
+      "id": "northern",
+      "name": "Northern Zone",
+      "lgas": ["Jos North", "Jos South", "Jos East", "Bassa", "Riyom", "Barkin Ladi"]
+    },
+    {
+      "id": "central",
+      "name": "Central Zone",
+      "lgas": ["Mangu", "Bokkos", "Pankshin", "Kanke", "Kanam"]
+    },
+    {
+      "id": "southern",
+      "name": "Southern Zone",
+      "lgas": ["Langtang North", "Langtang South", "Mikang", "Qua'an Pan", "Shendam", "Wase"]
+    }
+  ],
+  "lgas": [
+    "Jos North",
+    "Jos South",
+    "Jos East",
+    "Bassa",
+    "Riyom",
+    "Barkin Ladi",
+    "Mangu",
+    "Bokkos",
+    "Pankshin",
+    "Kanke",
+    "Kanam",
+    "Langtang North",
+    "Langtang South",
+    "Mikang",
+    "Qua'an Pan",
+    "Shendam",
+    "Wase"
+  ],
+  "lgaCount": 17,
+  "zoneCount": 3,
+  "cropCategories": [
+    "Cereals & Grains",
+    "Roots & Tubers",
+    "Vegetables & Horticulture",
+    "Legumes & Pulses",
+    "Tree Crops & Agroforestry",
+    "Livestock & Poultry",
+    "Post-Harvest & Storage"
+  ],
+  "primaryCrops": [
+    "Irish Potato",
+    "Maize",
+    "Acha",
+    "Rice",
+    "Sorghum",
+    "Tomato",
+    "Cabbage",
+    "Carrots",
+    "Green Beans",
+    "Vegetables",
+    "Yam",
+    "Beans",
+    "Groundnut",
+    "Millet",
+    "Cowpea",
+    "Cassava"
+  ],
+  "extensionCategories": [
+    "Pest & Disease Diagnostics",
+    "Agronomic & Crop Advice",
+    "Post-Harvest Handling",
+    "Extension Visit Request",
+    "Soil & Water Management",
+    "WIA & Farmer Group Support"
+  ]
+}

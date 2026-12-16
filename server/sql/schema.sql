@@ -109,6 +109,11 @@ CREATE TABLE IF NOT EXISTS farmers (
   verified_at TIMESTAMPTZ,
   registered_by UUID REFERENCES users(id) ON DELETE SET NULL,
   is_demo BOOLEAN NOT NULL DEFAULT TRUE,
+  client_uuid UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+  captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sync_source VARCHAR(20) NOT NULL DEFAULT 'online'
+    CHECK (sync_source IN ('online', 'offline_queue')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -129,6 +134,11 @@ CREATE TABLE IF NOT EXISTS extension_visits (
   follow_up_date DATE,
   follow_up_completed BOOLEAN NOT NULL DEFAULT FALSE,
   follow_up_notes TEXT,
+  client_uuid UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+  captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  sync_source VARCHAR(20) NOT NULL DEFAULT 'online'
+    CHECK (sync_source IN ('online', 'offline_queue')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

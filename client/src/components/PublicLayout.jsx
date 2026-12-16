@@ -30,6 +30,11 @@ import {
   validatePublicRegistrationField,
   validatePublicRegistrationForm,
 } from '../utils/farmerRegistrationValidation.js';
+import {
+  createClientUuid,
+  enqueueRecord,
+  getOfflineReference,
+} from '../lib/offlineSync';
 
 const INITIAL_REG_FORM = {
   full_name: '',
@@ -293,24 +298,70 @@ export default function PublicLayout({
 
     setRegFieldErrors({});
     setRegSubmitting(true);
+
+    const payload = {
+      full_name: regForm.full_name.trim(),
+      phone_number: normalizePhoneForValidation(regForm.phone_number),
+      gender: regForm.gender,
+      zone_id: Number(regForm.zone_id),
+      block_id: regForm.block_id ? Number(regForm.block_id) : null,
+      village_name: regForm.village_name.trim(),
+      primary_crop: regForm.primary_crop.trim(),
+      farm_size_hectares:
+        regForm.farm_size_hectares === '' ? null : Number(regForm.farm_size_hectares),
+      consent_given: regForm.consent_given,
+    };
+    const clientUuid = createClientUuid();
+    const capturedAt = new Date().toISOString();
+
+    const queueOfflineRegistration = async () => {
+      const record = await enqueueRecord('farmer_registration', payload, {
+        id: clientUuid,
+        capturedAt,
+      });
+      setRegReceipt({
+        offline: true,
+        farmer_code: getOfflineReference(record),
+        verification_status: 'OFFLINE',
+        message:
+          'Registration saved safely on this device. It will sync automatically once internet connection returns.',
+      });
+      setRegError('');
+    };
+
+    const isConnectivityFailure = (err) =>
+      Boolean(
+        err &&
+          (err.isNetworkError ||
+            err.name === 'TypeError' ||
+            /failed to fetch|networkerror|network request failed/i.test(err.message || '')),
+      );
+
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await queueOfflineRegistration();
+        return;
+      }
+
       const res = await api.post('/public/register', {
-        full_name: regForm.full_name.trim(),
-        phone_number: normalizePhoneForValidation(regForm.phone_number),
-        gender: regForm.gender,
-        zone_id: Number(regForm.zone_id),
-        block_id: regForm.block_id ? Number(regForm.block_id) : null,
-        village_name: regForm.village_name.trim(),
-        primary_crop: regForm.primary_crop.trim(),
-        farm_size_hectares:
-          regForm.farm_size_hectares === '' ? null : Number(regForm.farm_size_hectares),
-        consent_given: regForm.consent_given,
+        ...payload,
+        client_uuid: clientUuid,
+        captured_at: capturedAt,
       });
       setRegReceipt(res);
       if (onRegistrationSuccess) {
         await onRegistrationSuccess();
       }
     } catch (err) {
+      if (isConnectivityFailure(err)) {
+        try {
+          await queueOfflineRegistration();
+        } catch (queueErr) {
+          setRegError(queueErr.message || t('registration.fallbackSubmitError'));
+        }
+        return;
+      }
+
       const serverErrors = extractServerFieldErrors(err);
       if (Object.keys(serverErrors).length > 0) {
         setRegFieldErrors(serverErrors);
@@ -650,21 +701,28 @@ export default function PublicLayout({
               </div>
 
               <p className="mt-3 text-base leading-relaxed text-slate-700">
-                {lang === 'ha'
-                  ? t('registration.receiptDefaultMessage')
-                  : regReceipt.message || t('registration.receiptDefaultMessage')}
+                {regReceipt.offline
+                  ? regReceipt.message
+                  : lang === 'ha'
+                    ? t('registration.receiptDefaultMessage')
+                    : regReceipt.message || t('registration.receiptDefaultMessage')}
               </p>
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-white px-5 py-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    {t('registration.referenceIdLabel')}
+                    {regReceipt.offline
+                      ? 'Local Offline Reference'
+                      : t('registration.referenceIdLabel')}
                   </p>
                   <p className="mt-1 font-mono text-2xl font-bold text-emerald-700">
                     {regReceipt.farmer_code}
                   </p>
                 </div>
-                <StatusBadge value={regReceipt.verification_status || 'PENDING'} />
+                <StatusBadge
+                  value={regReceipt.verification_status || 'PENDING'}
+                  label={regReceipt.offline ? 'Saved Offline' : undefined}
+                />
               </div>
             </div>
 

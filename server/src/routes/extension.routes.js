@@ -4,6 +4,7 @@ import { query, withTransaction } from '../config/db.js';
 import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
+import { createExtensionVisit, createVisitSchema } from '../services/extensionVisit.js';
 import { generateQueryRef, normalizeNigerianPhone } from '../utils/codes.js';
 import { isLevel } from '../utils/roles.js';
 import {
@@ -17,17 +18,8 @@ const router = Router();
 
 const uuidSchema = z.string().uuid();
 const optionalId = z.union([z.coerce.number().int().positive(), z.null()]).optional();
-const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format');
 
-const createVisitSchema = z.object({
-  farmer_id: z.string().uuid('Valid farmer_id is required'),
-  visit_date: isoDateSchema,
-  topic: z.string().trim().min(2).max(200),
-  observations: z.string().trim().min(3).max(4000),
-  recommendations: z.string().trim().max(4000).optional().nullable(),
-  follow_up_required: z.boolean().optional().default(false),
-  follow_up_date: z.union([isoDateSchema, z.null(), z.literal('')]).optional(),
-});
+// createVisitSchema is shared with the offline batch sync endpoint.
 
 const followUpSchema = z.object({
   follow_up_completed: z.boolean().optional().default(true),
@@ -104,6 +96,10 @@ router.get('/visits', authenticate, async (req, res, next) => {
          ev.follow_up_date,
          ev.follow_up_completed,
          ev.follow_up_notes,
+         ev.client_uuid,
+         ev.captured_at,
+         ev.synced_at,
+         ev.sync_source,
          ev.created_at,
          ev.updated_at
        FROM extension_visits ev
@@ -125,98 +121,13 @@ router.get('/visits', authenticate, async (req, res, next) => {
 
 router.post('/visits', authenticate, validateBody(createVisitSchema), async (req, res, next) => {
   try {
-    const {
-      farmer_id,
-      visit_date,
-      topic,
-      observations,
-      recommendations,
-      follow_up_required,
-      follow_up_date,
-    } = req.body;
-
-    const cleanFollowUpDate = follow_up_required && follow_up_date ? follow_up_date : null;
-
-    const visit = await withTransaction(async (client) => {
-      const farmerRes = await client.query(
-        `SELECT id, farmer_code, full_name, zone_id, block_id, cell_id
-         FROM farmers
-         WHERE id = $1
-         LIMIT 1`,
-        [farmer_id],
-      );
-
-      if (farmerRes.rowCount === 0) {
-        throw createHttpError(404, 'Farmer not found');
-      }
-
-      const farmer = farmerRes.rows[0];
-      assertRecordInGeoScope(req.user, farmer, 'farmer');
-
-      const insertRes = await client.query(
-        `INSERT INTO extension_visits (
-           farmer_id, officer_id, zone_id, block_id, cell_id, visit_date,
-           topic, observations, recommendations,
-           follow_up_required, follow_up_date, follow_up_completed
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, FALSE)
-         RETURNING id`,
-        [
-          farmer.id,
-          req.user.id,
-          farmer.zone_id,
-          farmer.block_id,
-          farmer.cell_id,
-          visit_date,
-          topic,
-          observations,
-          recommendations ?? null,
-          follow_up_required,
-          cleanFollowUpDate,
-        ],
-      );
-
-      const newId = insertRes.rows[0].id;
-      const fullRes = await client.query(
-        `SELECT
-           ev.*,
-           f.farmer_code,
-           f.full_name AS farmer_name,
-           u.full_name AS officer_name,
-           z.name AS zone_name,
-           b.name AS block_name,
-           c.name AS cell_name
-         FROM extension_visits ev
-         JOIN farmers f ON f.id = ev.farmer_id
-         JOIN users u ON u.id = ev.officer_id
-         JOIN zones z ON z.id = ev.zone_id
-         LEFT JOIN blocks b ON b.id = ev.block_id
-         LEFT JOIN cells c ON c.id = ev.cell_id
-         WHERE ev.id = $1`,
-        [newId],
-      );
-
-      await logAudit(
-        {
-          actorId: req.user.id,
-          actorRole: req.user.role,
-          action: 'EXTENSION_VISIT_LOGGED',
-          entityType: 'EXTENSION_VISIT',
-          entityId: newId,
-          zoneId: farmer.zone_id,
-          metadata: {
-            farmer_id: farmer.id,
-            farmer_code: farmer.farmer_code,
-            visit_date,
-            topic,
-            follow_up_required,
-          },
-          ipAddress: getClientIp(req),
-        },
-        client,
-      );
-
-      return fullRes.rows[0];
+    const visit = await createExtensionVisit({
+      user: req.user,
+      body: req.body,
+      ipAddress: getClientIp(req),
+      clientUuid: req.body.client_uuid ?? null,
+      capturedAt: req.body.captured_at ?? null,
+      syncSource: 'online',
     });
 
     return res.status(201).json({ visit });

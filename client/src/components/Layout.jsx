@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  AlertCircle,
   BarChart3,
   BookOpen,
   CheckCircle2,
   ClipboardCheck,
+  Cloud,
+  CloudOff,
   Globe,
   KeyRound,
   Lock,
   LogOut,
   MapPin,
   Menu,
+  RefreshCw,
   ShieldCheck,
   Sprout,
   Users,
@@ -18,6 +22,13 @@ import {
 import { useAuth } from '../context/AuthContext.jsx';
 import { cleanZoneName, formatRoleProfileTitle, getRoleLevel } from '../utils/roles.js';
 import Modal from './Modal.jsx';
+import {
+  getOfflineReference,
+  getQueueStats,
+  retryFailedRecords,
+  retryRecord,
+  syncNow,
+} from '../lib/offlineSync';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'M&E Dashboard', icon: BarChart3, levels: [1, 2, 3, 4] },
@@ -172,11 +183,156 @@ export function resolveStaffAvatar(user, { exactOnly = false } = {}) {
   return '';
 }
 
+function formatQueuedTime(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString('en-NG', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function describeQueuedRecord(record) {
+  if (record.type === 'farmer_registration') {
+    const name = record.payload?.full_name;
+    return typeof name === 'string' && name.trim() ? name.trim() : 'Farmer registration';
+  }
+  const topic = record.payload?.topic;
+  return typeof topic === 'string' && topic.trim() ? topic.trim() : 'Field extension visit';
+}
+
 export default function Layout({ activeTab, onTabChange, onViewPublic, children }) {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
+  const [syncStats, setSyncStats] = useState({
+    pendingCount: 0,
+    failedCount: 0,
+    totalCount: 0,
+    items: [],
+    pending: [],
+    failed: [],
+  });
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
+  const [retryingId, setRetryingId] = useState('');
+
+  const refreshSyncStats = useCallback(async () => {
+    try {
+      const stats = await getQueueStats();
+      setSyncStats(stats);
+    } catch {
+      // Ignore IndexedDB read failures in restricted contexts.
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshSyncStats();
+    const handleOnline = () => {
+      setIsOnline(true);
+      refreshSyncStats();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      refreshSyncStats();
+    };
+    const handleSyncUpdated = () => {
+      refreshSyncStats();
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('padp:sync-updated', handleSyncUpdated);
+    const intervalId = window.setInterval(() => {
+      setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
+      refreshSyncStats();
+    }, 30_000);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('padp:sync-updated', handleSyncUpdated);
+      window.clearInterval(intervalId);
+    };
+  }, [refreshSyncStats]);
+
+  const handleManualSync = async () => {
+    setSyncing(true);
+    setSyncError('');
+    try {
+      const result = await syncNow();
+      await refreshSyncStats();
+      if (result?.offline) {
+        setSyncError('You are offline. Pending records will sync automatically when internet returns.');
+      } else if (result?.networkError) {
+        setSyncError(`${result.networkError} Pending records remain queued for automatic retry.`);
+      } else if (result?.failedItems?.length > 0) {
+        setSyncError(
+          `${result.failedItems.length} record(s) could not be synced. Review the error details below and retry.`,
+        );
+      }
+    } catch (err) {
+      setSyncError(err?.message || 'Could not sync queued records. Please try again.');
+      await refreshSyncStats();
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleRetryRecord = async (id) => {
+    setRetryingId(id);
+    setSyncError('');
+    try {
+      const result = await retryRecord(id);
+      await refreshSyncStats();
+      if (result?.offline) {
+        setSyncError(
+          'You are offline. The record was moved back to pending and will sync automatically when internet returns.',
+        );
+      } else if (result?.missing) {
+        setSyncError('That queued record was already synced or is no longer available.');
+      } else if (result?.networkError) {
+        setSyncError(`${result.networkError} The record remains queued for automatic retry.`);
+      } else if (result?.failedItems?.length > 0) {
+        setSyncError(result.failedItems[0]?.error || 'The record still could not be synced.');
+      }
+    } catch (err) {
+      setSyncError(err?.message || 'Could not retry queued record.');
+      await refreshSyncStats();
+    } finally {
+      setRetryingId('');
+    }
+  };
+
+  const handleRetryAllFailed = async () => {
+    setSyncing(true);
+    setSyncError('');
+    try {
+      const result = await retryFailedRecords();
+      await refreshSyncStats();
+      if (result?.offline) {
+        setSyncError(
+          'You are offline. Failed records were moved back to pending and will sync automatically when internet returns.',
+        );
+      } else if (result?.networkError) {
+        setSyncError(`${result.networkError} Records remain queued for automatic retry.`);
+      } else if (result?.failedItems?.length > 0) {
+        setSyncError(`${result.failedItems.length} record(s) still could not sync.`);
+      }
+    } catch (err) {
+      setSyncError(err?.message || 'Could not retry failed records.');
+      await refreshSyncStats();
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const userLevel = getRoleLevel(user) || 4;
   const visibleNavItems = NAV_ITEMS.filter((item) => user && item.levels.includes(userLevel));
@@ -339,6 +495,35 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
                 {hierarchyMeta.badge}
               </span>
 
+              <button
+                type="button"
+                onClick={() => {
+                  setSyncError('');
+                  setSyncOpen(true);
+                  refreshSyncStats();
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                  !isOnline
+                    ? 'border-stone-300 bg-stone-100 text-slate-700 hover:bg-stone-200'
+                    : syncStats.pendingCount + syncStats.failedCount > 0
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-stone-100 hover:text-slate-900'
+                }`}
+                aria-label="Open offline sync status"
+              >
+                {isOnline ? (
+                  <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                ) : (
+                  <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+                )}
+                <span>{isOnline ? 'Online' : 'Offline Mode'}</span>
+                {(syncStats.pendingCount > 0 || syncStats.failedCount > 0) && (
+                  <span className="inline-flex items-center whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-700/15">
+                    {syncStats.pendingCount + syncStats.failedCount} waiting to sync
+                  </span>
+                )}
+              </button>
+
               {onViewPublic && (
                 <button
                   type="button"
@@ -460,6 +645,160 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
               Close
             </button>
           </div>
+        </div>
+      </Modal>
+
+      {/* Offline Sync Status & Queue Modal */}
+      <Modal
+        isOpen={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        title="Offline Sync & Field Queue"
+        subtitle="Registrations and field visits saved on this device."
+        size="lg"
+      >
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                    isOnline
+                      ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-700/15'
+                      : 'bg-stone-100 text-slate-700 ring-1 ring-inset ring-slate-500/20'
+                  }`}
+                >
+                  {isOnline ? (
+                    <Cloud className="h-3.5 w-3.5" />
+                  ) : (
+                    <CloudOff className="h-3.5 w-3.5" />
+                  )}
+                  {isOnline ? 'Online' : 'Offline Mode'}
+                </span>
+                <span className="text-sm font-semibold text-slate-800">
+                  {syncStats.pendingCount} records waiting to sync
+                </span>
+                {syncStats.failedCount > 0 && (
+                  <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">
+                    {syncStats.failedCount} failed
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {syncStats.failedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleRetryAllFailed}
+                    disabled={syncing || !isOnline}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                    Retry Failed
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleManualSync}
+                  disabled={syncing || !isOnline}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                  {syncing ? 'Syncing...' : 'Sync Now'}
+                </button>
+              </div>
+            </div>
+            {!isOnline && (
+              <p className="mt-3 rounded-xl bg-stone-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
+                You are offline. New field visits and registrations are saved on this device and will
+                sync automatically once the connection returns.
+              </p>
+            )}
+          </div>
+
+          {syncError && (
+            <div
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+              role="alert"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <span>{syncError}</span>
+            </div>
+          )}
+
+          {syncStats.items.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
+              <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-700" />
+              <p className="mt-2 text-sm font-semibold text-slate-800">
+                All field records are synced
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Offline submissions will appear here until they reach the server.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {syncStats.items.map((record) => {
+                const isFailed = record.status === 'failed';
+                const attempts = record.attempts || 0;
+                return (
+                  <div
+                    key={record.id}
+                    className="rounded-2xl border border-slate-200/80 bg-white p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                            {record.type === 'farmer_registration'
+                              ? 'Farmer Registration'
+                              : 'Field Visit'}
+                          </span>
+                          <span className="font-mono text-[11px] font-semibold text-slate-500">
+                            {getOfflineReference(record)}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              isFailed
+                                ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20'
+                                : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-700/15'
+                            }`}
+                          >
+                            {isFailed ? 'Failed' : 'Pending'}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 truncate text-sm font-semibold text-slate-900">
+                          {describeQueuedRecord(record)}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          Captured {formatQueuedTime(record.capturedAt)}
+                          {attempts > 0
+                            ? ` • ${attempts} attempt${attempts === 1 ? '' : 's'}`
+                            : ''}
+                        </p>
+                        {record.lastError && (
+                          <p className="mt-1.5 text-xs leading-relaxed text-rose-700">
+                            {record.lastError}
+                          </p>
+                        )}
+                      </div>
+                      {isFailed && (
+                        <button
+                          type="button"
+                          onClick={() => handleRetryRecord(record.id)}
+                          disabled={retryingId === record.id || syncing || !isOnline}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${retryingId === record.id ? 'animate-spin' : ''}`}
+                          />
+                          {retryingId === record.id ? 'Retrying...' : 'Retry'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </Modal>
     </div>

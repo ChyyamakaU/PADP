@@ -14,6 +14,7 @@ import ussdRoutes from './routes/ussd.routes.js';
 import publicRoutes from './routes/public.routes.js';
 import aiRoutes from './routes/ai.routes.js';
 import newsRoutes from './routes/news.routes.js';
+import syncRoutes from './routes/sync.routes.js';
 import { ensureNewsReady } from './services/newsBootstrap.js';
 
 const app = express();
@@ -90,6 +91,7 @@ app.use('/api/ussd', ussdRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/news', newsRoutes);
+app.use('/api/sync', syncRoutes);
 
 // 404 handler
 app.use((_req, res) => {

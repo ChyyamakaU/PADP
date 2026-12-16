@@ -7,6 +7,26 @@ export const CROPS_PATTERN = /^(?=.*[A-Za-z])[A-Za-z0-9\s,/'&()-]+$/;
 export const GROUP_PATTERN = /^(?!\d+$)[A-Za-z0-9\s.,'&()-]+$/;
 
 export const VALID_GENDERS = ['Male', 'Female', 'Not Specified', 'Prefer not to say'];
+export const CLIENT_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const clientUuidField = Joi.string()
+  .trim()
+  .pattern(CLIENT_UUID_PATTERN)
+  .allow(null)
+  .optional()
+  .messages({
+    'string.pattern.base': 'client_uuid must be a valid UUID generated on the device',
+  });
+
+const capturedAtField = Joi.string()
+  .trim()
+  .isoDate()
+  .allow(null)
+  .optional()
+  .messages({
+    'string.isoDate': 'captured_at must be a valid ISO 8601 timestamp',
+  });
 
 const fullNameField = Joi.string()
   .trim()
@@ -137,6 +157,8 @@ export const publicFarmerRegistrationSchema = Joi.object({
       'any.required': 'You must confirm NDPA 2023 consent to register with PADP',
       'boolean.base': 'You must confirm NDPA 2023 consent to register with PADP',
     }),
+  client_uuid: clientUuidField,
+  captured_at: capturedAtField,
 }).options({ abortEarly: false, stripUnknown: true });
 
 export const officerFarmerRegistrationSchema = Joi.object({
@@ -179,6 +201,8 @@ export const officerFarmerRegistrationSchema = Joi.object({
     }),
   primary_crops: primaryCropsField,
   farm_size_hectares: farmSizeField,
+  client_uuid: clientUuidField,
+  captured_at: capturedAtField,
 }).options({ abortEarly: false, stripUnknown: true });
 
 export function formatJoiFieldErrors(joiError) {
