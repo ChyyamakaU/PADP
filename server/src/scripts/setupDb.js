@@ -973,58 +973,99 @@ async function ensureFourTierDemoAccounts() {
   );
   const passwordHash = await bcrypt.hash('PadpDemo2026!', 12);
   const deptRes = await query("SELECT id FROM departments WHERE code = 'EXT' LIMIT 1");
+  const admDeptRes = await query("SELECT id FROM departments WHERE code = 'ADM' LIMIT 1");
   const zoneRes = await query("SELECT id FROM zones WHERE code = 'ZN-NORTH' LIMIT 1");
   const blockRes = await query("SELECT id FROM blocks WHERE code = 'BLK-BLD' LIMIT 1");
   const cellRes = await query("SELECT id FROM cells WHERE code = 'CELL-GSH' LIMIT 1");
 
   const extDeptId = deptRes.rows[0]?.id ?? null;
+  const admDeptId = admDeptRes.rows[0]?.id ?? extDeptId;
   const northZoneId = zoneRes.rows[0]?.id ?? null;
   const bldBlockId = blockRes.rows[0]?.id ?? null;
   const gshCellId = cellRes.rows[0]?.id ?? null;
 
   if (!northZoneId || !bldBlockId || !gshCellId) return;
 
-  await query(
-    `INSERT INTO users (
-       full_name, email, phone, password_hash, role, job_title,
-       department_id, zone_id, block_id, cell_id, is_active
-     )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
-     ON CONFLICT (email) DO NOTHING;`,
-    [
-      'Mr. Dung Pam Gyang',
-      'bes.barkinladi@padp.demo',
-      '+2348031001005',
-      passwordHash,
-      'BLOCK_SUPERVISOR',
-      'Block Supervisor (Barkin Ladi)',
-      extDeptId,
-      northZoneId,
-      bldBlockId,
-      null,
-    ],
-  );
+  const demoAccounts = [
+    {
+      full_name: 'Dr. Bitrus Gyang Pam',
+      email: 'pm@padp.demo',
+      phone: '+2348031001001',
+      role: 'PM',
+      job_title: 'Programme Manager (HQ)',
+      department_id: admDeptId,
+      zone_id: null,
+      block_id: null,
+      cell_id: null,
+    },
+    {
+      full_name: 'Engr. Hauwa Danjuma',
+      email: 'zonal.north@padp.demo',
+      phone: '+2348031001002',
+      role: 'ZONAL_MANAGER',
+      job_title: 'Zonal Manager (Northern Zone)',
+      department_id: extDeptId,
+      zone_id: northZoneId,
+      block_id: null,
+      cell_id: null,
+    },
+    {
+      full_name: 'Mr. Dung Pam Gyang',
+      email: 'bes.barkinladi@padp.demo',
+      phone: '+2348031001005',
+      role: 'BLOCK_SUPERVISOR',
+      job_title: 'Block Supervisor (Barkin Ladi)',
+      department_id: extDeptId,
+      zone_id: northZoneId,
+      block_id: bldBlockId,
+      cell_id: null,
+    },
+    {
+      full_name: 'Mrs. Talatu Dalyop',
+      email: 'vea.gashish@padp.demo',
+      phone: '+2348031001006',
+      role: 'FIELD_OFFICER',
+      job_title: 'Field Officer / VEA (Gashish Cell)',
+      department_id: extDeptId,
+      zone_id: northZoneId,
+      block_id: bldBlockId,
+      cell_id: gshCellId,
+    },
+  ];
 
-  await query(
-    `INSERT INTO users (
-       full_name, email, phone, password_hash, role, job_title,
-       department_id, zone_id, block_id, cell_id, is_active
-     )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
-     ON CONFLICT (email) DO NOTHING;`,
-    [
-      'Mrs. Talatu Dalyop',
-      'vea.gashish@padp.demo',
-      '+2348031001006',
-      passwordHash,
-      'FIELD_OFFICER',
-      'Field Officer / VEA (Gashish Cell)',
-      extDeptId,
-      northZoneId,
-      bldBlockId,
-      gshCellId,
-    ],
-  );
+  for (const account of demoAccounts) {
+    await query(
+      `INSERT INTO users (
+         full_name, email, phone, password_hash, role, job_title,
+         department_id, zone_id, block_id, cell_id, is_active
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
+       ON CONFLICT (email) DO UPDATE SET
+         full_name = EXCLUDED.full_name,
+         phone = EXCLUDED.phone,
+         password_hash = EXCLUDED.password_hash,
+         role = EXCLUDED.role,
+         job_title = EXCLUDED.job_title,
+         department_id = EXCLUDED.department_id,
+         zone_id = EXCLUDED.zone_id,
+         block_id = EXCLUDED.block_id,
+         cell_id = EXCLUDED.cell_id,
+         is_active = TRUE,
+         updated_at = NOW();`,
+      [
+        account.full_name,
+        account.email,
+        account.phone,
+        passwordHash,
+        account.role,
+        account.job_title,
+        account.department_id,
+        account.zone_id,
+        account.block_id,
+        account.cell_id,
+      ],
+    );
+  }
 }
 
 async function main() {
@@ -1036,8 +1077,9 @@ async function main() {
     await applySchema();
     const seeded = await seedDemoData();
     if (!seeded) {
-      await ensureFourTierDemoAccounts();
+      console.log('Ensuring all four tiers of one-click demo accounts are present...');
     }
+    await ensureFourTierDemoAccounts();
     await ensureNewsReady();
   } finally {
     await pool.end();
