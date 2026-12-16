@@ -36,6 +36,11 @@ import {
   formatAlreadyRegisteredNotice,
   isAlreadyRegisteredError,
 } from '../lib/farmerNormalization';
+import {
+  createClientUuid,
+  enqueueRecord,
+  getOfflineReference,
+} from '../lib/offlineSync';
 
 const INITIAL_REGISTER_FORM = {
   full_name: '',
@@ -163,6 +168,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   const [registerOpen, setRegisterOpen] = useState(false);
   const [registerForm, setRegisterForm] = useState(INITIAL_REGISTER_FORM);
   const [registerError, setRegisterError] = useState('');
+  const [registerNotice, setRegisterNotice] = useState('');
   const [registerFieldErrors, setRegisterFieldErrors] = useState({});
   const [registerTouched, setRegisterTouched] = useState({});
   const [registerSubmitting, setRegisterSubmitting] = useState(false);
@@ -279,6 +285,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   // Open Register modal with locked defaults for non-Level-1 users
   const openRegisterModal = () => {
     setRegisterError('');
+    setRegisterNotice('');
     setRegisterFieldErrors({});
     setRegisterTouched({});
     setRegisterForm({
@@ -480,6 +487,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   const handleRegisterSubmit = async (event) => {
     event.preventDefault();
     setRegisterError('');
+    setRegisterNotice('');
 
     const allTouched = OFFICER_FIELD_ORDER.reduce((acc, key) => {
       acc[key] = true;
@@ -507,6 +515,16 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
 
     setRegisterFieldErrors({});
     setRegisterSubmitting(true);
+    const clientUuid = createClientUuid();
+    const capturedAt = new Date().toISOString();
+
+    const isConnectivityFailure = (err) =>
+      Boolean(
+        err &&
+          (err.isNetworkError ||
+            err.name === 'TypeError' ||
+            /failed to fetch|networkerror|network request failed/i.test(err.message || '')),
+      );
 
     try {
       const payload = {
@@ -526,13 +544,83 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
         village_name_text: registerForm.village_name_text.trim() || null,
       };
 
-      await api.post('/farmers', payload);
+      const selectedVillage = geo.villages.find(
+        (v) => String(v.id) === String(payload.village_id),
+      );
+      const villageName = payload.village_name_text || selectedVillage?.name || '';
+      const staffMetadata = {
+        staff_id: user?.id ?? null,
+        staff_name: user?.full_name ?? null,
+        staff_role: user?.role ?? null,
+        staff_email: user?.email ?? null,
+        zone_id: user?.zone_id ?? null,
+        block_id: user?.block_id ?? null,
+        cell_id: user?.cell_id ?? null,
+      };
+      const offlinePayload = {
+        ...payload,
+        phone_number: payload.phone,
+        village_name: villageName,
+        primary_crop: payload.primary_crops,
+        zone_id: payload.zone_id ?? user?.zone_id ?? null,
+        block_id: payload.block_id ?? user?.block_id ?? null,
+        cell_id: payload.cell_id ?? user?.cell_id ?? null,
+        consent_given: true,
+        registration_source: 'OFFICER_ASSISTED',
+        staff_id: user?.id ?? null,
+        staff_metadata: staffMetadata,
+        client_uuid: clientUuid,
+        captured_at: capturedAt,
+      };
+
+      const queueOfflineRegistration = async () => {
+        let record;
+        try {
+          record = await enqueueRecord('farmer_registration', offlinePayload, {
+            id: clientUuid,
+            capturedAt,
+          });
+        } catch (queueErr) {
+          if (queueErr?.code === 'DUPLICATE_OFFLINE_QUEUE') {
+            setRegisterError(
+              'Already saved in your offline queue: this farmer registration is already waiting to sync from this device.',
+            );
+            return;
+          }
+          throw queueErr;
+        }
+        setRegisterOpen(false);
+        setRegisterNotice(
+          `Farmer registration saved offline on this device (${getOfflineReference(record)}). It will sync automatically when internet returns.`,
+        );
+        setRegisterError('');
+      };
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await queueOfflineRegistration();
+        return;
+      }
+
+      await api.post('/farmers', {
+        ...payload,
+        client_uuid: clientUuid,
+        captured_at: capturedAt,
+      });
       setRegisterOpen(false);
       await loadFarmers();
     } catch (err) {
       if (isAlreadyRegisteredError(err)) {
         setRegisterFieldErrors({});
         setRegisterError(formatAlreadyRegisteredNotice(err));
+        return;
+      }
+
+      if (isConnectivityFailure(err)) {
+        try {
+          await queueOfflineRegistration();
+        } catch (queueErr) {
+          setRegisterError(queueErr.message || 'Could not save farmer registration offline');
+        }
         return;
       }
 
@@ -800,6 +888,25 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
           </button>
         </div>
       </div>
+
+      {registerNotice && (
+        <div
+          className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          role="status"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+            <span>{registerNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRegisterNotice('')}
+            className="shrink-0 text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {error && (
         <div
