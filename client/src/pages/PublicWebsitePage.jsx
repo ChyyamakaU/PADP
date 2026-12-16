@@ -467,15 +467,15 @@ export default function PublicWebsitePage({
         })}
 
         {/* Uniform Flat Solid Dark-Emerald Overlay (No Gradients) */}
-        <div className="absolute inset-0 bg-emerald-950/75" aria-hidden="true" />
+        <div className="absolute inset-0 bg-emerald-950/45" aria-hidden="true" />
 
         {/* Centered, Decluttered Hero Content */}
         <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center justify-center px-4 py-16 text-center sm:px-6">
-          <h1 className="hero-fade-up-1 text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-[54px]">
+          <h1 className="hero-fade-up-1 text-3xl font-bold leading-[1.12] tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[54px]">
             {t('hero.headline')}
           </h1>
 
-          <p className="hero-fade-up-2 mt-5 max-w-2xl text-base leading-relaxed text-stone-100 sm:text-lg">
+          <p className="hero-fade-up-2 mt-5 max-w-2xl text-base leading-relaxed text-stone-100 drop-shadow-sm sm:text-lg">
             {t('hero.subheadline')}
           </p>
 
@@ -545,7 +545,7 @@ export default function PublicWebsitePage({
           </div>
 
           <div className="flex flex-col items-center text-center sm:px-6">
-            <p className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+            <p className="text-4xl font-bold tracking-tight text-emerald-800 sm:text-5xl">
               <AnimatedStatNumber
                 target={stats?.total_zones ?? stats?.zones_count ?? 3}
                 active={statsVisible}
@@ -558,7 +558,7 @@ export default function PublicWebsitePage({
           </div>
 
           <div className="flex flex-col items-center text-center sm:px-6">
-            <p className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+            <p className="text-4xl font-bold tracking-tight text-emerald-800 sm:text-5xl">
               <AnimatedStatNumber target={17} active={statsVisible} />
             </p>
             <p className="mt-2 text-base font-bold text-slate-900">
