@@ -99,7 +99,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
             }}
             className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
               simMode === 'live'
-                ? 'bg-emerald-800 text-white'
+                ? 'bg-emerald-700 text-white'
                 : 'border border-stone-300 bg-stone-50 text-slate-700 hover:bg-emerald-50'
             }`}
           >
@@ -141,7 +141,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
                 </p>
                 <h3 className="mt-1 text-lg font-semibold text-slate-900">Simulated Farmer SIM</h3>
               </div>
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-700/20">
+              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-700/20">
                 {simMode === 'live'
                   ? 'Live API (/api/ussd/simulate)'
                   : 'Auto-Play & Safe Preview'}
@@ -165,7 +165,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
                     onClick={() => setPhoneNumber(preset.number)}
                     className={`min-h-[44px] rounded-xl border px-4 py-2 text-sm font-medium transition disabled:opacity-50 ${
                       isSelected
-                        ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
+                        ? 'border-emerald-700 bg-emerald-50 text-emerald-700'
                         : 'border-stone-200 bg-stone-50 text-slate-700 hover:border-stone-300'
                     }`}
                   >
@@ -196,7 +196,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
 
             {/* Transparent Shortcode Notice (Cohesive Green & Neutral) */}
             <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-4 text-[15px] text-slate-800">
-              <p className="font-semibold text-emerald-900">
+              <p className="font-semibold text-emerald-700">
                 Demo Shortcode ({USSD_SERVICE_CODE}) • Ready for MTN/Airtel Activation via
                 Africa&apos;s Talking
               </p>
@@ -208,7 +208,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => onNavigate('farmers')}
-                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 underline decoration-emerald-700/40 underline-offset-4 hover:text-emerald-950"
+                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 underline decoration-emerald-700/40 underline-offset-4 hover:text-emerald-700"
                 >
                   Open Farmer Registry to verify USSD signups
                   <ArrowRight className="h-4 w-4" />
@@ -273,7 +273,7 @@ export default function UssdSimulatorPage({ onNavigate }) {
                             className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${
                               entry.is_terminal
                                 ? 'bg-stone-200 text-slate-800'
-                                : 'bg-emerald-100 text-emerald-800'
+                                : 'bg-emerald-100 text-emerald-700'
                             }`}
                           >
                             {entry.is_terminal ? 'END' : 'CON'}

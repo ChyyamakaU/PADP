@@ -51,7 +51,7 @@ function getQueryStatusPill(status) {
   if (key === 'RESOLVED') {
     return {
       label: 'Resolved',
-      className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+      className: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
     };
   }
   if (key === 'IN_PROGRESS') {
@@ -71,7 +71,7 @@ function getAdvisoryStatusPill(status) {
   if (key === 'PUBLISHED') {
     return {
       label: 'Published',
-      className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+      className: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
     };
   }
   return {
@@ -85,7 +85,7 @@ function getAiStatusPill(status) {
   if (key === 'RESOLVED') {
     return {
       label: 'Resolved',
-      className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+      className: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
     };
   }
   if (key === 'IN_REVIEW') {
@@ -547,7 +547,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                 }}
                 className={`whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
                   isActive
-                    ? 'bg-emerald-800 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'border border-slate-200 bg-white text-slate-700 hover:bg-stone-100/70'
                 }`}
               >
@@ -580,7 +580,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             <button
               type="button"
               onClick={openVisitModal}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span>Log Field Visit</span>
@@ -590,7 +590,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             <button
               type="button"
               onClick={openQueryModal}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span>New Query</span>
@@ -600,7 +600,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             <button
               type="button"
               onClick={openAdvisoryModal}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span>Publish Advisory</span>
@@ -610,7 +610,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
             <button
               type="button"
               onClick={() => setAiOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span>New AI Case</span>
@@ -709,12 +709,12 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                                 event.stopPropagation();
                                 openFollowUpModal(visit);
                               }}
-                              className="rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                              className="rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800"
                             >
                               Mark Follow-up Done
                             </button>
                           ) : isFollowUpDone ? (
-                            <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+                            <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                               Follow-up Completed
                             </span>
                           ) : (
@@ -744,7 +744,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                               </p>
                             </div>
                             <div className="rounded-xl bg-emerald-50/70 p-4">
-                              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
                                 EXTENSION RECOMMENDATIONS
                               </p>
                               <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
@@ -754,7 +754,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                           </div>
 
                           {isFollowUpDone && visit.follow_up_notes && (
-                            <div className="mt-3 rounded-xl bg-emerald-50/80 px-4 py-2.5 text-xs font-medium text-emerald-900">
+                            <div className="mt-3 rounded-xl bg-emerald-50/80 px-4 py-2.5 text-xs font-medium text-emerald-700">
                               <span className="font-semibold">Follow-up Outcome: </span>
                               {visit.follow_up_notes}
                             </div>
@@ -835,7 +835,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                             }}
                             className={
                               isOpen
-                                ? 'rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700'
+                                ? 'rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800'
                                 : 'rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-50'
                             }
                           >
@@ -861,7 +861,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                               </p>
                             </div>
                             <div className="rounded-xl bg-emerald-50/70 p-4">
-                              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
                                 EXTENSION RESPONSE
                               </p>
                               <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
@@ -921,7 +921,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-sm font-bold text-slate-900">{adv.title}</h3>
                             {adv.topic && (
-                              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                                 {adv.topic}
                               </span>
                             )}
@@ -990,7 +990,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                       <Bot className="h-5 w-5" />
                     </span>
                     <div>
@@ -1015,7 +1015,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                         onClick={() => setVeaLang(langOption)}
                         className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
                           veaLang === langOption
-                            ? 'bg-emerald-800 text-white'
+                            ? 'bg-emerald-700 text-white'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
@@ -1031,7 +1031,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                       key={tip}
                       type="button"
                       onClick={() => launchVeaPrompt(tip)}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-stone-50 px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-900"
+                      className="flex items-center justify-between gap-2 rounded-xl bg-stone-50 px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700"
                     >
                       <span className="truncate">{tip}</span>
                       <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
@@ -1166,11 +1166,11 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                               </div>
 
                               <div className="rounded-xl bg-emerald-50/70 p-4">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
                                   AI-ASSISTED EXTENSION GUIDANCE
                                 </p>
                                 {diag.likely_issue && (
-                                  <p className="mt-1.5 text-xs font-semibold text-emerald-950">
+                                  <p className="mt-1.5 text-xs font-semibold text-emerald-700">
                                     Likely issue: {diag.likely_issue} ({diag.confidence || 'Low'}{' '}
                                     confidence)
                                   </p>
@@ -1187,7 +1187,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                               safeUseNotes.length > 0) && (
                               <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
                                 <div className="rounded-xl bg-stone-50/90 p-4">
-                                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
                                     IMMEDIATE ACTIONS &amp; IPM FIRST
                                   </p>
                                   <ul className="mt-2 space-y-1 text-xs leading-relaxed text-slate-700">
@@ -1261,7 +1261,7 @@ export default function ExtensionPage({ initialSubTab = 'visits' }) {
                                     type="button"
                                     disabled={Boolean(aiActionId)}
                                     onClick={() => updateAiCase(c.id, 'RESOLVED', notesValue)}
-                                    className="rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                                    className="rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50"
                                   >
                                     {aiActionId === c.id + 'RESOLVED'
                                       ? 'Updating...'

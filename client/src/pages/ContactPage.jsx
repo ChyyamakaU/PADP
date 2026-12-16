@@ -189,7 +189,7 @@ export default function ContactPage({ onOpenAskAi }) {
   return (
     <div>
       {/* PAGE HEADER */}
-      <section className="bg-emerald-950 py-14 text-white sm:py-20">
+      <section className="bg-emerald-700 py-14 text-white sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-300">
@@ -223,11 +223,11 @@ export default function ContactPage({ onOpenAskAi }) {
           {/* PADP State Headquarters Featured Card */}
           <div className="mt-8 rounded-2xl border border-stone-200 bg-stone-50 p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-800 text-white">
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-700 text-white">
                 <Building2 className="h-5 w-5" />
               </span>
               <div>
-                <span className="inline-flex rounded-md bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+                <span className="inline-flex rounded-md bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                   {t('contactPage.hqBadge')}
                 </span>
                 <h3 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
@@ -301,7 +301,7 @@ export default function ContactPage({ onOpenAskAi }) {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <h4 className="text-lg font-bold text-slate-900">{office.name}</h4>
-                      <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                      <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                         {office.lgas.length} LGAs
                       </span>
                     </div>
@@ -365,7 +365,7 @@ export default function ContactPage({ onOpenAskAi }) {
               {confirmation ? (
                 <div className="mt-7 space-y-5">
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
-                    <div className="flex items-center gap-2.5 text-emerald-800">
+                    <div className="flex items-center gap-2.5 text-emerald-700">
                       <CheckCircle2 className="h-6 w-6 shrink-0" />
                       <h3 className="text-lg font-bold">
                         {t('contactPage.confirmation.heading')}
@@ -380,7 +380,7 @@ export default function ContactPage({ onOpenAskAi }) {
                       <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                         {t('contactPage.confirmation.refLabel')}
                       </p>
-                      <p className="mt-1 font-mono text-2xl font-bold text-emerald-800">
+                      <p className="mt-1 font-mono text-2xl font-bold text-emerald-700">
                         {confirmation.refCode}
                       </p>
                       <div className="mt-4 grid grid-cols-1 gap-2 text-sm text-slate-600 sm:grid-cols-3">
@@ -584,7 +584,7 @@ export default function ContactPage({ onOpenAskAi }) {
             </div>
 
             {/* Instant Crop Guidance (Ask Ama) Card */}
-            <aside className="rounded-2xl bg-emerald-950 p-6 text-white sm:p-8 lg:col-span-4">
+            <aside className="rounded-2xl bg-emerald-700 p-6 text-white sm:p-8 lg:col-span-4">
               <div className="flex items-center gap-3">
                 <img
                   src="/ama-avatar.jpg"
@@ -609,11 +609,11 @@ export default function ContactPage({ onOpenAskAi }) {
                 onClick={onOpenAskAi}
                 className="mt-6 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-stone-100"
               >
-                <MessageSquare className="h-4 w-4 shrink-0 text-emerald-800" />
+                <MessageSquare className="h-4 w-4 shrink-0 text-emerald-700" />
                 {t('contactPage.amaCard.cta')}
               </button>
 
-              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-800 bg-emerald-900 px-4 py-3 text-xs leading-relaxed text-emerald-100">
+              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-3 text-xs leading-relaxed text-emerald-100">
                 <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
                 <span>{t('contactPage.amaCard.ussdNote')}</span>
               </div>

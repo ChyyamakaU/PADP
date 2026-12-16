@@ -39,7 +39,7 @@ function getProgrammeStatusPill(status) {
   if (key === 'ACTIVE') {
     return {
       label: 'Active',
-      className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+      className: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
     };
   }
   if (key === 'COMPLETED') {
@@ -335,7 +335,7 @@ export default function ProgrammesPage() {
                 onClick={() => setStatusFilter(tab.id)}
                 className={`whitespace-nowrap rounded-lg px-3 py-1.5 transition-colors ${
                   isActive
-                    ? 'bg-emerald-800 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -386,7 +386,7 @@ export default function ProgrammesPage() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span>New Programme</span>
@@ -506,7 +506,7 @@ export default function ProgrammesPage() {
                           enrolled • {attended} attended •{' '}
                           {target > 0 ? `Target: ${target}` : 'Open target'}
                         </span>
-                        <span className="font-semibold text-emerald-800">
+                        <span className="font-semibold text-emerald-700">
                           {target > 0 ? `${progressPct}% of target enrolled` : `${enrolled} enrolled`}
                         </span>
                       </div>

@@ -400,7 +400,7 @@ export default function PublicLayout({
                   aria-current={active ? 'page' : undefined}
                   className={`whitespace-nowrap text-[13px] transition xl:text-[15px] ${
                     active
-                      ? 'font-semibold text-emerald-800'
+                      ? 'font-semibold text-emerald-700'
                       : 'font-medium text-slate-700 hover:text-emerald-700'
                   }`}
                 >
@@ -428,8 +428,8 @@ export default function PublicLayout({
                   aria-pressed={lang === opt.code}
                   className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold transition-colors xl:px-3 ${
                     lang === opt.code
-                      ? 'bg-emerald-800 text-white'
-                      : 'text-slate-700 hover:text-emerald-800'
+                      ? 'bg-emerald-700 text-white'
+                      : 'text-slate-700 hover:text-emerald-700'
                   }`}
                 >
                   {opt.label}
@@ -471,8 +471,8 @@ export default function PublicLayout({
                     aria-current={active ? 'page' : undefined}
                     className={`rounded-xl px-4 py-3 text-base transition ${
                       active
-                        ? 'bg-emerald-50 font-semibold text-emerald-900'
-                        : 'font-medium text-slate-800 hover:bg-white hover:text-emerald-800'
+                        ? 'bg-emerald-50 font-semibold text-emerald-700'
+                        : 'font-medium text-slate-800 hover:bg-white hover:text-emerald-700'
                     }`}
                   >
                     {link.label}
@@ -502,8 +502,8 @@ export default function PublicLayout({
                     aria-pressed={lang === opt.code}
                     className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                       lang === opt.code
-                        ? 'bg-emerald-800 text-white'
-                        : 'text-slate-700 hover:text-emerald-800'
+                        ? 'bg-emerald-700 text-white'
+                        : 'text-slate-700 hover:text-emerald-700'
                     }`}
                   >
                     {opt.label}
@@ -644,7 +644,7 @@ export default function PublicLayout({
         {regReceipt ? (
           <div className="space-y-5">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
-              <div className="flex items-center gap-2.5 text-emerald-800">
+              <div className="flex items-center gap-2.5 text-emerald-700">
                 <CheckCircle2 className="h-6 w-6 shrink-0" />
                 <h3 className="text-lg font-bold">{t('registration.receiptHeading')}</h3>
               </div>
@@ -660,7 +660,7 @@ export default function PublicLayout({
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     {t('registration.referenceIdLabel')}
                   </p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-emerald-800">
+                  <p className="mt-1 font-mono text-2xl font-bold text-emerald-700">
                     {regReceipt.farmer_code}
                   </p>
                 </div>
@@ -687,8 +687,8 @@ export default function PublicLayout({
           </div>
         ) : (
           <form noValidate onSubmit={handlePublicRegister} className="space-y-4">
-            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-950">
-              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-800" />
+            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-700">
+              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
               <span>{t('registration.ussdFallbackNotice')}</span>
             </div>
 
@@ -1070,7 +1070,7 @@ export default function PublicLayout({
       <button
         type="button"
         onClick={onOpenAskAi}
-        className="fixed bottom-5 right-5 z-40 inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-emerald-400/30 bg-emerald-900 py-1.5 pl-2 pr-4 text-white shadow-lg shadow-emerald-950/35 transition-all duration-200 hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
+        className="fixed bottom-5 right-5 z-40 inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-emerald-400/30 bg-emerald-700 py-1.5 pl-2 pr-4 text-white shadow-lg shadow-emerald-700/35 transition-all duration-200 hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
         aria-label={t('floatingAi.ariaLabel')}
       >
         <span className="relative shrink-0">
@@ -1082,7 +1082,7 @@ export default function PublicLayout({
           />
           <span
             aria-hidden="true"
-            className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-400 ring-[1.5px] ring-emerald-900"
+            className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-400 ring-[1.5px] ring-emerald-700"
           />
         </span>
 

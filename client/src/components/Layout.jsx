@@ -31,7 +31,7 @@ export const LEVEL_HIERARCHY_META = {
   1: {
     level: 1,
     badge: 'Level 1 • HQ Admin',
-    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
+    badgeClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-700/15',
     shortScope: 'Statewide (All Zones, Blocks, Cells & Villages)',
     summary:
       'Statewide read/write across all zones, full Org & Audit administration, and statewide farmer verification override.',
@@ -50,7 +50,7 @@ export const LEVEL_HIERARCHY_META = {
   2: {
     level: 2,
     badge: 'Level 2 • Zonal Manager',
-    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
+    badgeClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-700/15',
     shortScope: 'Zone-Scoped (All Blocks, Cells & Villages in Assigned Zone)',
     summary:
       'Zonal oversight across assigned zone; verifies/escalates farmers, creates zonal programmes, and publishes zonal advisories.',
@@ -71,7 +71,7 @@ export const LEVEL_HIERARCHY_META = {
   3: {
     level: 3,
     badge: 'Level 3 • Block Supervisor',
-    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
+    badgeClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-700/15',
     shortScope: 'Block / LGA-Scoped (Primary Frontline Farmer Verifier)',
     summary:
       'Primary frontline farmer verifier for assigned Block/LGA (with Level 2 & Level 1 escalation override); reviews visits, queries, AI cases, and participants.',
@@ -92,7 +92,7 @@ export const LEVEL_HIERARCHY_META = {
   4: {
     level: 4,
     badge: 'Level 4 • VEA',
-    badgeClass: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-700/15',
+    badgeClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-700/15',
     shortScope: 'Cell & Village-Scoped (Submits Pending Registrations)',
     summary:
       'Submits Pending farmer registrations, logs field visits & follow-ups, responds to queries, runs VEA AI cases, and marks attendance; cannot self-verify.',
@@ -202,7 +202,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
       <div className="px-5 pb-4 pt-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-800 text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
               <Sprout className="h-5 w-5" />
             </div>
             <div>
@@ -236,7 +236,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
               aria-current={isActive ? 'page' : undefined}
               className={`group flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors ${
                 isActive
-                  ? 'border border-emerald-200/80 bg-emerald-50 font-semibold text-emerald-900'
+                  ? 'border border-emerald-200/80 bg-emerald-50 font-semibold text-emerald-700'
                   : 'font-medium text-slate-600 hover:bg-stone-100 hover:text-slate-900'
               }`}
             >
@@ -265,7 +265,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
             ) : (
               <span
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-800 ring-2 ring-emerald-200/70"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-700 ring-2 ring-emerald-200/70"
               >
                 {staffInitials}
               </span>
@@ -391,7 +391,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
           </div>
 
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-emerald-800">
+            <h3 className="text-sm font-bold uppercase tracking-wide text-emerald-700">
               What This Account Can Do
             </h3>
             <ul className="mt-3 space-y-2.5 text-[15px] text-slate-800">
@@ -439,7 +439,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-900">{meta.badge}</span>
                       {isCurrent && (
-                        <span className="rounded-full bg-emerald-800 px-2 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-semibold text-white">
                           Your Tier
                         </span>
                       )}

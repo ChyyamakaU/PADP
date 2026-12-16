@@ -3,7 +3,7 @@ const ACCENT_CLASSES = {
   emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-700/15',
   amber: 'bg-stone-100 text-slate-700 ring-stone-400/20',
   sky: 'bg-slate-100 text-slate-700 ring-slate-400/20',
-  violet: 'bg-emerald-50 text-emerald-800 ring-emerald-700/15',
+  violet: 'bg-emerald-50 text-emerald-700 ring-emerald-700/15',
   rose: 'bg-rose-50 text-rose-700 ring-rose-600/15',
 };
 

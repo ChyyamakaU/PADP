@@ -199,10 +199,10 @@ export default function VillageCombobox({
                       onMouseEnter={() => setHighlightedIndex(idx)}
                       className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
                         isSelected
-                          ? 'bg-emerald-800 font-semibold text-white'
+                          ? 'bg-emerald-700 font-semibold text-white'
                           : isHighlighted
-                            ? 'bg-emerald-50 font-medium text-emerald-900'
-                            : 'text-slate-800 hover:bg-emerald-50 hover:text-emerald-900'
+                            ? 'bg-emerald-50 font-medium text-emerald-700'
+                            : 'text-slate-800 hover:bg-emerald-50 hover:text-emerald-700'
                       }`}
                     >
                       <span className="truncate">{option}</span>

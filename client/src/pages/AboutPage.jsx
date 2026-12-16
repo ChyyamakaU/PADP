@@ -252,15 +252,66 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
 
   return (
     <div className="bg-slate-50/60 font-sans text-slate-900">
-      {/* COMPACT ABOUT US HEADER */}
-      <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-950">
-          ABOUT PADP
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-          About Us
-        </h1>
-      </div>
+      {/* INSTITUTIONAL OVERVIEW HEADER */}
+      <section
+        aria-label="Institutional overview"
+        className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-7">
+            <span className="inline-flex items-center rounded-full bg-emerald-50 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 ring-1 ring-inset ring-emerald-700/15">
+              INSTITUTIONAL OVERVIEW • EST. 1985–1987
+            </span>
+            <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+              Strengthening Agriculture &amp; Rural Livelihoods Across Plateau State
+            </h1>
+            <p className="mt-4 text-base leading-relaxed text-slate-600">
+              The Plateau Agricultural Development Programme (PADP) was established to support
+              agricultural production, improve rural farming livelihoods, and strengthen
+              agricultural development across Plateau State, Nigeria. Initiated with a
+              facilitation team in July 1985, full state-level operations commenced in June 1987.
+              Note: The historical planning baseline of ~365,504 farm families represents planning
+              figures and is not the current active farmer population.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
+              <div className="bg-white border border-slate-200/80 rounded-xl p-4">
+                <p className="text-base font-bold text-slate-900">July 1985</p>
+                <p className="mt-1 text-sm leading-snug text-slate-600">
+                  Project Facilitation Team Launched
+                </p>
+              </div>
+              <div className="bg-white border border-slate-200/80 rounded-xl p-4">
+                <p className="text-base font-bold text-slate-900">June 1987</p>
+                <p className="mt-1 text-sm leading-snug text-slate-600">
+                  Full State-Level Operations Commenced
+                </p>
+              </div>
+              <div className="bg-white border border-slate-200/80 rounded-xl p-4">
+                <p className="text-base font-bold text-slate-900">~365,504</p>
+                <p className="mt-1 text-sm leading-snug text-slate-600">
+                  Historical Farm Family Planning Baseline
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-3">
+              <div className="rounded-xl overflow-hidden">
+                <img
+                  src={HERO_IMAGE}
+                  alt={t('aboutPage.heroImageAlt')}
+                  loading="lazy"
+                  className="h-56 w-full object-cover object-center sm:h-64 lg:h-72"
+                />
+              </div>
+              <p className="mt-3 px-1 text-xs font-medium leading-snug text-slate-600">
+                Field extension advisory • Plateau State farming communities
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* INTERACTIVE PILL TAB SWITCHER */}
       <nav
@@ -282,7 +333,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 onClick={() => setActiveTab(tab.id)}
                 className={
                   isActive
-                    ? 'bg-emerald-950 text-white rounded-full px-4 py-2 text-sm font-medium'
+                    ? 'bg-emerald-700 text-white rounded-full px-4 py-2 text-sm font-medium'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 rounded-full px-4 py-2 text-sm font-medium'
                 }
               >
@@ -298,7 +349,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
         <section id="vision-mission" className="bg-slate-50/60 pb-16 sm:pb-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-950">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
               INSTITUTIONAL FOUNDATION
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
@@ -317,7 +368,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 loading="lazy"
                 className="h-64 w-full object-cover object-center sm:h-80"
               />
-              <span className="absolute left-4 top-4 rounded-full bg-emerald-950 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
+              <span className="absolute left-4 top-4 rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
                 3 Zones • 17 LGAs • 8 Demo Farms
               </span>
             </div>
@@ -328,7 +379,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
 
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
             <article className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8">
-              <span className="inline-flex items-center gap-2 rounded-full bg-emerald-950 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
+              <span className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
                 <Eye className="h-4 w-4" />
                 OUR VISION
               </span>
@@ -338,7 +389,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
             </article>
 
             <article className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8">
-              <span className="inline-flex items-center gap-2 rounded-full bg-emerald-950 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
+              <span className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
                 <Target className="h-4 w-4" />
                 OUR MISSION
               </span>
@@ -356,7 +407,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
         <section id="core-mandates" className="bg-slate-50/60 pb-16 sm:pb-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-950 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-white">
+            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-white">
               <Compass className="h-4 w-4" />
               INSTITUTIONAL MANDATE
             </span>
@@ -371,7 +422,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
 
           <div className="mt-8 bg-white border border-slate-200/80 rounded-2xl p-6 lg:p-8">
             <div className="max-w-2xl">
-              <span className="inline-flex rounded-full bg-emerald-950 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+              <span className="inline-flex rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
                 10 MANDATES
               </span>
               <h3 className="mt-3 text-xl font-bold text-slate-900 sm:text-2xl">
@@ -388,7 +439,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                   key={mandate.number}
                   className="bg-white border border-slate-200/80 rounded-xl p-5"
                 >
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-emerald-950 font-mono text-xs font-bold text-white">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-emerald-700 font-mono text-xs font-bold text-white">
                     {mandate.number}
                   </span>
                   <h4 className="mt-3 text-base font-bold leading-snug text-slate-900">
@@ -410,7 +461,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
         <section id="technical-disciplines" className="bg-slate-50/60 pb-16 sm:pb-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-950">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
               {t('aboutPage.disciplinesEyebrow')}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
@@ -438,8 +489,8 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                   onClick={() => setActiveDisciplineId(disc.id)}
                   className={`rounded-xl border border-slate-200/80 px-4 py-2.5 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900/20 ${
                     isActive
-                      ? 'bg-emerald-950 font-semibold text-white'
-                      : 'bg-white font-medium text-slate-700 hover:bg-emerald-950 hover:text-white'
+                      ? 'bg-emerald-700 font-semibold text-white'
+                      : 'bg-white font-medium text-slate-700 hover:bg-emerald-700 hover:text-white'
                   }`}
                 >
                   {disc.name}
@@ -454,10 +505,10 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
               <div className="flex flex-col justify-between lg:col-span-7">
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-950 text-white">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
                       <ActiveDisciplineIcon className="h-5 w-5" />
                     </span>
-                    <span className="inline-flex w-fit items-center rounded-full bg-emerald-950 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                    <span className="inline-flex w-fit items-center rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
                       {t('mission.activeDisciplinePill')}
                     </span>
                   </div>
@@ -477,7 +528,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                     {activeDiscipline.highlights.map((point) => (
                       <li key={point} className="flex items-start gap-2.5">
                         <span
-                          className="mt-0.5 font-bold leading-none text-emerald-950"
+                          className="mt-0.5 font-bold leading-none text-emerald-700"
                           aria-hidden="true"
                         >
                           ✓
@@ -500,7 +551,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                     loading="lazy"
                     className="h-44 w-full object-cover sm:h-48"
                   />
-                  <span className="absolute left-3 top-3 rounded-full bg-emerald-950 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
+                  <span className="absolute left-3 top-3 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
                     {activeDiscipline.name}
                   </span>
                 </div>
@@ -519,7 +570,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                     <a
                       href="/#news"
                       onClick={(e) => handleInternalLink(e, '/#news')}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-emerald-950 transition-colors hover:bg-emerald-950 hover:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-emerald-700 transition-colors hover:bg-emerald-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
                     >
                       {t('mission.readAdvisories')}
                       <ArrowRight className="h-4 w-4" />
@@ -527,7 +578,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                     <a
                       href="/contact"
                       onClick={(e) => handleInternalLink(e, '/contact')}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700 transition-colors hover:bg-emerald-950 hover:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-slate-700 transition-colors hover:bg-emerald-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
                     >
                       {t('mission.findZoneOffice')}
                       <ChevronRight className="h-4 w-4" />
@@ -546,7 +597,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
         <section id="field-reach" className="bg-slate-50/60 pb-16 sm:pb-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-950">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
               {t('coverage.eyebrow')}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
@@ -564,7 +615,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 key={metric.label}
                 className="rounded-xl border border-slate-200/80 bg-white p-5"
               >
-                <p className="text-3xl font-bold text-emerald-950">{metric.value}</p>
+                <p className="text-3xl font-bold text-emerald-700">{metric.value}</p>
                 <h3 className="mt-2 text-base font-bold text-slate-900">{metric.label}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-600">{metric.detail}</p>
               </div>
@@ -582,7 +633,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                   key={node.step}
                   className="flex flex-col rounded-xl border border-slate-200/80 bg-white p-4"
                 >
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-emerald-950 font-mono text-xs font-bold text-white">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-emerald-700 font-mono text-xs font-bold text-white">
                     {node.step}
                   </span>
                   <h4 className="mt-3 text-sm font-bold leading-snug text-slate-900">
@@ -609,14 +660,14 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="text-lg font-bold text-slate-900">{zone.name}</h4>
-                    <span className="shrink-0 rounded-full bg-emerald-950 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    <span className="shrink-0 rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-semibold text-white">
                       {zone.blocks_count} {t('coverage.blocksLabel')}
                     </span>
                   </div>
 
                   {zone.headquarters_town && (
                     <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-slate-600">
-                      <MapPin className="h-4 w-4 shrink-0 text-emerald-950" />
+                      <MapPin className="h-4 w-4 shrink-0 text-emerald-700" />
                       <span>
                         <strong className="font-semibold text-slate-800">
                           {t('coverage.headquartersLabel')}
@@ -657,7 +708,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                   loading="lazy"
                   className="h-full w-full object-cover"
                 />
-                <span className="absolute left-4 top-4 rounded-full bg-emerald-950 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
+                <span className="absolute left-4 top-4 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
                   {t('aboutPage.demoFarmImageBadge')}
                 </span>
               </div>
@@ -685,7 +736,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 </div>
 
                 <div className="mt-5 inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-3 text-xs font-semibold text-slate-900">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-950" />
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" />
                   <span>{t('aboutPage.demoFarmsNote')}</span>
                 </div>
               </div>
@@ -700,7 +751,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
         <section id="wia-partners" className="bg-slate-50/60 pb-16 sm:pb-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-950">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
               WOMEN IN AGRICULTURE
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
@@ -722,7 +773,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                   loading="lazy"
                   className="h-full w-full object-cover"
                 />
-                <span className="absolute left-4 top-4 rounded-full bg-emerald-950 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
+                <span className="absolute left-4 top-4 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">
                   WOMEN IN AGRICULTURE (WIA)
                 </span>
               </div>
@@ -740,7 +791,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 <ul className="mt-5 space-y-3 text-sm text-slate-700 sm:text-[15px]">
                   {WIA_HIGHLIGHTS.map((point) => (
                     <li key={point} className="flex items-start gap-2.5">
-                      <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-emerald-950" />
+                      <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                       <span>{point}</span>
                     </li>
                   ))}
@@ -750,7 +801,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                   <a
                     href="/contact"
                     onClick={(e) => handleInternalLink(e, '/contact')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-950 hover:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
                   >
                     Connect with the WIA Desk
                     <ArrowRight className="h-4 w-4" />
@@ -761,7 +812,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
           </div>
 
           {/* Closing CTA Card */}
-          <div className="mt-14 rounded-3xl border border-slate-200/80 bg-emerald-950 p-8 text-white sm:p-10">
+          <div className="mt-14 rounded-3xl border border-slate-200/80 bg-[#0A3622] p-8 text-white sm:p-10">
             <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
               <div className="max-w-2xl">
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-white">
@@ -779,7 +830,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 <button
                   type="button"
                   onClick={onOpenRegister}
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-6 py-3 text-sm font-semibold text-[#0A3622] transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
                 >
                   <UserPlus className="h-4 w-4 shrink-0" />
                   {t('aboutPage.ctaRegister')}
@@ -787,7 +838,7 @@ export default function AboutPage({ zones = [], onOpenRegister, onNavigate }) {
                 <a
                   href="/contact"
                   onClick={(e) => handleInternalLink(e, '/contact')}
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-emerald-950 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/30 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
                 >
                   {t('aboutPage.ctaContact')}
                 </a>

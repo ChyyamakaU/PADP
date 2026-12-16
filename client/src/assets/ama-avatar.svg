@@ -8,7 +8,7 @@
   <ellipse cx="64" cy="52" rx="28" ry="26" fill="#1c1917" />
 
   <!-- Dark emerald PADP extension polo shirt -->
-  <path d="M22 118 C24 93 40 84 64 84 C88 84 104 93 106 118 Z" fill="#065f46" />
+  <path d="M22 118 C24 93 40 84 64 84 C88 84 104 93 106 118 Z" fill="#047857" />
   <!-- Polo collar -->
   <path d="M48 85 L64 98 L80 85 L75 82 L64 91 L53 82 Z" fill="#047857" />
   <path d="M62 96 L66 96 L66 112 L62 112 Z" fill="#064e3b" />

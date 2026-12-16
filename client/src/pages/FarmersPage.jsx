@@ -627,7 +627,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
     if (key === 'VERIFIED') {
       return {
         label: 'Verified',
-        className: 'bg-emerald-50 text-emerald-800 border border-emerald-200/80',
+        className: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
       };
     }
     if (key === 'REJECTED') {
@@ -669,7 +669,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                 onClick={() => setStatusFilter(tab.id)}
                 className={`whitespace-nowrap rounded-lg px-3 py-1.5 transition-colors ${
                   isActive
-                    ? 'bg-emerald-800 text-white'
+                    ? 'bg-emerald-700 text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -725,7 +725,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
               <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
               <span>Filters</span>
               {activeExtraFilterCount > 0 && (
-                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-800 px-1 text-[10px] font-bold text-white">
+                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold text-white">
                   {activeExtraFilterCount}
                 </span>
               )}
@@ -759,7 +759,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                     type="checkbox"
                     checked={wiaOnly}
                     onChange={(e) => setWiaOnly(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-emerald-800 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-700 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0"
                   />
                 </label>
 
@@ -783,7 +783,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
           <button
             type="button"
             onClick={openRegisterModal}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
           >
             <Plus className="h-4 w-4 shrink-0" />
             <span>Register Farmer</span>
@@ -852,7 +852,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
           displayedFarmers.map((farmer, idx) => {
             const initials = getFarmerInitials(farmer.full_name);
             const avatarTone =
-              idx % 2 === 0 ? 'bg-stone-100 text-slate-700' : 'bg-emerald-50 text-emerald-800';
+              idx % 2 === 0 ? 'bg-stone-100 text-slate-700' : 'bg-emerald-50 text-emerald-700';
             const zoneLabel = cleanZoneName(farmer.zone_name);
             const lgaLabel = getFarmerLga(farmer);
             const statusPill = getStatusPill(farmer.verification_status);
@@ -939,7 +939,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                       }}
                       className={
                         isPending
-                          ? 'rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700'
+                          ? 'rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800'
                           : 'rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-stone-50'
                       }
                     >
@@ -1343,9 +1343,9 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
         >
           <aside className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
             {/* Solid Dark Emerald Drawer Header */}
-            <div className="flex items-start justify-between gap-4 bg-emerald-950 px-6 py-5 text-white">
+            <div className="flex items-start justify-between gap-4 bg-emerald-700 px-6 py-5 text-white">
               <div className="flex min-w-0 items-center gap-3.5">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-sm font-bold text-white">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-sm font-bold text-white">
                   {getFarmerInitials(selectedFarmer.full_name)}
                 </span>
                 <div className="min-w-0">
@@ -1362,7 +1362,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                 type="button"
                 onClick={() => setSelectedFarmer(null)}
                 aria-label="Close farmer details"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-emerald-100 transition-colors hover:bg-emerald-800"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-emerald-100 transition-colors hover:bg-emerald-800"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1381,7 +1381,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                   );
                 })()}
                 {selectedFarmer.is_wia_member && (
-                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
                     WIA Member
                   </span>
                 )}
@@ -1588,7 +1588,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                         }
                         className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors ${
                           verifyForm.verification_status === 'VERIFIED'
-                            ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
+                            ? 'border-emerald-700 bg-emerald-50 text-emerald-700'
                             : 'border-slate-200 bg-white text-slate-600 hover:bg-stone-50'
                         }`}
                       >
@@ -1638,7 +1638,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                     <button
                       type="submit"
                       disabled={verifySubmitting}
-                      className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                      className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                     >
                       {verifySubmitting ? 'Saving...' : 'Save Decision'}
                     </button>
@@ -1655,7 +1655,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                     <button
                       type="button"
                       onClick={() => setSelectedFarmer(null)}
-                      className="rounded-xl bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                      className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
                     >
                       Close
                     </button>

@@ -567,7 +567,7 @@ export default function InteractiveUssdPhone({
                     {phoneState === 'dialer' && dialedNumber.trim() === USSD_SERVICE_CODE && (
                       <span
                         aria-hidden="true"
-                        className="absolute h-14 w-14 animate-ping rounded-full bg-emerald-500/35"
+                        className="absolute h-14 w-14 animate-ping rounded-full bg-emerald-700/35"
                       />
                     )}
                     <button
@@ -604,11 +604,11 @@ export default function InteractiveUssdPhone({
                     <div className="flex max-h-[420px] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/10">
                       <div className="flex items-center justify-between gap-2 bg-stone-50 px-3.5 py-2 shadow-[0_1px_0_0_#e7e5e4]">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-bold tracking-wide text-emerald-800">
+                          <span className="text-[11px] font-bold tracking-wide text-emerald-700">
                             PADP • {USSD_SERVICE_CODE}
                           </span>
                           {isAutoPlaying && (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                               Auto
                             </span>
                           )}
@@ -643,7 +643,7 @@ export default function InteractiveUssdPhone({
                                   onClick={() => handleOptionTap(opt.key)}
                                   className={`group flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition active:scale-[0.98] ${
                                     isHighlighted
-                                      ? 'border-emerald-700 bg-emerald-50 ring-2 ring-emerald-600/25'
+                                      ? 'border-emerald-700 bg-emerald-50 ring-2 ring-emerald-700/25'
                                       : 'border-stone-200 bg-stone-50 hover:border-emerald-700 hover:bg-emerald-50'
                                   }`}
                                 >
@@ -651,7 +651,7 @@ export default function InteractiveUssdPhone({
                                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
                                       {opt.key}
                                     </span>
-                                    <span className="text-[13px] font-semibold leading-snug text-slate-800 group-hover:text-emerald-900">
+                                    <span className="text-[13px] font-semibold leading-snug text-slate-800 group-hover:text-emerald-700">
                                       {opt.label}
                                     </span>
                                   </div>
@@ -690,7 +690,7 @@ export default function InteractiveUssdPhone({
                                         setReplyText(chip);
                                         replyInputRef.current?.focus();
                                       }}
-                                      className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                                      className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
                                     >
                                       {chip}
                                     </button>
@@ -829,8 +829,8 @@ export default function InteractiveUssdPhone({
                 onClick={() => handleQuickJump(feat.key)}
                 className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                   darkBackdrop
-                    ? 'border-emerald-400/25 bg-emerald-900/60 text-emerald-50 hover:border-emerald-300 hover:bg-emerald-800/80'
-                    : 'border-stone-200 bg-white text-slate-700 hover:border-emerald-700 hover:bg-emerald-50 hover:text-emerald-900'
+                    ? 'border-emerald-400/25 bg-emerald-700/60 text-emerald-50 hover:border-emerald-300 hover:bg-emerald-800'
+                    : 'border-stone-200 bg-white text-slate-700 hover:border-emerald-700 hover:bg-emerald-50 hover:text-emerald-700'
                 }`}
               >
                 {feat.label}

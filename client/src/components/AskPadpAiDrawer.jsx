@@ -285,8 +285,8 @@ function ListenPill({ speaking, loadingAudio = false, onToggle, t }) {
       disabled={loadingAudio}
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-75 ${
         speaking
-          ? 'border-emerald-700 bg-emerald-800 text-white'
-          : 'border-stone-200 bg-stone-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900'
+          ? 'border-emerald-700 bg-emerald-700 text-white'
+          : 'border-stone-200 bg-stone-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700'
       }`}
     >
       {loadingAudio ? (
@@ -324,7 +324,7 @@ function DiagnosisCard({
   const t = UI_TEXT[lang] || UI_TEXT.en;
   const confClass =
     diagnosis.confidence === 'High'
-      ? 'bg-emerald-100 text-emerald-900'
+      ? 'bg-emerald-100 text-emerald-700'
       : diagnosis.confidence === 'Medium'
         ? 'bg-stone-200 text-slate-800'
         : 'bg-rose-50 text-rose-800';
@@ -388,7 +388,7 @@ function DiagnosisCard({
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-stone-200 bg-white p-3">
-          <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+          <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
             {t.immediateActionsLabel}
           </p>
           <ul className="mt-2 space-y-1 text-sm text-slate-700">
@@ -399,7 +399,7 @@ function DiagnosisCard({
 
           {nonChemicalFirst.length > 0 && (
             <div className="mt-3 rounded-lg bg-emerald-50/70 p-2.5">
-              <p className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+              <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
                 {t.nonChemicalLabel}
               </p>
               <ul className="mt-1.5 space-y-1 text-sm text-slate-700">
@@ -412,7 +412,7 @@ function DiagnosisCard({
         </div>
 
         <div className="rounded-lg border border-stone-200 bg-white p-3">
-          <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+          <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
             {t.pesticideLabel}
           </p>
           <p className="mt-2 text-xs font-semibold text-slate-600">{t.activeIngredientsLabel}</p>
@@ -439,10 +439,10 @@ function DiagnosisCard({
 
       <div className="mt-3">
         {escalatedCaseRef ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
             <span className="font-semibold">{t.escalated}</span>
-            <span className="rounded-md bg-white px-2 py-0.5 font-mono font-bold text-emerald-900">
+            <span className="rounded-md bg-white px-2 py-0.5 font-mono font-bold text-emerald-700">
               {t.caseRefLabel}: {escalatedCaseRef}
             </span>
           </div>
@@ -451,7 +451,7 @@ function DiagnosisCard({
             type="button"
             onClick={() => setFormOpen(true)}
             disabled={escalating}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 disabled:opacity-60"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
           >
             {t.talkToAgent}
           </button>
@@ -461,7 +461,7 @@ function DiagnosisCard({
             className="mt-2 space-y-3 rounded-xl border border-stone-200 bg-white p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+              <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
                 {t.agentCardTitle}
               </p>
               <button
@@ -555,7 +555,7 @@ function DiagnosisCard({
             </div>
 
             <div className="flex items-start gap-2 rounded-lg bg-emerald-50/70 px-3 py-2 text-xs text-slate-700">
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-800" />
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
               <span>{t.ndpaNotice}</span>
             </div>
 
@@ -1326,12 +1326,12 @@ export default function AskPadpAiDrawer({
       <div className="absolute inset-0 bg-slate-900/40" onClick={handleClose} aria-hidden="true" />
       <aside className="absolute bottom-0 right-0 top-0 flex w-full max-w-[460px] flex-col bg-stone-50 shadow-2xl">
         {/* SOLID DARK EMERALD HEADER — AMA FROM PADP */}
-        <div className="flex items-center justify-between gap-3 bg-emerald-800 px-5 py-4 text-white">
+        <div className="flex items-center justify-between gap-3 bg-emerald-700 px-5 py-4 text-white">
           <div className="flex min-w-0 items-center gap-3">
             <img
               src="/ama-avatar.jpg"
               alt={t.name}
-              className="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-600 bg-stone-100 object-cover object-top"
+              className="h-11 w-11 shrink-0 rounded-full border-2 border-emerald-700 bg-stone-100 object-cover object-top"
             />
             <div className="min-w-0">
               <h2 className="truncate text-base font-bold leading-tight text-white">{t.name}</h2>
@@ -1346,7 +1346,7 @@ export default function AskPadpAiDrawer({
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-xl bg-emerald-900/70 p-2.5 text-white transition-colors hover:bg-emerald-900"
+              className="rounded-xl bg-emerald-700/70 p-2.5 text-white transition-colors hover:bg-emerald-800"
               aria-label={t.resetAria}
               title={t.resetAria}
             >
@@ -1355,7 +1355,7 @@ export default function AskPadpAiDrawer({
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-xl bg-emerald-900/70 p-2.5 text-white transition-colors hover:bg-emerald-900"
+              className="rounded-xl bg-emerald-700/70 p-2.5 text-white transition-colors hover:bg-emerald-800"
               aria-label={t.closeAria}
               title={t.closeAria}
             >
@@ -1380,13 +1380,13 @@ export default function AskPadpAiDrawer({
                   onClick={() => handleSelectPill(key)}
                   className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors sm:text-sm ${
                     isSelected
-                      ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
+                      ? 'border-emerald-700 bg-emerald-50 text-emerald-700'
                       : 'border-stone-200 bg-white text-slate-800 hover:border-emerald-300 hover:bg-emerald-50/40'
                   }`}
                 >
                   <Icon
                     className={`h-3.5 w-3.5 shrink-0 ${
-                      isSelected ? 'text-emerald-800' : 'text-emerald-700'
+                      isSelected ? 'text-emerald-700' : 'text-emerald-700'
                     }`}
                   />
                   <span className="whitespace-nowrap">{label}</span>
@@ -1422,7 +1422,7 @@ export default function AskPadpAiDrawer({
                 <div
                   className={`max-w-[90%] rounded-2xl p-4 ${
                     msg.role === 'user'
-                      ? 'bg-emerald-800 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : 'border border-stone-200 bg-white text-slate-800'
                   }`}
                 >
@@ -1477,7 +1477,7 @@ export default function AskPadpAiDrawer({
             {loading && (
               <div className="flex justify-start">
                 <div className="inline-flex items-center gap-2 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm text-slate-600">
-                  <Loader2 className="h-4 w-4 animate-spin text-emerald-800" />
+                  <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
                   <span>{t.thinking}</span>
                 </div>
               </div>
@@ -1485,12 +1485,12 @@ export default function AskPadpAiDrawer({
 
             {/* Standalone "Talk to an Agent" Success Confirmation */}
             {agentSuccessRef && !agentFormOpen && (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
                   <div>
                     <p className="font-semibold">{t.escalated}</p>
-                    <p className="mt-1 inline-block rounded-md bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-900">
+                    <p className="mt-1 inline-block rounded-md bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-700">
                       {t.caseRefLabel}: {agentSuccessRef}
                     </p>
                   </div>
@@ -1615,7 +1615,7 @@ export default function AskPadpAiDrawer({
                 </div>
 
                 <div className="flex items-start gap-2 rounded-lg bg-emerald-50/70 px-3 py-2 text-xs text-slate-700">
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-800" />
+                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
                   <span>{t.ndpaNotice}</span>
                 </div>
 
@@ -1704,7 +1704,7 @@ export default function AskPadpAiDrawer({
 
           {audioClipDataUrl && (
             <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
                 <Mic className="h-4 w-4 shrink-0 text-emerald-700" />
                 <span>{t.voiceNoteReady}</span>
               </div>
@@ -1714,7 +1714,7 @@ export default function AskPadpAiDrawer({
                   setAudioClipDataUrl('');
                   if (!input.trim()) setJustRecordedVoice(false);
                 }}
-                className="rounded-lg px-2 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                className="rounded-lg px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
               >
                 {t.removeVoiceNote}
               </button>
@@ -1765,7 +1765,7 @@ export default function AskPadpAiDrawer({
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-stone-100 hover:text-emerald-800"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-stone-100 hover:text-emerald-700"
                   aria-label={t.cameraAria}
                   title={t.cameraAria}
                 >
@@ -1777,7 +1777,7 @@ export default function AskPadpAiDrawer({
                   className={`inline-flex h-9 w-9 items-center justify-center rounded-xl transition-colors ${
                     isRecording
                       ? 'animate-pulse bg-red-600 text-white hover:bg-red-700'
-                      : 'text-slate-600 hover:bg-stone-100 hover:text-emerald-800'
+                      : 'text-slate-600 hover:bg-stone-100 hover:text-emerald-700'
                   }`}
                   aria-label={isRecording ? t.micStopAria : t.micAria}
                   title={isRecording ? t.micStopAria : t.micAria}
@@ -1795,7 +1795,7 @@ export default function AskPadpAiDrawer({
                 type="button"
                 onClick={() => sendMessage()}
                 disabled={loading || (!input.trim() && !imageDataUrl && !audioClipDataUrl)}
-                className={`inline-flex items-center justify-center rounded-xl bg-emerald-800 p-2.5 text-white transition-all hover:bg-emerald-900 disabled:opacity-50 ${
+                className={`inline-flex items-center justify-center rounded-xl bg-emerald-700 p-2.5 text-white transition-all hover:bg-emerald-800 disabled:opacity-50 ${
                   justRecordedVoice && (input.trim() || audioClipDataUrl)
                     ? 'ring-2 ring-emerald-400 ring-offset-1'
                     : ''
@@ -1813,7 +1813,7 @@ export default function AskPadpAiDrawer({
             <button
               type="button"
               onClick={handleToggleAgentForm}
-              className="text-xs font-medium text-slate-700 transition-colors hover:text-emerald-800"
+              className="text-xs font-medium text-slate-700 transition-colors hover:text-emerald-700"
             >
               {t.talkToAgent}
             </button>
@@ -1823,7 +1823,7 @@ export default function AskPadpAiDrawer({
           {/* Bottom status micro-copy */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-700" aria-hidden="true" />
               <span>{t.footerLeft}</span>
             </span>
             <span>{t.footerRight}</span>
