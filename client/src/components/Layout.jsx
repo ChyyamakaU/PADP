@@ -224,6 +224,7 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
   });
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState('');
+  const [syncNotice, setSyncNotice] = useState('');
   const [retryingId, setRetryingId] = useState('');
 
   const refreshSyncStats = useCallback(async () => {
@@ -266,9 +267,16 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
   const handleManualSync = async () => {
     setSyncing(true);
     setSyncError('');
+    setSyncNotice('');
     try {
       const result = await syncNow();
       await refreshSyncStats();
+      const duplicateCount = result?.duplicates?.length || result?.duplicateIds?.length || 0;
+      if (duplicateCount > 0) {
+        setSyncNotice(
+          `${duplicateCount} record(s) were already registered and have been removed from the offline queue.`,
+        );
+      }
       if (result?.offline) {
         setSyncError('You are offline. Pending records will sync automatically when internet returns.');
       } else if (result?.networkError) {
@@ -289,9 +297,16 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
   const handleRetryRecord = async (id) => {
     setRetryingId(id);
     setSyncError('');
+    setSyncNotice('');
     try {
       const result = await retryRecord(id);
       await refreshSyncStats();
+      const duplicateCount = result?.duplicates?.length || result?.duplicateIds?.length || 0;
+      if (duplicateCount > 0) {
+        setSyncNotice(
+          `${duplicateCount} record(s) were already registered and have been removed from the offline queue.`,
+        );
+      }
       if (result?.offline) {
         setSyncError(
           'You are offline. The record was moved back to pending and will sync automatically when internet returns.',
@@ -314,9 +329,16 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
   const handleRetryAllFailed = async () => {
     setSyncing(true);
     setSyncError('');
+    setSyncNotice('');
     try {
       const result = await retryFailedRecords();
       await refreshSyncStats();
+      const duplicateCount = result?.duplicates?.length || result?.duplicateIds?.length || 0;
+      if (duplicateCount > 0) {
+        setSyncNotice(
+          `${duplicateCount} record(s) were already registered and have been removed from the offline queue.`,
+        );
+      }
       if (result?.offline) {
         setSyncError(
           'You are offline. Failed records were moved back to pending and will sync automatically when internet returns.',
@@ -713,6 +735,16 @@ export default function Layout({ activeTab, onTabChange, onViewPublic, children 
               </p>
             )}
           </div>
+
+          {syncNotice && (
+            <div
+              className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+              role="status"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <span>{syncNotice}</span>
+            </div>
+          )}
 
           {syncError && (
             <div

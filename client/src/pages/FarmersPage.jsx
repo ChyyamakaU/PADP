@@ -32,6 +32,10 @@ import {
   validateOfficerRegistrationField,
   validateOfficerRegistrationForm,
 } from '../utils/farmerRegistrationValidation.js';
+import {
+  formatAlreadyRegisteredNotice,
+  isAlreadyRegisteredError,
+} from '../lib/farmerNormalization';
 
 const INITIAL_REGISTER_FORM = {
   full_name: '',
@@ -526,6 +530,12 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
       setRegisterOpen(false);
       await loadFarmers();
     } catch (err) {
+      if (isAlreadyRegisteredError(err)) {
+        setRegisterFieldErrors({});
+        setRegisterError(formatAlreadyRegisteredNotice(err));
+        return;
+      }
+
       const serverErrors = extractServerFieldErrors(err);
       if (Object.keys(serverErrors).length > 0) {
         setRegisterFieldErrors(serverErrors);

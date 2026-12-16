@@ -1,6 +1,12 @@
 import { query, withTransaction } from '../config/db.js';
 import { logAudit } from '../middleware/audit.js';
 import { generateFarmerCode, normalizeNigerianPhone } from '../utils/codes.js';
+import {
+  createAlreadyRegisteredError,
+  findDuplicateFarmer,
+  normalizeFullName,
+  normalizePhoneNumber,
+} from '../utils/farmerNormalization.js';
 import { createHttpError } from '../utils/scope.js';
 import { validateVillageForLga } from '../data/plateauVillages.js';
 
@@ -42,6 +48,8 @@ export async function createPublicFarmerRegistration(
     };
     throw err;
   }
+  const matchPhone = normalizePhoneNumber(body.phone_number);
+  const normalizedName = normalizeFullName(body.full_name);
 
   const blockId =
     body.block_id !== undefined && body.block_id !== null && body.block_id !== ''
@@ -70,6 +78,15 @@ export async function createPublicFarmerRegistration(
       if (existingRes.rowCount > 0) {
         return existingRes.rows[0];
       }
+    }
+
+    // Duplicate identity: normalized phone AND normalized full name already exist.
+    const duplicateFarmer = await findDuplicateFarmer(client, {
+      normalizedPhone: matchPhone,
+      normalizedName,
+    });
+    if (duplicateFarmer) {
+      throw createAlreadyRegisteredError(duplicateFarmer);
     }
 
     const zoneRes = await client.query('SELECT id, name FROM zones WHERE id = $1 LIMIT 1', [
@@ -126,9 +143,10 @@ export async function createPublicFarmerRegistration(
     const canonicalVillageName = villageValidation.canonicalName;
 
     // Privacy-preserving duplicate check (never expose existing farmer name or code)
-    const dupPhone = await client.query('SELECT 1 FROM farmers WHERE phone = $1 LIMIT 1', [
-      normalizedPhone,
-    ]);
+    const dupPhone = await client.query(
+      'SELECT id, farmer_code FROM farmers WHERE phone = $1 OR padp_normalize_phone(phone) = $2 LIMIT 1',
+      [normalizedPhone, matchPhone],
+    );
     if (dupPhone.rowCount > 0) {
       const err = createHttpError(
         409,
@@ -162,7 +180,7 @@ export async function createPublicFarmerRegistration(
          'WEB_PUBLIC', 'PENDING', FALSE,
          COALESCE($10::uuid, gen_random_uuid()), COALESCE($11::timestamptz, NOW()), NOW(), $12
        )
-       ON CONFLICT (client_uuid) DO NOTHING
+       ON CONFLICT DO NOTHING
        RETURNING id, farmer_code, verification_status, client_uuid, captured_at, synced_at, sync_source`,
       [
         farmerCode,
@@ -181,15 +199,41 @@ export async function createPublicFarmerRegistration(
     );
 
     if (insertRes.rowCount === 0) {
-      const existingRes = await client.query(
-        `SELECT id, farmer_code, verification_status, client_uuid, captured_at, synced_at, sync_source
-         FROM farmers
-         WHERE client_uuid = $1
-         LIMIT 1`,
-        [effectiveClientUuid],
+      if (effectiveClientUuid) {
+        const existingRes = await client.query(
+          `SELECT id, farmer_code, verification_status, client_uuid, captured_at, synced_at, sync_source
+           FROM farmers
+           WHERE client_uuid = $1
+           LIMIT 1`,
+          [effectiveClientUuid],
+        );
+        if (existingRes.rowCount > 0) {
+          return existingRes.rows[0];
+        }
+      }
+
+      // A concurrent insert may have won the race on normalized identity.
+      const duplicateOnConflict = await findDuplicateFarmer(client, {
+        normalizedPhone: matchPhone,
+        normalizedName,
+      });
+      if (duplicateOnConflict) {
+        throw createAlreadyRegisteredError(duplicateOnConflict);
+      }
+
+      const phoneOnConflict = await client.query(
+        'SELECT id, farmer_code FROM farmers WHERE phone = $1 OR padp_normalize_phone(phone) = $2 LIMIT 1',
+        [normalizedPhone, matchPhone],
       );
-      if (existingRes.rowCount > 0) {
-        return existingRes.rows[0];
+      if (phoneOnConflict.rowCount > 0) {
+        const err = createHttpError(
+          409,
+          'This phone number is already registered with PADP. Please contact your nearest Zonal Office or Village Extension Agent for assistance.',
+        );
+        err.fieldErrors = {
+          phone_number: 'This phone number is already registered with PADP',
+        };
+        throw err;
       }
       throw createHttpError(409, 'This registration has already been received.');
     }

@@ -1,4 +1,5 @@
 import { API_BASE_URL, getToken } from '../api/client.js';
+import { normalizeFullName, normalizePhoneNumber } from './farmerNormalization';
 
 export type OutboxRecordType = 'farmer_registration' | 'field_visit';
 export type OutboxRecordStatus = 'pending' | 'failed';
@@ -29,13 +30,22 @@ export interface FailedSyncItem {
   error: string;
 }
 
+export interface DuplicateSyncItem {
+  id: string;
+  status: 'already_registered' | string;
+  existingRegistrationId?: string | null;
+}
+
 export interface SyncResult {
   syncedIds: string[];
+  duplicateIds: string[];
+  duplicates: DuplicateSyncItem[];
   failedItems: FailedSyncItem[];
   offline?: boolean;
   networkError?: string;
   syncedCount?: number;
   failedCount?: number;
+  duplicateCount?: number;
 }
 
 const DB_NAME = 'padp_offline_outbox';
@@ -188,6 +198,33 @@ export async function enqueueRecord(
   payload: Record<string, any>,
   options: EnqueueOptions = {},
 ): Promise<OutboxRecord> {
+  if (type === 'farmer_registration') {
+    const phone = normalizePhoneNumber(payload?.phone_number ?? payload?.phone);
+    const fullName = normalizeFullName(payload?.full_name ?? payload?.fullName);
+    if (phone && fullName) {
+      const pending = await getPendingRecords();
+      const duplicate = pending.find((existing) => {
+        if (existing.type !== 'farmer_registration') return false;
+        const existingPhone = normalizePhoneNumber(
+          existing.payload?.phone_number ?? existing.payload?.phone,
+        );
+        const existingName = normalizeFullName(
+          existing.payload?.full_name ?? existing.payload?.fullName,
+        );
+        return existingPhone === phone && existingName === fullName;
+      });
+      if (duplicate) {
+        const error = new Error('Already saved in your offline queue') as Error & {
+          code?: string;
+          existingRecord?: OutboxRecord;
+        };
+        error.code = 'DUPLICATE_OFFLINE_QUEUE';
+        error.existingRecord = duplicate;
+        throw error;
+      }
+    }
+  }
+
   const now = new Date().toISOString();
   const record: OutboxRecord = {
     id: options.id || createClientUuid(),
@@ -228,7 +265,14 @@ export async function getQueueStats(): Promise<QueueStats> {
   };
 }
 
-async function postBatch(records: OutboxRecord[]): Promise<{ syncedIds: string[]; failedItems: FailedSyncItem[] }> {
+async function postBatch(
+  records: OutboxRecord[],
+): Promise<{
+  syncedIds: string[];
+  duplicateIds: string[];
+  duplicates: DuplicateSyncItem[];
+  failedItems: FailedSyncItem[];
+}> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
@@ -262,8 +306,26 @@ async function postBatch(records: OutboxRecord[]): Promise<{ syncedIds: string[]
     throw error;
   }
 
+  const duplicateIds = Array.isArray(data?.duplicateIds)
+    ? data.duplicateIds.map(String)
+    : [];
+  const duplicates: DuplicateSyncItem[] = Array.isArray(data?.duplicates)
+    ? data.duplicates
+        .filter((entry: any) => entry && typeof entry.id === 'string')
+        .map((entry: any) => ({
+          id: String(entry.id),
+          status: String(entry.status || 'already_registered'),
+          existingRegistrationId:
+            entry.existingRegistrationId !== undefined
+              ? entry.existingRegistrationId
+              : null,
+        }))
+    : [];
+
   return {
     syncedIds: Array.isArray(data?.syncedIds) ? data.syncedIds.map(String) : [],
+    duplicateIds,
+    duplicates,
     failedItems: Array.isArray(data?.failedItems) ? data.failedItems : [],
   };
 }
@@ -275,15 +337,34 @@ async function postBatch(records: OutboxRecord[]): Promise<{ syncedIds: string[]
  */
 export async function syncNow(): Promise<SyncResult> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return { syncedIds: [], failedItems: [], offline: true, syncedCount: 0, failedCount: 0 };
+    return {
+      syncedIds: [],
+      duplicateIds: [],
+      duplicates: [],
+      failedItems: [],
+      offline: true,
+      syncedCount: 0,
+      failedCount: 0,
+      duplicateCount: 0,
+    };
   }
 
   const pending = await getPendingRecords();
   if (pending.length === 0) {
-    return { syncedIds: [], failedItems: [], syncedCount: 0, failedCount: 0 };
+    return {
+      syncedIds: [],
+      duplicateIds: [],
+      duplicates: [],
+      failedItems: [],
+      syncedCount: 0,
+      failedCount: 0,
+      duplicateCount: 0,
+    };
   }
 
   const allSyncedIds: string[] = [];
+  const allDuplicateIds: string[] = [];
+  const allDuplicates: DuplicateSyncItem[] = [];
   const allFailedItems: FailedSyncItem[] = [];
   let networkFailureMessage: string | undefined;
 
@@ -292,6 +373,22 @@ export async function syncNow(): Promise<SyncResult> {
     try {
       const data = await postBatch(batch);
       const syncedSet = new Set(data.syncedIds);
+      const duplicateMap = new Map<string, DuplicateSyncItem>();
+      for (const id of data.duplicateIds) {
+        duplicateMap.set(id, {
+          id,
+          status: 'already_registered',
+          existingRegistrationId: null,
+        });
+      }
+      for (const item of data.duplicates) {
+        duplicateMap.set(item.id, item);
+      }
+      for (const id of data.duplicateIds) {
+        if (!syncedSet.has(id)) {
+          syncedSet.add(id);
+        }
+      }
       const failedMap = new Map<string, string>();
       for (const item of data.failedItems) {
         if (item && typeof item.id === 'string') {
@@ -304,6 +401,11 @@ export async function syncNow(): Promise<SyncResult> {
         if (syncedSet.has(record.id)) {
           await deleteRecord(record.id);
           allSyncedIds.push(record.id);
+          if (duplicateMap.has(record.id)) {
+            const duplicate = duplicateMap.get(record.id)!;
+            allDuplicateIds.push(record.id);
+            allDuplicates.push(duplicate);
+          }
         } else if (failedMap.has(record.id)) {
           const errorMessage = failedMap.get(record.id) || 'Sync failed for this record.';
           await writeRecord({
@@ -364,17 +466,27 @@ export async function syncNow(): Promise<SyncResult> {
 
   return {
     syncedIds: allSyncedIds,
+    duplicateIds: allDuplicateIds,
+    duplicates: allDuplicates,
     failedItems: allFailedItems,
     ...(networkFailureMessage ? { networkError: networkFailureMessage } : {}),
     syncedCount: allSyncedIds.length,
     failedCount: allFailedItems.length,
+    duplicateCount: allDuplicateIds.length,
   };
 }
 
 export async function retryRecord(id: string): Promise<SyncResult & { missing?: boolean }> {
   const record = await readRecord(id);
   if (!record) {
-    return { syncedIds: [], failedItems: [], missing: true };
+    return {
+      syncedIds: [],
+      duplicateIds: [],
+      duplicates: [],
+      failedItems: [],
+      duplicateCount: 0,
+      missing: true,
+    };
   }
   const { lastError: _lastError, ...rest } = record;
   await writeRecord({ ...rest, status: 'pending' });

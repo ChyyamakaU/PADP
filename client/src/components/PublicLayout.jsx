@@ -35,6 +35,10 @@ import {
   enqueueRecord,
   getOfflineReference,
 } from '../lib/offlineSync';
+import {
+  formatAlreadyRegisteredNotice,
+  isAlreadyRegisteredError,
+} from '../lib/farmerNormalization';
 
 const INITIAL_REG_FORM = {
   full_name: '',
@@ -315,10 +319,22 @@ export default function PublicLayout({
     const capturedAt = new Date().toISOString();
 
     const queueOfflineRegistration = async () => {
-      const record = await enqueueRecord('farmer_registration', payload, {
-        id: clientUuid,
-        capturedAt,
-      });
+      let record;
+      try {
+        record = await enqueueRecord('farmer_registration', payload, {
+          id: clientUuid,
+          capturedAt,
+        });
+      } catch (queueErr) {
+        if (queueErr?.code === 'DUPLICATE_OFFLINE_QUEUE') {
+          setRegReceipt(null);
+          setRegError(
+            'Already saved in your offline queue: this farmer registration is already waiting to sync from this device.',
+          );
+          return;
+        }
+        throw queueErr;
+      }
       setRegReceipt({
         offline: true,
         farmer_code: getOfflineReference(record),
@@ -359,6 +375,12 @@ export default function PublicLayout({
         } catch (queueErr) {
           setRegError(queueErr.message || t('registration.fallbackSubmitError'));
         }
+        return;
+      }
+
+      if (isAlreadyRegisteredError(err)) {
+        setRegFieldErrors({});
+        setRegError(formatAlreadyRegisteredNotice(err));
         return;
       }
 

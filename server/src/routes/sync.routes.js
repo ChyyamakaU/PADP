@@ -51,12 +51,23 @@ async function processFarmerRegistration(item, ipAddress) {
     throw new Error(details || 'Invalid farmer registration payload');
   }
 
-  await createPublicFarmerRegistration(value, {
-    ipAddress,
-    clientUuid: item.id,
-    capturedAt: item.capturedAt,
-    syncSource: 'offline_queue',
-  });
+  try {
+    await createPublicFarmerRegistration(value, {
+      ipAddress,
+      clientUuid: item.id,
+      capturedAt: item.capturedAt,
+      syncSource: 'offline_queue',
+    });
+    return { status: 'synced' };
+  } catch (error) {
+    if (error?.code === 'ALREADY_REGISTERED') {
+      return {
+        status: 'already_registered',
+        existingRegistrationId: error.existingRegistrationId ?? null,
+      };
+    }
+    throw error;
+  }
 }
 
 async function processFieldVisit(item, user, ipAddress) {
@@ -91,6 +102,8 @@ router.post('/batch', optionalAuthenticate, async (req, res, next) => {
     }
 
     const syncedIds = [];
+    const duplicateIds = [];
+    const duplicates = [];
     const failedItems = [];
     const ipAddress = getClientIp(req);
 
@@ -107,8 +120,9 @@ router.post('/batch', optionalAuthenticate, async (req, res, next) => {
 
       const item = parsed.data;
       try {
+        let result = { status: 'synced' };
         if (item.type === 'farmer_registration') {
-          await processFarmerRegistration(item, ipAddress);
+          result = await processFarmerRegistration(item, ipAddress);
         } else if (item.type === 'field_visit') {
           if (!req.user) {
             throw new Error('Authentication required to sync field visit records');
@@ -117,7 +131,18 @@ router.post('/batch', optionalAuthenticate, async (req, res, next) => {
         } else {
           throw new Error(`Unsupported sync item type: ${item.type}`);
         }
-        syncedIds.push(item.id);
+
+        if (result?.status === 'already_registered') {
+          duplicateIds.push(item.id);
+          duplicates.push({
+            id: item.id,
+            status: 'already_registered',
+            existingRegistrationId: result.existingRegistrationId ?? null,
+          });
+          syncedIds.push(item.id);
+        } else {
+          syncedIds.push(item.id);
+        }
       } catch (error) {
         failedItems.push({
           id: item.id,
@@ -126,7 +151,7 @@ router.post('/batch', optionalAuthenticate, async (req, res, next) => {
       }
     }
 
-    return res.json({ syncedIds, failedItems });
+    return res.json({ syncedIds, duplicateIds, duplicates, failedItems });
   } catch (error) {
     return next(error);
   }

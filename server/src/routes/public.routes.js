@@ -205,6 +205,13 @@ router.post(
         verification_status: created.verification_status,
       });
     } catch (error) {
+      if (error?.code === 'ALREADY_REGISTERED') {
+        return res.status(409).json({
+          code: 'ALREADY_REGISTERED',
+          message: 'A farmer with this name and phone number is already registered.',
+          existingRegistrationId: error.existingRegistrationId ?? null,
+        });
+      }
       if (error?.fieldErrors) {
         return res.status(error.status || 400).json({
           message: error.message,

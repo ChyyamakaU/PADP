@@ -3,6 +3,44 @@
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
+-- Normalization helpers used for duplicate farmer identity guards.
+CREATE OR REPLACE FUNCTION padp_normalize_phone(raw TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  WITH cleaned AS (
+    SELECT regexp_replace(COALESCE(raw, ''), '[[:space:]().-]', '', 'g') AS compact
+  ),
+  stripped AS (
+    SELECT
+      compact,
+      CASE
+        WHEN compact LIKE '+234%' THEN substr(compact, 5)
+        WHEN compact LIKE '00234%' THEN substr(compact, 6)
+        WHEN compact LIKE '234%' THEN substr(compact, 4)
+        ELSE compact
+      END AS local
+    FROM cleaned
+  )
+  SELECT CASE
+    WHEN local ~ '^0[789][01][0-9]{8}$' THEN local
+    WHEN local ~ '^[789][01][0-9]{8}$' THEN '0' || local
+    WHEN compact ~ '^0[789][01][0-9]{8}$' THEN compact
+    WHEN compact ~ '^[789][01][0-9]{8}$' THEN '0' || compact
+    ELSE compact
+  END
+  FROM stripped;
+$$;
+
+CREATE OR REPLACE FUNCTION padp_normalize_name(raw TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT lower(btrim(regexp_replace(COALESCE(raw, ''), '[[:space:]]+', ' ', 'g')));
+$$;
+
 -- 1. Headquarters Departments
 CREATE TABLE IF NOT EXISTS departments (
   id SERIAL PRIMARY KEY,
@@ -261,6 +299,8 @@ CREATE INDEX IF NOT EXISTS idx_users_cell_id ON users (cell_id);
 CREATE INDEX IF NOT EXISTS idx_users_department_id ON users (department_id);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_farmers_phone_unique ON farmers (phone);
+CREATE UNIQUE INDEX IF NOT EXISTS farmers_normalized_phone_name_key
+  ON farmers (padp_normalize_phone(phone), padp_normalize_name(full_name));
 CREATE INDEX IF NOT EXISTS idx_farmers_zone_id ON farmers (zone_id);
 CREATE INDEX IF NOT EXISTS idx_farmers_block_id ON farmers (block_id);
 CREATE INDEX IF NOT EXISTS idx_farmers_cell_id ON farmers (cell_id);

@@ -5,6 +5,12 @@ import { authenticate, requireLevels } from '../middleware/auth.js';
 import { getClientIp, logAudit } from '../middleware/audit.js';
 import { validateBody } from '../middleware/validate.js';
 import { generateFarmerCode, normalizeNigerianPhone } from '../utils/codes.js';
+import {
+  createAlreadyRegisteredError,
+  findDuplicateFarmer,
+  normalizeFullName,
+  normalizePhoneNumber,
+} from '../utils/farmerNormalization.js';
 import { isLevel } from '../utils/roles.js';
 import {
   applyGeoScope,
@@ -158,6 +164,8 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
         },
       });
     }
+    const matchPhone = normalizePhoneNumber(body.phone);
+    const normalizedName = normalizeFullName(body.full_name);
 
     const targetZoneId = body.zone_id ?? (!isLevel(req.user, 1) ? req.user.zone_id : null);
     if (!targetZoneId) {
@@ -221,9 +229,18 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
         village_id: targetVillageId,
       });
 
+      // Duplicate identity: normalized phone AND normalized full name already exist.
+      const duplicateFarmer = await findDuplicateFarmer(client, {
+        normalizedPhone: matchPhone,
+        normalizedName,
+      });
+      if (duplicateFarmer) {
+        throw createAlreadyRegisteredError(duplicateFarmer);
+      }
+
       const dupPhone = await client.query(
-        'SELECT id, farmer_code FROM farmers WHERE phone = $1 LIMIT 1',
-        [normalizedPhone],
+        'SELECT id, farmer_code FROM farmers WHERE phone = $1 OR padp_normalize_phone(phone) = $2 LIMIT 1',
+        [normalizedPhone, matchPhone],
       );
       if (dupPhone.rowCount > 0) {
         const err = createHttpError(
@@ -307,7 +324,7 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
            $16, $17, $18, $19, FALSE,
            COALESCE($20::uuid, gen_random_uuid()), COALESCE($21::timestamptz, NOW()), NOW(), 'online'
          )
-         ON CONFLICT (client_uuid) DO NOTHING
+         ON CONFLICT DO NOTHING
          RETURNING id`,
         [
           farmerCode,
@@ -335,13 +352,40 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
       );
 
       if (insertRes.rowCount === 0) {
-        const existingRes = await client.query(
-          `SELECT ${FARMER_SELECT} ${FARMER_JOINS} WHERE f.client_uuid = $1 LIMIT 1`,
-          [clientUuid],
-        );
-        if (existingRes.rowCount > 0) {
-          return existingRes.rows[0];
+        if (clientUuid) {
+          const existingRes = await client.query(
+            `SELECT ${FARMER_SELECT} ${FARMER_JOINS} WHERE f.client_uuid = $1 LIMIT 1`,
+            [clientUuid],
+          );
+          if (existingRes.rowCount > 0) {
+            return existingRes.rows[0];
+          }
         }
+
+        // A concurrent insert may have won the race on normalized identity.
+        const duplicateOnConflict = await findDuplicateFarmer(client, {
+          normalizedPhone: matchPhone,
+          normalizedName,
+        });
+        if (duplicateOnConflict) {
+          throw createAlreadyRegisteredError(duplicateOnConflict);
+        }
+
+        const phoneOnConflict = await client.query(
+          'SELECT id, farmer_code FROM farmers WHERE phone = $1 OR padp_normalize_phone(phone) = $2 LIMIT 1',
+          [normalizedPhone, matchPhone],
+        );
+        if (phoneOnConflict.rowCount > 0) {
+          const err = createHttpError(
+            409,
+            `A farmer with phone ${normalizedPhone} is already registered (${phoneOnConflict.rows[0].farmer_code})`,
+          );
+          err.fieldErrors = {
+            phone: `Phone ${normalizedPhone} is already registered (${phoneOnConflict.rows[0].farmer_code})`,
+          };
+          throw err;
+        }
+
         const err = createHttpError(409, 'This farmer registration has already been received.');
         throw err;
       }
@@ -377,6 +421,13 @@ router.post('/', authenticate, validateOfficerFarmerRegistration, async (req, re
 
     return res.status(201).json({ farmer: createdFarmer });
   } catch (error) {
+    if (error?.code === 'ALREADY_REGISTERED') {
+      return res.status(409).json({
+        code: 'ALREADY_REGISTERED',
+        message: 'A farmer with this name and phone number is already registered.',
+        existingRegistrationId: error.existingRegistrationId ?? null,
+      });
+    }
     if (error?.fieldErrors) {
       return res.status(error.status || 400).json({
         message: error.message,
