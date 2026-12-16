@@ -94,7 +94,7 @@ export default function LoginPage({ onBackToPublic }) {
             <button
               type="button"
               onClick={onBackToPublic}
-              className="btn-secondary min-h-[42px] px-4 py-2 text-sm"
+              className="btn-secondary min-h-[42px] border border-slate-900 px-4 py-2 text-sm hover:border-slate-900 hover:bg-slate-50 focus:border-slate-900 focus:outline-none focus:ring-0 focus:ring-offset-0 active:border-slate-900 active:bg-slate-100"
             >
               <ArrowLeft className="h-4 w-4 text-padp-600" />
               Back to PADP Public Website
@@ -102,11 +102,11 @@ export default function LoginPage({ onBackToPublic }) {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-3xl border border-slate-900 bg-white shadow-sm">
           {/* Top Brand Banner */}
           <div className="bg-padp-700 px-7 py-6 text-white sm:px-9">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-slate-900/30">
                 <Sprout className="h-6 w-6" />
               </div>
               <div>
@@ -154,8 +154,8 @@ export default function LoginPage({ onBackToPublic }) {
                     onClick={() => handleDemoSignIn(account)}
                     disabled={isDisabled}
                     aria-busy={isBusy}
-                    className={`flex flex-col rounded-2xl border border-stone-200 bg-white p-4 text-left transition hover:border-emerald-700/40 hover:bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-700/30 disabled:cursor-not-allowed ${
-                      isBusy ? 'bg-emerald-50/60' : ''
+                    className={`flex flex-col rounded-2xl border border-slate-900 bg-white p-4 text-left transition hover:border-slate-900 hover:bg-slate-50 focus:border-slate-900 focus:outline-none focus:ring-0 focus:ring-offset-0 active:border-slate-900 active:bg-slate-100 disabled:cursor-not-allowed ${
+                      isBusy ? 'bg-slate-50' : ''
                     } ${isDisabled && !isBusy ? 'opacity-60' : ''}`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -196,7 +196,7 @@ export default function LoginPage({ onBackToPublic }) {
                 setError('');
               }}
               aria-expanded={showManualLogin}
-              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-semibold text-emerald-800 transition hover:text-emerald-900 hover:underline"
+              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-900 px-3 py-2 text-sm font-semibold text-slate-900 transition hover:border-slate-900 hover:bg-slate-50 focus:border-slate-900 focus:outline-none focus:ring-0 focus:ring-offset-0 active:border-slate-900 active:bg-slate-100"
             >
               <UserCheck className="h-4 w-4 shrink-0" />
               <span>
@@ -226,7 +226,7 @@ export default function LoginPage({ onBackToPublic }) {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="Enter your PADP email address"
-                      className="input-field pl-11"
+                      className="input-field rounded-xl border border-slate-900 pl-11 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 focus:ring-offset-0 active:border-slate-900"
                     />
                   </div>
                 </div>
@@ -248,7 +248,7 @@ export default function LoginPage({ onBackToPublic }) {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="input-field pl-11"
+                      className="input-field rounded-xl border border-slate-900 pl-11 hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 focus:ring-offset-0 active:border-slate-900"
                     />
                   </div>
                 </div>
@@ -256,7 +256,7 @@ export default function LoginPage({ onBackToPublic }) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn-primary w-full text-base"
+                  className="btn-primary w-full border border-slate-900 text-base hover:border-slate-900 focus:border-slate-900 focus:outline-none focus:ring-0 focus:ring-offset-0 active:border-slate-900"
                 >
                   {submitting ? 'Signing in...' : 'Sign In to PADP Staff Portal'}
                   {!submitting && <ArrowRight className="h-5 w-5" />}
