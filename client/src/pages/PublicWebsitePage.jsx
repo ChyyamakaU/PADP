@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import InteractiveUssdPhone, { USSD_SERVICE_CODE } from '../components/InteractiveUssdPhone.jsx';
+import FadeInSection from '../components/FadeInSection.jsx';
 import { api } from '../api/client.js';
 
 const HERO_SLIDES = [
@@ -630,7 +631,8 @@ export default function PublicWebsitePage({
       )}
 
       {/* CONCISE ABOUT PADP SUMMARY */}
-      <section id="mission" className="scroll-mt-24 bg-white">
+      <FadeInSection>
+        <section id="mission" className="scroll-mt-24 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             {/* Left Column — Concise Institutional Overview */}
@@ -678,10 +680,12 @@ export default function PublicWebsitePage({
             </div>
           </div>
         </div>
-      </section>
+        </section>
+      </FadeInSection>
 
       {/* QUICK ACCESS — INTERACTIVE TWO-COLUMN SPLIT SELECTOR */}
-      <section className="bg-stone-50 py-14 sm:py-16">
+      <FadeInSection>
+        <section className="bg-stone-50 py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
@@ -823,10 +827,12 @@ export default function PublicWebsitePage({
             </div>
           </div>
         </div>
-      </section>
+        </section>
+      </FadeInSection>
 
       {/* FILTERABLE NEWS & UPDATES — CLEAN 3-CARD IMAGE PREVIEW (SUPPORTS #news & #advisories) */}
-      <section id="news" className="scroll-mt-24 bg-white">
+      <FadeInSection>
+        <section id="news" className="scroll-mt-24 bg-white">
         <span id="advisories" className="scroll-mt-24" aria-hidden="true" />
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
           <div className="max-w-2xl">
@@ -981,10 +987,12 @@ export default function PublicWebsitePage({
             </div>
           )}
         </div>
-      </section>
+        </section>
+      </FadeInSection>
 
       {/* ACTIVE & UPCOMING PROGRAMMES — ALIGNED 3-CARD GRID + ARROW PAGINATION */}
-      <section id="programmes" className="scroll-mt-24 bg-stone-50 py-16 sm:py-20">
+      <FadeInSection>
+        <section id="programmes" className="scroll-mt-24 bg-stone-50 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
@@ -1103,7 +1111,8 @@ export default function PublicWebsitePage({
             )}
           </div>
         </div>
-      </section>
+        </section>
+      </FadeInSection>
 
       {/* COMPACT, FLAT SOLID-COLOR USSD SECTION FOR BASIC NON-INTERNET PHONES */}
       <section id="ussd" className="scroll-mt-20 bg-white px-4 py-14 sm:px-6 lg:py-16">
