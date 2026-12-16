@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS farmers (
   full_name VARCHAR(150) NOT NULL,
   phone VARCHAR(30) NOT NULL,
   gender VARCHAR(20) NOT NULL DEFAULT 'Not Specified'
-    CHECK (gender IN ('Male', 'Female', 'Not Specified')),
+    CHECK (gender IN ('Male', 'Female', 'Not Specified', 'Prefer not to say')),
   is_wia_member BOOLEAN NOT NULL DEFAULT FALSE,
   farmer_group VARCHAR(150),
   is_contact_farmer BOOLEAN NOT NULL DEFAULT FALSE,

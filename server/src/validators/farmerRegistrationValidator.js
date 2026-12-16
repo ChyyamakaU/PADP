@@ -6,7 +6,7 @@ export const VILLAGE_PATTERN = /^(?!\d+$)[A-Za-z0-9\s.,'-]+$/;
 export const CROPS_PATTERN = /^(?=.*[A-Za-z])[A-Za-z0-9\s,/'&()-]+$/;
 export const GROUP_PATTERN = /^(?!\d+$)[A-Za-z0-9\s.,'&()-]+$/;
 
-export const VALID_GENDERS = ['Male', 'Female', 'Not Specified'];
+export const VALID_GENDERS = ['Male', 'Female', 'Not Specified', 'Prefer not to say'];
 
 const fullNameField = Joi.string()
   .trim()
@@ -42,7 +42,7 @@ const genderField = Joi.string()
   .valid(...VALID_GENDERS)
   .default('Not Specified')
   .messages({
-    'any.only': 'Select a valid gender option (Male, Female, or Not Specified)',
+    'any.only': 'Select a valid gender option (Female, Male, or Prefer not to say)',
   });
 
 const primaryCropsField = Joi.string()

@@ -36,7 +36,7 @@ import {
 const INITIAL_REGISTER_FORM = {
   full_name: '',
   phone: '',
-  gender: 'Not Specified',
+  gender: '',
   primary_crops: '',
   farm_size_hectares: '',
   farmer_group: '',
@@ -1035,10 +1035,11 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
 
             <div>
               <label htmlFor="officer-reg-gender" className="block text-sm font-semibold text-slate-700">
-                Gender
+                Gender *
               </label>
               <select
                 id="officer-reg-gender"
+                required
                 value={registerForm.gender}
                 onChange={(e) => handleRegisterFieldChange('gender', e.target.value)}
                 onBlur={() => validateRegisterField('gender', registerForm)}
@@ -1046,9 +1047,10 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
                 aria-describedby={getRegisterFieldError('gender') ? 'officer-reg-gender-error' : undefined}
                 className={getRegisterInputClass('gender')}
               >
-                <option value="Not Specified">Not Specified</option>
+                <option value="">Select gender</option>
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
+                <option value="Prefer not to say">Prefer not to say</option>
               </select>
               {getRegisterFieldError('gender') && (
                 <p id="officer-reg-gender-error" className="mt-1.5 text-xs font-medium text-red-600" role="alert">

@@ -34,7 +34,7 @@ import {
 const INITIAL_REG_FORM = {
   full_name: '',
   phone_number: '',
-  gender: 'Not Specified',
+  gender: '',
   zone_id: '',
   block_id: '',
   village_name: '',
@@ -888,6 +888,7 @@ export default function PublicLayout({
                 </label>
                 <select
                   id="public-reg-gender"
+                  required
                   value={regForm.gender}
                   onChange={(e) => handleRegFieldChange('gender', e.target.value)}
                   onBlur={() => validateRegField('gender', regForm)}
@@ -897,11 +898,14 @@ export default function PublicLayout({
                   }
                   className={getRegInputClass('gender')}
                 >
-                  <option value="Not Specified">
-                    {t('registration.fields.genderOptions.Not Specified')}
+                  <option value="">
+                    {t('registration.fields.genderOptions.Select gender')}
                   </option>
                   <option value="Female">{t('registration.fields.genderOptions.Female')}</option>
                   <option value="Male">{t('registration.fields.genderOptions.Male')}</option>
+                  <option value="Prefer not to say">
+                    {t('registration.fields.genderOptions.Prefer not to say')}
+                  </option>
                 </select>
                 {getRegFieldError('gender') && (
                   <p

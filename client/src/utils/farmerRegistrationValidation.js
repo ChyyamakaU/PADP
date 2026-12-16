@@ -14,7 +14,7 @@ export const CROPS_ALLOWED_CHARS_PATTERN = /^[A-Za-z0-9\s,/'&()-]*$/;
 export const GROUP_PATTERN = /^(?!\d+$)[A-Za-z0-9\s.,'&()-]+$/;
 export const GROUP_ALLOWED_CHARS_PATTERN = /^[A-Za-z0-9\s.,'&()-]*$/;
 
-export const VALID_GENDERS = ['Male', 'Female', 'Not Specified'];
+export const VALID_GENDERS = ['Female', 'Male', 'Prefer not to say'];
 
 const BASE_INPUT_LAYOUT =
   'block min-h-[48px] w-full rounded-xl px-4 py-3 text-base transition disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-slate-500';
@@ -183,8 +183,11 @@ export function validateNigerianPhone(value) {
 }
 
 export function validateGender(value) {
+  if (!value) {
+    return 'Please select your gender';
+  }
   if (!VALID_GENDERS.includes(value)) {
-    return 'Select a valid gender option (Male, Female, or Not Specified)';
+    return 'Select a valid gender option (Female, Male, or Prefer not to say)';
   }
   return '';
 }
