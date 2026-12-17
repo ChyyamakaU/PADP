@@ -40,6 +40,7 @@ import {
   createClientUuid,
   enqueueRecord,
   getOfflineReference,
+  getPendingFarmerRegistrations,
 } from '../lib/offlineSync';
 
 const INITIAL_REGISTER_FORM = {
@@ -125,6 +126,7 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
   // Data state
   const [farmers, setFarmers] = useState([]);
   const [geo, setGeo] = useState({ zones: [], blocks: [], cells: [], villages: [] });
+  const [pendingFarmerRegistrations, setPendingFarmerRegistrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -248,6 +250,29 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
     return () => clearTimeout(timer);
   }, [loadFarmers]);
 
+  useEffect(() => {
+    let active = true;
+    const loadPendingRegistrations = async () => {
+      try {
+        const records = await getPendingFarmerRegistrations();
+        if (active) {
+          setPendingFarmerRegistrations(records);
+        }
+      } catch {
+        // Keep the registry usable if IndexedDB is unavailable.
+      }
+    };
+    loadPendingRegistrations();
+    const handleSyncUpdated = () => {
+      loadPendingRegistrations();
+    };
+    window.addEventListener('padp:sync-updated', handleSyncUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('padp:sync-updated', handleSyncUpdated);
+    };
+  }, []);
+
   const blockById = useMemo(() => {
     const map = new Map();
     for (const block of geo.blocks) {
@@ -271,12 +296,44 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
     };
   }, [farmers]);
 
+  const pendingFarmerCards = useMemo(
+    () =>
+      pendingFarmerRegistrations.map((record) => {
+        const payload = record.payload || {};
+        const zone = geo.zones.find((z) => String(z.id) === String(payload.zone_id));
+        const block = geo.blocks.find((b) => String(b.id) === String(payload.block_id));
+        return {
+          id: `offline-${record.id}`,
+          farmer_code: getOfflineReference(record),
+          full_name: payload.full_name || 'Pending offline farmer',
+          phone: payload.phone_number || payload.phone || '',
+          gender: payload.gender || 'Not Specified',
+          zone_id: payload.zone_id ?? null,
+          zone_name: zone?.name || '',
+          block_id: payload.block_id ?? null,
+          block_name: block?.name || '',
+          cell_id: payload.cell_id ?? null,
+          village_name_text: payload.village_name || payload.village_name_text || '',
+          primary_crops: payload.primary_crop || payload.primary_crops || '',
+          farm_size_hectares: payload.farm_size_hectares ?? null,
+          farmer_group: payload.farmer_group || null,
+          is_wia_member: Boolean(payload.is_wia_member),
+          registration_source: payload.registration_source || 'OFFICER_ASSISTED',
+          verification_status: 'PENDING_SYNC',
+          isPendingSync: true,
+        };
+      }),
+    [pendingFarmerRegistrations, geo.zones, geo.blocks],
+  );
+
   const displayedFarmers = useMemo(() => {
-    if (!statusFilter) return farmers;
-    return farmers.filter(
-      (farmer) => String(farmer.verification_status || '').toUpperCase() === statusFilter,
-    );
-  }, [farmers, statusFilter]);
+    const syncedFarmers = !statusFilter
+      ? farmers
+      : farmers.filter(
+          (farmer) => String(farmer.verification_status || '').toUpperCase() === statusFilter,
+        );
+    return [...pendingFarmerCards, ...syncedFarmers];
+  }, [farmers, statusFilter, pendingFarmerCards]);
 
   const activeExtraFilterCount = (sourceFilter ? 1 : 0) + (wiaOnly ? 1 : 0);
 
@@ -732,6 +789,12 @@ export default function FarmersPage({ initialStatusFilter = '' }) {
       return {
         label: 'Rejected',
         className: 'bg-rose-50 text-rose-700 border border-rose-200',
+      };
+    }
+    if (key === 'PENDING_SYNC') {
+      return {
+        label: 'Pending Sync',
+        className: 'bg-stone-100 text-slate-700 border border-slate-200',
       };
     }
     return {

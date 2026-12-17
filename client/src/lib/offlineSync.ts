@@ -251,6 +251,11 @@ export async function getPendingRecords(): Promise<OutboxRecord[]> {
   return records.filter((record) => record.status === 'pending');
 }
 
+export async function getPendingFarmerRegistrations(): Promise<OutboxRecord[]> {
+  const pending = await getPendingRecords();
+  return pending.filter((record) => record.type === 'farmer_registration');
+}
+
 export async function getQueueStats(): Promise<QueueStats> {
   const items = await getAllRecords();
   const pending = items.filter((record) => record.status === 'pending');
